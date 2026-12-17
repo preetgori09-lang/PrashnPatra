@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Analytics } from '@vercel/analytics/react';
 import { BookOpen, FileText, Menu, Printer, X } from 'lucide-react';
 import { A4PaperPreview } from './components/A4PaperPreview';
 import { BentoFeatures, HeroSection } from './components/LandingSections';
@@ -1189,6 +1190,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
           {toast.msg}
         </div>
       )}
+      <Analytics />
     </div>
   );
 }
