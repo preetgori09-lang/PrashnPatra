@@ -10,8 +10,8 @@
 
 :root {
   color-scheme: dark;
-  --bg-primary: #0A0A0B;
-  --bg-elevated: #141416;
+  --bg-primary: #0B0F19;
+  --bg-elevated: #121826;
   --text-primary: #F4F4F5;
   --text-muted: #A1A1AA;
   --accent-amber: #EAB308;
@@ -31,9 +31,9 @@ body {
 
 .hero-h1 {
   font-family: var(--font-display);
-  font-size: clamp(2.75rem, 6vw, 5.5rem);
+  font-size: clamp(2.5rem, 5.2vw, 4.75rem);
   letter-spacing: -0.03em;
-  line-height: 1.05;
+  line-height: 1.06;
   text-wrap: balance;
 }
 
@@ -45,10 +45,64 @@ body {
   font-family: var(--font-sans-paper);
 }
 
+/* GPU-accelerated ambient Light Veils (transform & opacity only) */
+@keyframes veilDriftA {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.42;
+  }
+  50% {
+    transform: translate3d(3%, 2.5%, 0) scale(1.06);
+    opacity: 0.58;
+  }
+}
+
+@keyframes veilDriftB {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1.04);
+    opacity: 0.34;
+  }
+  50% {
+    transform: translate3d(-3.5%, -2%, 0) scale(0.98);
+    opacity: 0.48;
+  }
+}
+
+.light-veil-indigo {
+  will-change: transform, opacity;
+  animation: veilDriftA 18s ease-in-out infinite;
+}
+
+.light-veil-emerald {
+  will-change: transform, opacity;
+  animation: veilDriftB 22s ease-in-out infinite;
+}
+
+/* Ultra-fine inline SVG noise film grain */
+.film-grain-overlay {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+}
+
+/* 3D perspective stage for A4 Cards Cascade */
+.cascade-stage {
+  perspective: 1600px;
+  transform-style: preserve-3d;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .light-veil-indigo,
+  .light-veil-emerald {
+    animation: none !important;
+  }
+}
+
 /* Bento card with subtle inner radial glow following mouse coordinates */
 .bento-card {
   position: relative;
-  background-color: #141416;
+  background-color: #121826;
   border: 1px solid rgba(255, 255, 255, 0.08);
   transition: transform 300ms cubic-bezier(0.16, 1, 0.3, 1),
     border-color 300ms cubic-bezier(0.16, 1, 0.3, 1),

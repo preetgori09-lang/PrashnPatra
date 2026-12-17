@@ -1,10 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { BookOpen, FileText, Menu, Printer, X } from 'lucide-react';
+import { BookOpen, CalendarDays, FileText, Menu, Printer, X } from 'lucide-react';
 import { A4PaperPreview } from './components/A4PaperPreview';
+import { CardsCascadeSection, type ShowcasePresetId } from './components/CardsCascadeSection';
+import { DailyUpdateView } from './components/DailyUpdateView';
 import { BentoFeatures, HeroSection } from './components/LandingSections';
 import { LessonPlannerView } from './components/LessonPlannerView';
 import { SettingsModal } from './components/SettingsModal';
 import { TeacherStudio, type StudioTab } from './components/TeacherStudio';
+import { WorkflowStepsSection, type WorkflowActionPayload } from './components/WorkflowStepsSection';
 import { BLUEPRINT_PRESETS, PAPER_STRINGS } from './data/localization';
 import {
   deleteSavedPaper,
@@ -284,7 +287,7 @@ export default function App() {
   }, []);
 
   const handlePrintSingle = () => {
-    if (workspaceMode === 'lesson') {
+    if (workspaceMode === 'lesson' || workspaceMode === 'daily_update') {
       window.print();
       return;
     }
@@ -840,14 +843,97 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
     setWorkspaceMode(mode);
     if (tab) setStudioTab(tab);
     setMobileMenuOpen(false);
-    const el = document.getElementById('studio');
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    window.setTimeout(() => {
+      const el = document.getElementById('studio');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 30);
+  };
+
+  const handleLaunchShowcasePreset = (presetId: ShowcasePresetId) => {
+    if (presetId === 'lesson_plan') {
+      scrollToStudio('builder', 'lesson');
+      showToast('Opened Visual Multi-Page Lesson Planner', 'success');
+      return;
+    }
+
+    if (presetId === 'accountancy') {
+      const preset = BLUEPRINT_PRESETS.find((p) => p.id === 'cbse_11_12_80');
+      if (preset) {
+        const nextBlueprint: ExamPaperState['blueprint'] = {
+          A: { id: 'A', ...preset.sections.A },
+          B: { id: 'B', ...preset.sections.B },
+          C: { id: 'C', ...preset.sections.C },
+          D: { id: 'D', ...preset.sections.D },
+        };
+        const questions = generatePaperFromBank({
+          subject: 'accountancy',
+          classLevel: 12,
+          language: 'en',
+          secondaryLanguage: paper.secondaryLanguage,
+          blueprint: nextBlueprint,
+          shuffle: true,
+        });
+        const nextState: ExamPaperState = {
+          ...paper,
+          language: 'en',
+          chapterFocus: 'Partnership, Goodwill & Financial Statements',
+          header: {
+            ...paper.header,
+            board: 'CBSE',
+            classLevel: 12,
+            subject: 'accountancy',
+            timeAllowed: preset.time,
+            examTitle: PAPER_STRINGS.en.examTitlePresets[preset.examTitleKey],
+          },
+          blueprint: nextBlueprint,
+          questions,
+        };
+        setPaper(nextState);
+        persistQuestionsToBank(questions, nextState);
+      }
+      setEngineMode('instant');
+      setInstantTab('bank');
+      setPreviewTab('paper');
+      scrollToStudio('builder', 'exam');
+      showToast('Loaded CBSE Class 12 Accountancy (80 Marks) preset', 'success');
+      return;
+    }
+
+    if (presetId === 'multilingual') {
+      setPaper((prev) => ({
+        ...prev,
+        language: 'bilingual',
+        questions: relocalizePaperQuestions(
+          prev.questions,
+          'bilingual',
+          prev.secondaryLanguage,
+          prev.blueprint
+        ),
+      }));
+      setEngineMode('instant');
+      setPreviewTab('paper');
+      scrollToStudio('builder', 'exam');
+      showToast('Switched paper to Bilingual Devanagari + English', 'success');
+      return;
+    }
+
+    if (presetId === 'marking_scheme') {
+      setPreviewTab('answerKey');
+      scrollToStudio('builder', 'exam');
+      showToast("Opened Teacher's Marking Scheme & Answer Key", 'success');
+    }
+  };
+
+  const handleLaunchWorkflowStep = (action: WorkflowActionPayload) => {
+    if (action.engineMode) setEngineMode(action.engineMode);
+    if (action.instantTab) setInstantTab(action.instantTab);
+    scrollToStudio('builder', action.workspaceMode);
   };
 
   return (
-    <div className="print-root min-h-screen flex flex-col bg-[#0A0A0B] text-[#F4F4F5]">
+    <div className="print-root min-h-screen flex flex-col bg-[#0B0F19] text-[#F4F4F5]">
       {/* Sticky Glassmorphic Navbar (max 4 links + 1 high-contrast CTA + mobile drawer) */}
-      <header className="no-print sticky top-0 z-40 h-[65px] px-5 sm:px-8 lg:px-12 bg-black/60 backdrop-blur-md border-b border-white/[0.08]">
+      <header className="no-print sticky top-0 z-40 h-[65px] px-5 sm:px-8 lg:px-12 bg-[#0B0F19]/75 backdrop-blur-md border-b border-white/[0.08]">
         <div className="max-w-7xl mx-auto h-full flex items-center justify-between gap-8">
           <a
             href="#overview"
@@ -865,10 +951,10 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
               Overview
             </a>
             <a
-              href="#capabilities"
+              href="#showcase"
               className="whitespace-nowrap shrink-0 hover:text-[#F4F4F5] transition-colors"
             >
-              Capabilities
+              Showcase
             </a>
             <button
               type="button"
@@ -876,6 +962,13 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
               className="whitespace-nowrap shrink-0 hover:text-[#F4F4F5] transition-colors cursor-pointer"
             >
               Studio
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToStudio('builder', 'daily_update')}
+              className="whitespace-nowrap shrink-0 hover:text-[#F4F4F5] transition-colors cursor-pointer"
+            >
+              Daily Update
             </button>
             <button
               type="button"
@@ -912,7 +1005,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
       {/* Mobile Drawer Menu */}
       {mobileMenuOpen && (
         <div
-          className="no-print md:hidden fixed inset-x-0 top-[65px] z-30 bg-[#0A0A0B]/95 backdrop-blur-xl border-b border-white/[0.1] px-6 py-5 space-y-3"
+          className="no-print md:hidden fixed inset-x-0 top-[65px] z-30 bg-[#0B0F19]/95 backdrop-blur-xl border-b border-white/[0.1] px-6 py-5 space-y-3"
           role="dialog"
           aria-label="Mobile navigation"
         >
@@ -924,11 +1017,11 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
             Overview
           </a>
           <a
-            href="#capabilities"
+            href="#showcase"
             onClick={() => setMobileMenuOpen(false)}
             className="block py-2 text-sm font-medium text-[#F4F4F5] border-b border-white/[0.06]"
           >
-            Capabilities
+            Showcase
           </a>
           <button
             type="button"
@@ -936,6 +1029,13 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
             className="block w-full text-left py-2 text-sm font-medium text-[#F4F4F5] border-b border-white/[0.06]"
           >
             Studio
+          </button>
+          <button
+            type="button"
+            onClick={() => scrollToStudio('builder', 'daily_update')}
+            className="block w-full text-left py-2 text-sm font-medium text-[#EAB308] border-b border-white/[0.06]"
+          >
+            Daily Update
           </button>
           <button
             type="button"
@@ -969,29 +1069,52 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
         </div>
       )}
 
-      {/* Asymmetric Split Hero */}
-      <HeroSection
-        onJumpToStudio={() => scrollToStudio('builder')}
-        onJumpToLibrary={() => scrollToStudio('papers')}
-        onSelectLanguageAndOpen={(lang) => {
-          handleLanguageChange(lang);
-          scrollToStudio('builder');
-        }}
-        savedPaperCount={savedPapers.length}
-        savedQuestionCount={savedQuestions.length}
-      />
+      {/* All Landing Motion Sections strictly excluded from @media print */}
+      <div className="no-print">
+        {/* 1. Cinematic Hero with Ambient Light Veils & Kinetic Typography */}
+        <HeroSection
+          onJumpToStudio={() => scrollToStudio('builder')}
+          onJumpToLibrary={() => scrollToStudio('papers')}
+          onSelectLanguageAndOpen={(lang) => {
+            handleLanguageChange(lang);
+            scrollToStudio('builder');
+          }}
+          onSelectAccountancyPreset={() => handleLaunchShowcasePreset('accountancy')}
+          onJumpToLessonPlanner={() => scrollToStudio('builder', 'lesson')}
+          engineMode={engineMode}
+          onToggleEngineMode={(mode) => {
+            setEngineMode(mode);
+            scrollToStudio('builder', 'exam');
+          }}
+          savedPaperCount={savedPapers.length}
+          savedQuestionCount={savedQuestions.length}
+        />
 
-      {/* 3-Column Bento Grid Features */}
-      <BentoFeatures
-        onJumpToStudio={() => scrollToStudio('builder')}
-        onOpenSettings={(tab) => {
-          setSettingsTab(tab);
-          setSettingsOpen(true);
-        }}
-      />
+        {/* 2. Scroll-Driven 3D A4 Paper Cards Cascade */}
+        <CardsCascadeSection onSelectPreset={handleLaunchShowcasePreset} />
+
+        {/* 3. Interactive Numeral Steps & Blueprint Tabs Workflow Strip */}
+        <WorkflowStepsSection onLaunchWorkflowStep={handleLaunchWorkflowStep} />
+
+        {/* 4. 3-Column Bento Grid Capabilities */}
+        <BentoFeatures
+          onJumpToStudio={() => scrollToStudio('builder')}
+          onJumpToLessonPlanner={() => scrollToStudio('builder', 'lesson')}
+          onOpenSettings={(tab) => {
+            setSettingsTab(tab);
+            setSettingsOpen(true);
+          }}
+        />
+
+        {/* Dark-to-Light Editorial Transition Veil leading into the Crisp White A4 Workspace */}
+        <div
+          aria-hidden="true"
+          className="h-20 bg-gradient-to-b from-[#0B0F19] via-[#172033] to-[#0A0A0B]"
+        />
+      </div>
 
       {/* Interactive Split-Screen Studio: Exam Paper Generator OR Visual Lesson Planner */}
-      <section id="studio" className="print-workspace pt-[120px] pb-16 px-4 sm:px-6 lg:px-8">
+      <section id="studio" className="print-workspace pt-12 pb-16 px-4 sm:px-6 lg:px-8 bg-[#0A0A0B]">
         <div className="no-print max-w-7xl mx-auto mb-8 flex flex-col lg:flex-row lg:items-end justify-between gap-5">
           <div className="space-y-3">
             <p className="text-xs font-medium tracking-wider text-[#EAB308] uppercase">
@@ -999,10 +1122,14 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
             </p>
             <div className="flex flex-wrap items-center gap-4">
               <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-[#F4F4F5]">
-                {workspaceMode === 'exam' ? 'Exam Paper Studio' : 'Visual Lesson Planner'}
+                {workspaceMode === 'exam'
+                  ? 'Exam Paper Studio'
+                  : workspaceMode === 'lesson'
+                    ? 'Visual Lesson Planner'
+                    : 'Daily Update Template Maker'}
               </h2>
               <div
-                className="inline-flex items-center p-1 bg-[#141416] border border-white/[0.08] rounded-xl"
+                className="inline-flex flex-wrap items-center p-1 bg-[#141416] border border-white/[0.08] rounded-xl"
                 role="tablist"
                 aria-label="Workspace mode"
               >
@@ -1034,6 +1161,20 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
                   <BookOpen className="w-3.5 h-3.5" />
                   Lesson Planner
                 </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={workspaceMode === 'daily_update'}
+                  onClick={() => setWorkspaceMode('daily_update')}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-all duration-300 ease-out cursor-pointer whitespace-nowrap ${
+                    workspaceMode === 'daily_update'
+                      ? 'bg-[#EAB308] text-[#0A0A0B]'
+                      : 'text-[#A1A1AA] hover:text-[#F4F4F5]'
+                  }`}
+                >
+                  <CalendarDays className="w-3.5 h-3.5" />
+                  Daily Update
+                </button>
               </div>
             </div>
           </div>
@@ -1063,7 +1204,9 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
           </div>
         </div>
 
-        {workspaceMode === 'lesson' ? (
+        {workspaceMode === 'daily_update' ? (
+          <DailyUpdateView onShowToast={showToast} />
+        ) : workspaceMode === 'lesson' ? (
           <LessonPlannerView
             initialSchoolName={paper.header.schoolName}
             initialBoard={paper.header.board}

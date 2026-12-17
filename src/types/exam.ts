@@ -3,7 +3,7 @@ export type SecondaryLanguage = 'hi' | 'mr';
 export type EngineMode = 'instant' | 'ai';
 export type InstantSourceTab = 'bank' | 'notes' | 'manual';
 export type PreviewTab = 'paper' | 'answerKey';
-export type WorkspaceMode = 'exam' | 'lesson';
+export type WorkspaceMode = 'exam' | 'lesson' | 'daily_update';
 
 export type BoardType =
   | 'CBSE'
