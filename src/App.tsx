@@ -1,0 +1,1194 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { BookOpen, FileText, Menu, Printer, X } from 'lucide-react';
+import { A4PaperPreview } from './components/A4PaperPreview';
+import { BentoFeatures, HeroSection } from './components/LandingSections';
+import { LessonPlannerView } from './components/LessonPlannerView';
+import { SettingsModal } from './components/SettingsModal';
+import { TeacherStudio, type StudioTab } from './components/TeacherStudio';
+import { BLUEPRINT_PRESETS, PAPER_STRINGS } from './data/localization';
+import {
+  deleteSavedPaper,
+  deleteSavedQuestion,
+  duplicateSavedPaper,
+  examPaperToSavedRecord,
+  exportDatabasePayload,
+  getAllSavedPapers,
+  getAllSavedQuestions,
+  importDatabasePayload,
+  questionToBankRecord,
+  upsertManyQuestions,
+  upsertSavedPaper,
+  upsertSavedQuestion,
+} from './db/indexedDb';
+import {
+  pushSinglePaperToSupabase,
+  pushSingleQuestionToSupabase,
+  syncWithSupabase,
+} from './db/supabaseSync';
+import type {
+  AISettings,
+  EngineMode,
+  ExamPaperState,
+  ExamQuestion,
+  InstantSourceTab,
+  PaperLanguage,
+  PreviewTab,
+  QuestionTableData,
+  SecondaryLanguage,
+  SectionId,
+  WorkspaceMode,
+} from './types/exam';
+import type { LessonPlanState } from './types/lessonPlan';
+import type {
+  DatabaseBackupPayload,
+  SavedPaperRecord,
+  SavedQuestionRecord,
+  SupabaseConfig,
+} from './types/database';
+import { copyFormattedPaperToClipboard } from './utils/exportPaper';
+import { lessonPlanToNotesText } from './utils/lessonPlanGenerator';
+import { parseNotesToQuestions, SAMPLE_NOTES } from './utils/notesParser';
+import {
+  createInitialSamplePaper,
+  generatePaperFromBank,
+  regenerateSingleQuestion,
+  relocalizePaperQuestions,
+} from './utils/paperGenerator';
+
+const AI_SETTINGS_KEY = 'prashnapatra_ai_settings_v1';
+const SUPABASE_CONFIG_KEY = 'prashnapatra_supabase_config_v1';
+const ACTIVE_PAPER_ID_KEY = 'prashnapatra_active_paper_id_v1';
+
+const DEFAULT_AI_SETTINGS: AISettings = {
+  provider: 'gemini',
+  apiKey: '',
+  baseUrl: 'https://openrouter.ai/api/v1',
+  model: 'gemini-2.5-flash',
+};
+
+const DEFAULT_SUPABASE_CONFIG: SupabaseConfig = {
+  enabled: false,
+  url: '',
+  anonKey: '',
+  autoSync: true,
+};
+
+function loadJsonStorage<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return fallback;
+    return { ...fallback, ...(JSON.parse(raw) as Partial<T>) };
+  } catch {
+    return fallback;
+  }
+}
+
+function sanitizeTableData(raw: unknown): QuestionTableData | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const obj = raw as { caption?: unknown; headers?: unknown; rows?: unknown };
+  if (!Array.isArray(obj.headers) || !Array.isArray(obj.rows) || obj.headers.length === 0) {
+    return undefined;
+  }
+  const headers = obj.headers.map((h) => String(h ?? ''));
+  const rows = obj.rows
+    .filter((r): r is unknown[] => Array.isArray(r))
+    .map((r) => r.map((cell) => String(cell ?? '')));
+  if (rows.length === 0) return undefined;
+  return {
+    caption: obj.caption ? String(obj.caption) : undefined,
+    headers,
+    rows,
+  };
+}
+
+export default function App() {
+  const [paper, setPaper] = useState<ExamPaperState>(() => createInitialSamplePaper());
+  const [activePaperId, setActivePaperId] = useState<string>(() => {
+    return localStorage.getItem(ACTIVE_PAPER_ID_KEY) || 'paper-initial-sample';
+  });
+  const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>('exam');
+  const [referenceText, setReferenceText] = useState<string>(SAMPLE_NOTES.en.text);
+  const [studioTab, setStudioTab] = useState<StudioTab>('builder');
+  const [engineMode, setEngineMode] = useState<EngineMode>('instant');
+  const [instantTab, setInstantTab] = useState<InstantSourceTab>('bank');
+  const [previewTab, setPreviewTab] = useState<PreviewTab>('paper');
+  const [printCombinedMode, setPrintCombinedMode] = useState(false);
+
+  const [aiSettings, setAiSettings] = useState<AISettings>(() =>
+    loadJsonStorage(AI_SETTINGS_KEY, DEFAULT_AI_SETTINGS)
+  );
+  const [supabaseConfig, setSupabaseConfig] = useState<SupabaseConfig>(() =>
+    loadJsonStorage(SUPABASE_CONFIG_KEY, DEFAULT_SUPABASE_CONFIG)
+  );
+  const [hasServerGeminiKey, setHasServerGeminiKey] = useState(false);
+
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<'ai' | 'cloud'>('ai');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const [aiGenerating, setAiGenerating] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+
+  const [savedPapers, setSavedPapers] = useState<SavedPaperRecord[]>([]);
+  const [savedQuestions, setSavedQuestions] = useState<SavedQuestionRecord[]>([]);
+  const [dbHydrated, setDbHydrated] = useState(false);
+
+  const [toast, setToast] = useState<{ msg: string; tone?: 'neutral' | 'success' | 'error' } | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  const showToast = useCallback(
+    (msg: string, tone: 'neutral' | 'success' | 'error' = 'neutral') => {
+      setToast({ msg, tone });
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = window.setTimeout(() => setToast(null), 2800);
+    },
+    []
+  );
+
+  // Check optional server-side Gemini availability
+  useEffect(() => {
+    fetch('/api/ai/status')
+      .then((r) => (r.ok ? r.json() : { hasServerGeminiKey: false }))
+      .then((data: { hasServerGeminiKey?: boolean }) => {
+        setHasServerGeminiKey(Boolean(data.hasServerGeminiKey));
+      })
+      .catch(() => setHasServerGeminiKey(false));
+  }, []);
+
+  // Hydrate local IndexedDB on mount
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const [papers, questions] = await Promise.all([
+          getAllSavedPapers(),
+          getAllSavedQuestions(),
+        ]);
+        if (!active) return;
+
+        if (papers.length > 0) {
+          setSavedPapers(papers);
+          const storedId = localStorage.getItem(ACTIVE_PAPER_ID_KEY);
+          const match = papers.find((p) => p.id === storedId) || papers[0];
+          if (match?.paper) {
+            setPaper(match.paper);
+            setActivePaperId(match.id);
+          }
+          setSavedQuestions(questions);
+        } else {
+          // Seed initial sample paper & questions into IndexedDB on first launch
+          const initial = createInitialSamplePaper();
+          const initialRecord = examPaperToSavedRecord('paper-initial-sample', initial);
+          await upsertSavedPaper(initialRecord);
+          const bankRecords = initial.questions.map((q) =>
+            questionToBankRecord(q, {
+              classLevel: initial.header.classLevel,
+              subject: initial.header.subject,
+              chapter: initial.chapterFocus || 'General',
+              language: initial.language,
+            })
+          );
+          await upsertManyQuestions(bankRecords);
+          const [seededPapers, seededQs] = await Promise.all([
+            getAllSavedPapers(),
+            getAllSavedQuestions(),
+          ]);
+          if (active) {
+            setSavedPapers(seededPapers);
+            setSavedQuestions(seededQs);
+          }
+        }
+      } catch {
+        // App still works in memory if IndexedDB is blocked in strict private mode
+      } finally {
+        if (active) setDbHydrated(true);
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Persist active paper & ID safely to localStorage + debounced IndexedDB auto-save
+  useEffect(() => {
+    if (!dbHydrated) return;
+    localStorage.setItem(ACTIVE_PAPER_ID_KEY, activePaperId);
+
+    const timer = window.setTimeout(async () => {
+      try {
+        const record = examPaperToSavedRecord(activePaperId, paper);
+        await upsertSavedPaper(record);
+        const allPapers = await getAllSavedPapers();
+        setSavedPapers(allPapers);
+
+        if (supabaseConfig.enabled && supabaseConfig.autoSync && supabaseConfig.url && supabaseConfig.anonKey) {
+          pushSinglePaperToSupabase(supabaseConfig, record).catch(() => {});
+        }
+      } catch {
+        // Silent fallback if browser quota is reached
+      }
+    }, 650);
+
+    return () => window.clearTimeout(timer);
+  }, [paper, activePaperId, dbHydrated, supabaseConfig]);
+
+  // Persist settings to localStorage
+  const handleSaveAiSettings = (next: AISettings) => {
+    setAiSettings(next);
+    localStorage.setItem(AI_SETTINGS_KEY, JSON.stringify(next));
+  };
+
+  const handleSaveSupabaseConfig = (next: SupabaseConfig) => {
+    setSupabaseConfig(next);
+    localStorage.setItem(SUPABASE_CONFIG_KEY, JSON.stringify(next));
+  };
+
+  // Auto-save newly generated or edited questions into My Question Bank
+  const persistQuestionsToBank = useCallback(
+    async (qs: ExamQuestion[], stateSnapshot: ExamPaperState) => {
+      try {
+        const records = qs.map((q) =>
+          questionToBankRecord(q, {
+            classLevel: stateSnapshot.header.classLevel,
+            subject: q.subject || stateSnapshot.header.subject,
+            chapter: stateSnapshot.chapterFocus || 'General',
+            language: stateSnapshot.language,
+          })
+        );
+        await upsertManyQuestions(records);
+        const updated = await getAllSavedQuestions();
+        setSavedQuestions(updated);
+
+        if (
+          supabaseConfig.enabled &&
+          supabaseConfig.autoSync &&
+          supabaseConfig.url &&
+          supabaseConfig.anonKey &&
+          records.length === 1
+        ) {
+          pushSingleQuestionToSupabase(supabaseConfig, records[0]).catch(() => {});
+        }
+      } catch {
+        // Ignore storage errors silently
+      }
+    },
+    [supabaseConfig]
+  );
+
+  // Clean up combined print mode after print dialog closes
+  useEffect(() => {
+    const afterPrint = () => setPrintCombinedMode(false);
+    window.addEventListener('afterprint', afterPrint);
+    return () => window.removeEventListener('afterprint', afterPrint);
+  }, []);
+
+  const handlePrintSingle = () => {
+    if (workspaceMode === 'lesson') {
+      window.print();
+      return;
+    }
+    setPrintCombinedMode(false);
+    window.setTimeout(() => window.print(), 60);
+  };
+
+  const handlePrintCombined = () => {
+    setPrintCombinedMode(true);
+    window.setTimeout(() => window.print(), 100);
+  };
+
+  // Language switching (relocalizes header presets + bank-linked questions cleanly)
+  const handleLanguageChange = (nextLang: PaperLanguage) => {
+    setPaper((prev) => {
+      const nextLocale = nextLang === 'bilingual' ? 'en' : nextLang;
+      const strings = PAPER_STRINGS[nextLocale];
+      const nextTitle =
+        prev.header.examTitle === 'Unit Test — I' ||
+        prev.header.examTitle === 'इकाई परीक्षा — १' ||
+        prev.header.examTitle === 'घटक चाचणी — १'
+          ? strings.examTitlePresets.unit_test
+          : prev.header.examTitle === 'Mid-Term Examination' ||
+              prev.header.examTitle === 'प्रथम सत्र परीक्षा'
+            ? strings.examTitlePresets.mid_term
+            : prev.header.examTitle === 'Annual Examination' ||
+                prev.header.examTitle === 'वार्षिक परीक्षा'
+              ? strings.examTitlePresets.annual
+              : prev.header.examTitle;
+
+      return {
+        ...prev,
+        language: nextLang,
+        header: { ...prev.header, examTitle: nextTitle },
+        questions: relocalizePaperQuestions(
+          prev.questions,
+          nextLang,
+          prev.secondaryLanguage,
+          prev.blueprint
+        ),
+      };
+    });
+  };
+
+  const handleSecondaryLanguageChange = (secLang: SecondaryLanguage) => {
+    setPaper((prev) => ({
+      ...prev,
+      secondaryLanguage: secLang,
+      questions: relocalizePaperQuestions(prev.questions, prev.language, secLang, prev.blueprint),
+    }));
+  };
+
+  const handleHeaderChange = (patch: Partial<ExamPaperState['header']>) => {
+    setPaper((prev) => ({
+      ...prev,
+      header: { ...prev.header, ...patch },
+    }));
+  };
+
+  const handleApplyPreset = (presetId: string) => {
+    const preset = BLUEPRINT_PRESETS.find((p) => p.id === presetId);
+    if (!preset) return;
+    setPaper((prev) => {
+      const nextBlueprint: ExamPaperState['blueprint'] = {
+        A: { id: 'A', ...preset.sections.A },
+        B: { id: 'B', ...preset.sections.B },
+        C: { id: 'C', ...preset.sections.C },
+        D: { id: 'D', ...preset.sections.D },
+      };
+      const strings = PAPER_STRINGS[prev.language === 'bilingual' ? 'en' : prev.language];
+      const questions = generatePaperFromBank({
+        subject: prev.header.subject,
+        classLevel: prev.header.classLevel,
+        language: prev.language,
+        secondaryLanguage: prev.secondaryLanguage,
+        blueprint: nextBlueprint,
+        shuffle: true,
+      });
+      const nextState: ExamPaperState = {
+        ...prev,
+        header: {
+          ...prev.header,
+          timeAllowed: preset.time,
+          examTitle: strings.examTitlePresets[preset.examTitleKey],
+        },
+        blueprint: nextBlueprint,
+        questions,
+      };
+      persistQuestionsToBank(questions, nextState);
+      return nextState;
+    });
+    showToast(`Applied ${preset.label} blueprint`, 'success');
+  };
+
+  const handleUpdateSectionBlueprint = (
+    sec: SectionId,
+    patch: Partial<ExamPaperState['blueprint'][SectionId]>
+  ) => {
+    setPaper((prev) => ({
+      ...prev,
+      blueprint: {
+        ...prev.blueprint,
+        [sec]: { ...prev.blueprint[sec], ...patch },
+      },
+    }));
+  };
+
+  const handleShuffleFromBank = () => {
+    const nextQuestions = generatePaperFromBank({
+      subject: paper.header.subject,
+      classLevel: paper.header.classLevel,
+      language: paper.language,
+      secondaryLanguage: paper.secondaryLanguage,
+      blueprint: paper.blueprint,
+      shuffle: true,
+    });
+    const nextState: ExamPaperState = { ...paper, questions: nextQuestions };
+    setPaper(nextState);
+    persistQuestionsToBank(nextQuestions, nextState);
+    showToast(`Generated ${nextQuestions.length} fresh questions from bank`, 'success');
+  };
+
+  const handleGenerateFromNotes = (notesText: string) => {
+    const { questions, sentenceCount, termCount } = parseNotesToQuestions({
+      notesText,
+      paperLanguage: paper.language,
+      blueprint: paper.blueprint,
+    });
+    if (questions.length === 0) {
+      showToast('Paste at least one complete sentence (22+ characters) to parse.', 'error');
+      return;
+    }
+    const nextState: ExamPaperState = { ...paper, questions };
+    setPaper(nextState);
+    persistQuestionsToBank(questions, nextState);
+    showToast(
+      `Synthesized ${questions.length} questions from ${sentenceCount} sentences (${termCount} key terms)`,
+      'success'
+    );
+  };
+
+  const handleAddManualQuestion = (q: Omit<ExamQuestion, 'id'>) => {
+    const created: ExamQuestion = {
+      ...q,
+      id: `man-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    };
+    const nextState: ExamPaperState = {
+      ...paper,
+      questions: [...paper.questions, created],
+    };
+    setPaper(nextState);
+    persistQuestionsToBank([created], nextState);
+    showToast(`Added question to Section ${created.section} & saved to My Bank`, 'success');
+  };
+
+  const handleUpdateQuestion = (id: string, patch: Partial<ExamQuestion>) => {
+    setPaper((prev) => {
+      const nextQuestions = prev.questions.map((q) => (q.id === id ? { ...q, ...patch } : q));
+      const updatedQ = nextQuestions.find((q) => q.id === id);
+      const nextState = { ...prev, questions: nextQuestions };
+      if (updatedQ && (patch.text || patch.answer || patch.options || patch.orText)) {
+        persistQuestionsToBank([updatedQ], nextState);
+      }
+      return nextState;
+    });
+  };
+
+  const handleRegenerateQuestion = (id: string) => {
+    setPaper((prev) => {
+      const target = prev.questions.find((q) => q.id === id);
+      if (!target) return prev;
+      const usedBankIds = new Set(prev.questions.map((q) => q.bankId).filter(Boolean) as string[]);
+      const swapped = regenerateSingleQuestion(
+        target,
+        usedBankIds,
+        prev.header.subject,
+        prev.header.classLevel,
+        prev.language,
+        prev.secondaryLanguage,
+        Boolean(prev.blueprint[target.section]?.includeOrChoice)
+      );
+      if (!swapped) {
+        showToast('No extra alternate question in this section yet.', 'neutral');
+        return prev;
+      }
+      showToast('Question swapped', 'success');
+      return {
+        ...prev,
+        questions: prev.questions.map((q) => (q.id === id ? swapped : q)),
+      };
+    });
+  };
+
+  const handleMoveQuestion = (id: string, direction: 'up' | 'down') => {
+    setPaper((prev) => {
+      const idx = prev.questions.findIndex((q) => q.id === id);
+      if (idx === -1) return prev;
+      const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+      if (targetIdx < 0 || targetIdx >= prev.questions.length) return prev;
+      const copy = [...prev.questions];
+      // If moving across section boundaries, adopt target question's section
+      const moving = { ...copy[idx], section: copy[targetIdx].section };
+      copy[idx] = copy[targetIdx];
+      copy[targetIdx] = moving;
+      return { ...prev, questions: copy };
+    });
+  };
+
+  const handleDeleteQuestion = (id: string) => {
+    setPaper((prev) => ({
+      ...prev,
+      questions: prev.questions.filter((q) => q.id !== id),
+    }));
+  };
+
+  // AI Power Mode Generation
+  const handleGenerateWithAI = async ({
+    chapterName,
+    instructions,
+    referenceText: refNotes,
+    attachment,
+  }: {
+    chapterName: string;
+    instructions: string;
+    referenceText?: string;
+    attachment: { name: string; mimeType: string; base64: string } | null;
+  }) => {
+    setAiError(null);
+    setAiGenerating(true);
+    try {
+      const langDesc =
+        paper.language === 'hi'
+          ? 'Hindi (Devanagari script, use (अ)/(ब)/(क)/(ड) answer markers)'
+          : paper.language === 'mr'
+            ? 'Marathi (Devanagari script, use (अ)/(ब)/(क)/(ड) answer markers)'
+            : paper.language === 'bilingual'
+              ? `Bilingual English (in text/options/answer) AND ${paper.secondaryLanguage === 'hi' ? 'Hindi' : 'Marathi'} translation (in textSecondary/optionsSecondary/answerSecondary)`
+              : 'English';
+
+      const blueprintSummary = (['A', 'B', 'C', 'D'] as SectionId[])
+        .filter((s) => paper.blueprint[s].enabled && paper.blueprint[s].count > 0)
+        .map((s) => {
+          const bp = paper.blueprint[s];
+          const orNote = s === 'D' && bp.includeOrChoice ? ' (include internal choice in orText & orAnswer)' : '';
+          return `Section ${s}: exactly ${bp.count} questions × ${bp.marksPerQuestion} marks each${orNote}`;
+        })
+        .join('\n');
+
+      const isCommerceSenior =
+        paper.header.subject === 'accountancy' || paper.header.subject === 'economics';
+
+      const commerceGuidance = isCommerceSenior
+        ? `\nCBSE Class 11–12 ${paper.header.subject.toUpperCase()} Guidance:
+- Follow the CBSE (NCERT) board pattern: include Assertion–Reason questions (use kind: "assertion_reason" with 4 options "(a) Both Assertion (A) and Reason (R) are true and R is the correct explanation of A", etc.) alongside MCQs in Section A, 3-mark short/numerical questions in Section B, 4-mark Case-Based / source-based questions (kind: "case_study") in Section C, and 6-mark long / comprehensive numericals with internal OR choice in Section D.
+- Whenever a question or answer involves Accountancy Journal Entries, Ledger T-Accounts, Balance Sheets, Trial Balances, or Economics schedules / comparison tables, populate structured "tableData" (for question data) and/or "answerTableData" (for the solution table) as { caption, headers, rows }.`
+        : '';
+
+      const trimmedRef = refNotes?.trim() ? refNotes.trim().slice(0, 14000) : '';
+
+      const systemInstruction = `You are a senior Indian school teacher and CBSE/ICSE/Maharashtra State Board paper setter. Return ONLY valid JSON with a top-level "questions" array. Every question must match the exact requested language, class level, board style, and section marks blueprint. Provide accurate answers and concise step-by-step markingScheme arrays for teachers.`;
+
+      const prompt = `Create a complete school exam paper:
+Board: ${paper.header.board === 'Custom' ? paper.header.customBoardName || 'Indian School Board' : paper.header.board}
+Class: ${paper.header.classLevel}
+Subject: ${paper.header.subject}
+Chapter / Topic: ${chapterName}
+Language: ${langDesc}
+${instructions ? `Additional Teacher Notes: ${instructions}` : ''}
+${attachment ? `Use the attached textbook page/document (${attachment.name}) as primary source material.` : ''}
+${trimmedRef ? `\nReference Chapter / eBook Material:\n"""\n${trimmedRef}\n"""\nBase questions directly on this material while matching the blueprint.` : ''}
+${commerceGuidance}
+
+Blueprint:
+${blueprintSummary}
+
+For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_blank, and true_false. For Section D provide detailed long/case_study questions with markingScheme steps.`;
+
+      const res = await fetch('/api/ai/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          provider: aiSettings.provider,
+          apiKey: aiSettings.apiKey,
+          baseUrl: aiSettings.baseUrl,
+          model: aiSettings.model,
+          systemInstruction,
+          prompt,
+          attachment: attachment
+            ? { mimeType: attachment.mimeType, base64: attachment.base64 }
+            : null,
+        }),
+      });
+
+      const data = (await res.json()) as { questions?: Partial<ExamQuestion>[]; error?: string };
+      if (!res.ok || data.error) {
+        throw new Error(data.error || `AI request failed (${res.status}).`);
+      }
+
+      if (!Array.isArray(data.questions) || data.questions.length === 0) {
+        throw new Error('The AI returned no questions. Try refining the chapter name or model.');
+      }
+
+      const formatted: ExamQuestion[] = data.questions.map((raw, idx) => {
+        const sec: SectionId =
+          raw.section === 'A' || raw.section === 'B' || raw.section === 'C' || raw.section === 'D'
+            ? raw.section
+            : 'A';
+        return {
+          id: `ai-${Date.now()}-${idx}`,
+          section: sec,
+          kind: raw.kind || (sec === 'A' ? 'mcq' : sec === 'D' ? 'long' : 'short'),
+          marks: Number(raw.marks) || paper.blueprint[sec].marksPerQuestion,
+          text: String(raw.text || 'Question text'),
+          textSecondary: raw.textSecondary ? String(raw.textSecondary) : undefined,
+          options: Array.isArray(raw.options) && raw.options.length > 0 ? raw.options.map(String) : undefined,
+          optionsSecondary:
+            Array.isArray(raw.optionsSecondary) && raw.optionsSecondary.length > 0
+              ? raw.optionsSecondary.map(String)
+              : undefined,
+          orText: raw.orText ? String(raw.orText) : undefined,
+          orTextSecondary: raw.orTextSecondary ? String(raw.orTextSecondary) : undefined,
+          answer: String(raw.answer || 'Answer key pending.'),
+          answerSecondary: raw.answerSecondary ? String(raw.answerSecondary) : undefined,
+          orAnswer: raw.orAnswer ? String(raw.orAnswer) : undefined,
+          markingScheme: Array.isArray(raw.markingScheme)
+            ? raw.markingScheme.map(String)
+            : undefined,
+          tableData: sanitizeTableData(raw.tableData),
+          orTableData: sanitizeTableData(raw.orTableData),
+          answerTableData: sanitizeTableData(raw.answerTableData),
+          sourceTag: 'ai',
+          subject: paper.header.subject,
+        };
+      });
+
+      const nextState: ExamPaperState = {
+        ...paper,
+        chapterFocus: chapterName,
+        questions: formatted,
+      };
+      setPaper(nextState);
+      persistQuestionsToBank(formatted, nextState);
+      showToast(`Generated ${formatted.length} AI questions & saved to My Bank`, 'success');
+    } catch (err) {
+      setAiError(err instanceof Error ? err.message : 'Unable to generate questions with AI.');
+    } finally {
+      setAiGenerating(false);
+    }
+  };
+
+  // Bridge Lesson Planner -> Exam Paper Generator
+  const handleGenerateExamFromLesson = (plan: LessonPlanState) => {
+    const lessonNotes = lessonPlanToNotesText(plan);
+    setReferenceText(lessonNotes);
+
+    const parsed = parseNotesToQuestions({
+      notesText: lessonNotes,
+      paperLanguage: paper.language,
+      blueprint: paper.blueprint,
+    });
+
+    const nextQuestions =
+      parsed.questions.length >= 3
+        ? parsed.questions
+        : generatePaperFromBank({
+            subject: plan.subject,
+            classLevel: plan.classLevel,
+            language: paper.language,
+            secondaryLanguage: paper.secondaryLanguage,
+            blueprint: paper.blueprint,
+            shuffle: true,
+          });
+
+    const nextState: ExamPaperState = {
+      ...paper,
+      chapterFocus: plan.chapterTitle,
+      header: {
+        ...paper.header,
+        schoolName: plan.schoolName,
+        board: plan.board,
+        classLevel: plan.classLevel,
+        subject: plan.subject,
+      },
+      questions: nextQuestions,
+    };
+
+    setPaper(nextState);
+    persistQuestionsToBank(nextQuestions, nextState);
+    setWorkspaceMode('exam');
+    setStudioTab('builder');
+    setEngineMode('instant');
+    setInstantTab('notes');
+    showToast(
+      `Loaded "${plan.chapterTitle}" & generated ${nextQuestions.length} worksheet questions`,
+      'success'
+    );
+  };
+
+  // Saved Papers Library actions
+  const handleSaveCurrentPaperSnapshot = async () => {
+    const newId = `paper-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const record = examPaperToSavedRecord(newId, paper);
+    await upsertSavedPaper(record);
+    const list = await getAllSavedPapers();
+    setSavedPapers(list);
+    setActivePaperId(newId);
+    showToast('Saved new snapshot to Saved Papers', 'success');
+  };
+
+  const handleLoadPaper = (record: SavedPaperRecord) => {
+    setPaper(JSON.parse(JSON.stringify(record.paper)) as ExamPaperState);
+    setActivePaperId(record.id);
+    setStudioTab('builder');
+    showToast(`Loaded "${record.title}"`, 'success');
+  };
+
+  const handleDuplicatePaper = async (record: SavedPaperRecord) => {
+    const copy = await duplicateSavedPaper(record);
+    const list = await getAllSavedPapers();
+    setSavedPapers(list);
+    showToast(`Duplicated "${copy.title}"`, 'success');
+  };
+
+  const handleDeletePaper = async (id: string) => {
+    await deleteSavedPaper(id);
+    const list = await getAllSavedPapers();
+    setSavedPapers(list);
+    if (id === activePaperId && list.length > 0) {
+      setActivePaperId(list[0].id);
+      setPaper(list[0].paper);
+    }
+    showToast('Deleted paper from Saved Papers');
+  };
+
+  const handleInsertSavedQuestion = (record: SavedQuestionRecord) => {
+    const inserted: ExamQuestion = {
+      id: `ins-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      section: record.section,
+      kind: record.kind,
+      marks: record.marks,
+      text: record.text,
+      textSecondary: record.textSecondary,
+      options: record.options ? [...record.options] : undefined,
+      optionsSecondary: record.optionsSecondary ? [...record.optionsSecondary] : undefined,
+      orText: record.orText,
+      orTextSecondary: record.orTextSecondary,
+      answer: record.answer,
+      answerSecondary: record.answerSecondary,
+      orAnswer: record.orAnswer,
+      markingScheme: record.markingScheme ? [...record.markingScheme] : undefined,
+      tableData: record.tableData,
+      orTableData: record.orTableData,
+      answerTableData: record.answerTableData,
+      sourceTag: record.sourceTag || 'manual',
+      subject: record.subject,
+    };
+    setPaper((prev) => ({
+      ...prev,
+      questions: [...prev.questions, inserted],
+    }));
+    showToast(`Inserted question into Section ${record.section}`, 'success');
+  };
+
+  const handleDeleteSavedQuestion = async (id: string) => {
+    await deleteSavedQuestion(id);
+    const list = await getAllSavedQuestions();
+    setSavedQuestions(list);
+    showToast('Removed question from My Bank');
+  };
+
+  // JSON Backup Export & Import
+  const handleExportBackup = async () => {
+    try {
+      const payload = await exportDatabasePayload();
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const dateStr = new Date().toISOString().slice(0, 10);
+      a.download = `prashnapatra-backup-${dateStr}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Exported database backup (.json)', 'success');
+    } catch {
+      showToast('Could not export backup file.', 'error');
+    }
+  };
+
+  const handleImportBackup = async (file: File) => {
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as DatabaseBackupPayload;
+      const { papersImported, questionsImported } = await importDatabasePayload(parsed);
+      const [papers, questions] = await Promise.all([
+        getAllSavedPapers(),
+        getAllSavedQuestions(),
+      ]);
+      setSavedPapers(papers);
+      setSavedQuestions(questions);
+      showToast(
+        `Restored ${papersImported} papers and ${questionsImported} questions`,
+        'success'
+      );
+    } catch {
+      showToast('Invalid backup .json file. Please choose a valid PrashnaPatra export.', 'error');
+    }
+  };
+
+  // Manual Supabase Cloud Sync
+  const handleSyncNow = async () => {
+    const [localPapers, localQuestions] = await Promise.all([
+      getAllSavedPapers(),
+      getAllSavedQuestions(),
+    ]);
+    const result = await syncWithSupabase(supabaseConfig, localPapers, localQuestions);
+    for (const p of result.remotePapers) {
+      await upsertSavedPaper(p);
+    }
+    await upsertManyQuestions(result.remoteQuestions);
+    const [mergedPapers, mergedQuestions] = await Promise.all([
+      getAllSavedPapers(),
+      getAllSavedQuestions(),
+    ]);
+    setSavedPapers(mergedPapers);
+    setSavedQuestions(mergedQuestions);
+    handleSaveSupabaseConfig({
+      ...supabaseConfig,
+      lastSyncedAt: new Date().toISOString(),
+    });
+    showToast(
+      `Synced ${mergedPapers.length} papers & ${mergedQuestions.length} questions`,
+      'success'
+    );
+  };
+
+  const handleCopyFormatted = async () => {
+    try {
+      await copyFormattedPaperToClipboard(paper, previewTab === 'answerKey');
+      showToast(
+        previewTab === 'answerKey'
+          ? 'Copied formatted Answer Key for Word / Docs'
+          : 'Copied formatted Question Paper for Word / Docs',
+        'success'
+      );
+    } catch {
+      showToast('Clipboard copy failed in this browser.', 'error');
+    }
+  };
+
+  const scrollToStudio = (tab?: StudioTab, mode: WorkspaceMode = 'exam') => {
+    setWorkspaceMode(mode);
+    if (tab) setStudioTab(tab);
+    setMobileMenuOpen(false);
+    const el = document.getElementById('studio');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  return (
+    <div className="print-root min-h-screen flex flex-col bg-[#0A0A0B] text-[#F4F4F5]">
+      {/* Sticky Glassmorphic Navbar (max 4 links + 1 high-contrast CTA + mobile drawer) */}
+      <header className="no-print sticky top-0 z-40 h-[65px] px-5 sm:px-8 lg:px-12 bg-black/60 backdrop-blur-md border-b border-white/[0.08]">
+        <div className="max-w-7xl mx-auto h-full flex items-center justify-between gap-8">
+          <a
+            href="#overview"
+            onClick={() => setMobileMenuOpen(false)}
+            className="font-display text-lg font-bold tracking-tight text-[#F4F4F5] whitespace-nowrap shrink-0"
+          >
+            PrashnaPatra
+          </a>
+
+          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-[#A1A1AA]">
+            <a
+              href="#overview"
+              className="whitespace-nowrap shrink-0 hover:text-[#F4F4F5] transition-colors"
+            >
+              Overview
+            </a>
+            <a
+              href="#capabilities"
+              className="whitespace-nowrap shrink-0 hover:text-[#F4F4F5] transition-colors"
+            >
+              Capabilities
+            </a>
+            <button
+              type="button"
+              onClick={() => scrollToStudio('builder')}
+              className="whitespace-nowrap shrink-0 hover:text-[#F4F4F5] transition-colors cursor-pointer"
+            >
+              Studio
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToStudio('papers')}
+              className="whitespace-nowrap shrink-0 hover:text-[#F4F4F5] transition-colors cursor-pointer"
+            >
+              Library
+            </button>
+          </nav>
+
+          <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={handlePrintSingle}
+              className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#0A0A0B] bg-[#EAB308] hover:bg-yellow-400 rounded-lg transition-all duration-300 ease-out whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              Print / PDF
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((o) => !o)}
+              className="md:hidden p-2 rounded-lg text-[#F4F4F5] border border-white/[0.1] hover:bg-white/[0.06] transition-colors cursor-pointer"
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={mobileMenuOpen}
+            >
+              {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Mobile Drawer Menu */}
+      {mobileMenuOpen && (
+        <div
+          className="no-print md:hidden fixed inset-x-0 top-[65px] z-30 bg-[#0A0A0B]/95 backdrop-blur-xl border-b border-white/[0.1] px-6 py-5 space-y-3"
+          role="dialog"
+          aria-label="Mobile navigation"
+        >
+          <a
+            href="#overview"
+            onClick={() => setMobileMenuOpen(false)}
+            className="block py-2 text-sm font-medium text-[#F4F4F5] border-b border-white/[0.06]"
+          >
+            Overview
+          </a>
+          <a
+            href="#capabilities"
+            onClick={() => setMobileMenuOpen(false)}
+            className="block py-2 text-sm font-medium text-[#F4F4F5] border-b border-white/[0.06]"
+          >
+            Capabilities
+          </a>
+          <button
+            type="button"
+            onClick={() => scrollToStudio('builder')}
+            className="block w-full text-left py-2 text-sm font-medium text-[#F4F4F5] border-b border-white/[0.06]"
+          >
+            Studio
+          </button>
+          <button
+            type="button"
+            onClick={() => scrollToStudio('papers')}
+            className="block w-full text-left py-2 text-sm font-medium text-[#F4F4F5] border-b border-white/[0.06]"
+          >
+            Saved Library
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              setSettingsTab('ai');
+              setSettingsOpen(true);
+            }}
+            className="block w-full text-left py-2 text-sm font-medium text-[#A1A1AA] border-b border-white/[0.06]"
+          >
+            Settings &amp; Sync
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              handlePrintSingle();
+            }}
+            className="w-full mt-2 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-[#0A0A0B] bg-[#EAB308] rounded-lg"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            Print / PDF
+          </button>
+        </div>
+      )}
+
+      {/* Asymmetric Split Hero */}
+      <HeroSection
+        onJumpToStudio={() => scrollToStudio('builder')}
+        onJumpToLibrary={() => scrollToStudio('papers')}
+        onSelectLanguageAndOpen={(lang) => {
+          handleLanguageChange(lang);
+          scrollToStudio('builder');
+        }}
+        savedPaperCount={savedPapers.length}
+        savedQuestionCount={savedQuestions.length}
+      />
+
+      {/* 3-Column Bento Grid Features */}
+      <BentoFeatures
+        onJumpToStudio={() => scrollToStudio('builder')}
+        onOpenSettings={(tab) => {
+          setSettingsTab(tab);
+          setSettingsOpen(true);
+        }}
+      />
+
+      {/* Interactive Split-Screen Studio: Exam Paper Generator OR Visual Lesson Planner */}
+      <section id="studio" className="print-workspace pt-[120px] pb-16 px-4 sm:px-6 lg:px-8">
+        <div className="no-print max-w-7xl mx-auto mb-8 flex flex-col lg:flex-row lg:items-end justify-between gap-5">
+          <div className="space-y-3">
+            <p className="text-xs font-medium tracking-wider text-[#EAB308] uppercase">
+              Interactive Workspace
+            </p>
+            <div className="flex flex-wrap items-center gap-4">
+              <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-[#F4F4F5]">
+                {workspaceMode === 'exam' ? 'Exam Paper Studio' : 'Visual Lesson Planner'}
+              </h2>
+              <div
+                className="inline-flex items-center p-1 bg-[#141416] border border-white/[0.08] rounded-xl"
+                role="tablist"
+                aria-label="Workspace mode"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={workspaceMode === 'exam'}
+                  onClick={() => setWorkspaceMode('exam')}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-all duration-300 ease-out cursor-pointer whitespace-nowrap ${
+                    workspaceMode === 'exam'
+                      ? 'bg-[#EAB308] text-[#0A0A0B]'
+                      : 'text-[#A1A1AA] hover:text-[#F4F4F5]'
+                  }`}
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  Exam Paper Generator
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={workspaceMode === 'lesson'}
+                  onClick={() => setWorkspaceMode('lesson')}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-all duration-300 ease-out cursor-pointer whitespace-nowrap ${
+                    workspaceMode === 'lesson'
+                      ? 'bg-[#EAB308] text-[#0A0A0B]'
+                      : 'text-[#A1A1AA] hover:text-[#F4F4F5]'
+                  }`}
+                >
+                  <BookOpen className="w-3.5 h-3.5" />
+                  Lesson Planner
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-4 text-xs text-[#A1A1AA]">
+            <button
+              type="button"
+              onClick={() => {
+                setSettingsTab('ai');
+                setSettingsOpen(true);
+              }}
+              className="hover:text-[#F4F4F5] transition-colors cursor-pointer"
+            >
+              AI Settings
+            </button>
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              onClick={() => {
+                setSettingsTab('cloud');
+                setSettingsOpen(true);
+              }}
+              className="hover:text-[#F4F4F5] transition-colors cursor-pointer"
+            >
+              Backup &amp; Cloud Sync
+            </button>
+          </div>
+        </div>
+
+        {workspaceMode === 'lesson' ? (
+          <LessonPlannerView
+            initialSchoolName={paper.header.schoolName}
+            initialBoard={paper.header.board}
+            initialClassLevel={paper.header.classLevel}
+            initialSubject={paper.header.subject}
+            aiSettings={aiSettings}
+            hasServerGeminiKey={hasServerGeminiKey}
+            onOpenSettings={(t = 'ai') => {
+              setSettingsTab(t);
+              setSettingsOpen(true);
+            }}
+            onGenerateExamFromLesson={handleGenerateExamFromLesson}
+            onShowToast={showToast}
+          />
+        ) : (
+          <main className="print-workspace max-w-[1600px] mx-auto rounded-2xl overflow-hidden border border-white/[0.08] flex flex-col lg:flex-row bg-[#0A0A0B]">
+            <TeacherStudio
+              studioTab={studioTab}
+              onStudioTabChange={setStudioTab}
+              engineMode={engineMode}
+              onEngineModeChange={setEngineMode}
+              instantTab={instantTab}
+              onInstantTabChange={setInstantTab}
+              paper={paper}
+              onLanguageChange={handleLanguageChange}
+              onSecondaryLanguageChange={handleSecondaryLanguageChange}
+              onHeaderChange={handleHeaderChange}
+              onChapterFocusChange={(chapterFocus) => setPaper((prev) => ({ ...prev, chapterFocus }))}
+              onApplyPreset={handleApplyPreset}
+              onUpdateSectionBlueprint={handleUpdateSectionBlueprint}
+              onShuffleFromBank={handleShuffleFromBank}
+              referenceText={referenceText}
+              onReferenceTextChange={setReferenceText}
+              onGenerateFromNotes={handleGenerateFromNotes}
+              onAddManualQuestion={handleAddManualQuestion}
+              onGenerateWithAI={handleGenerateWithAI}
+              onShowToast={showToast}
+              aiGenerating={aiGenerating}
+              aiError={aiError}
+              aiSettings={aiSettings}
+              hasServerGeminiKey={hasServerGeminiKey}
+              onOpenSettings={(t = 'ai') => {
+                setSettingsTab(t);
+                setSettingsOpen(true);
+              }}
+              savedPapers={savedPapers}
+              savedQuestions={savedQuestions}
+              activePaperId={activePaperId}
+              onSaveCurrentPaper={handleSaveCurrentPaperSnapshot}
+              onLoadPaper={handleLoadPaper}
+              onDuplicatePaper={handleDuplicatePaper}
+              onDeletePaper={handleDeletePaper}
+              onInsertSavedQuestion={handleInsertSavedQuestion}
+              onDeleteSavedQuestion={handleDeleteSavedQuestion}
+              onExportBackup={handleExportBackup}
+              onImportBackup={handleImportBackup}
+            />
+
+            <A4PaperPreview
+              paper={paper}
+              previewTab={previewTab}
+              onPreviewTabChange={setPreviewTab}
+              onHeaderChange={handleHeaderChange}
+              onUpdateQuestion={handleUpdateQuestion}
+              onRegenerateQuestion={handleRegenerateQuestion}
+              onMoveQuestion={handleMoveQuestion}
+              onDeleteQuestion={handleDeleteQuestion}
+              onCopyFormatted={handleCopyFormatted}
+              onPrintSingle={handlePrintSingle}
+              onPrintCombined={handlePrintCombined}
+              printCombinedMode={printCombinedMode}
+            />
+          </main>
+        )}
+      </section>
+
+      {/* Quiet Editorial Footer */}
+      <footer className="no-print border-t border-white/[0.08] py-10 px-5 sm:px-8 lg:px-12 mt-auto">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-[#A1A1AA]">
+          <div className="font-display font-bold text-sm text-[#F4F4F5]">
+            PrashnaPatra
+          </div>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+            <span>Instant Zero-Key Mode</span>
+            <span aria-hidden="true">·</span>
+            <span>English, हिंदी &amp; मराठी</span>
+            <span aria-hidden="true">·</span>
+            <span>IndexedDB Local Persistence</span>
+          </div>
+        </div>
+      </footer>
+
+      {/* Settings Drawer/Modal (Optional AI + Supabase Cloud Sync + Backup) */}
+      <SettingsModal
+        open={settingsOpen}
+        initialTab={settingsTab}
+        onClose={() => setSettingsOpen(false)}
+        aiSettings={aiSettings}
+        onSaveAiSettings={handleSaveAiSettings}
+        hasServerGeminiKey={hasServerGeminiKey}
+        supabaseConfig={supabaseConfig}
+        onSaveSupabaseConfig={handleSaveSupabaseConfig}
+        onSyncNow={handleSyncNow}
+        onExportBackup={handleExportBackup}
+        onImportBackup={handleImportBackup}
+        savedPaperCount={savedPapers.length}
+        savedQuestionCount={savedQuestions.length}
+      />
+
+      {/* Toast Feedback */}
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`no-print fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-lg text-xs font-medium shadow-2xl border transition-all duration-300 ease-out ${
+            toast.tone === 'success'
+              ? 'bg-[#EAB308] text-[#0A0A0B] border-yellow-300'
+              : toast.tone === 'error'
+                ? 'bg-red-600 text-white border-red-500'
+                : 'bg-[#141416] text-[#F4F4F5] border-white/15'
+          }`}
+        >
+          {toast.msg}
+        </div>
+      )}
+    </div>
+  );
+}

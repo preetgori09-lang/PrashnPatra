@@ -1,0 +1,1195 @@
+import React, { useRef, useState } from 'react';
+import {
+  ArrowRightCircle,
+  BookOpen,
+  Download,
+  FileUp,
+  Globe,
+  Printer,
+  RefreshCw,
+  Sparkles,
+} from 'lucide-react';
+import html2canvas from 'html2canvas';
+import { jsPDF } from 'jspdf';
+import { SUBJECT_LIST } from '../data/localization';
+import type {
+  AISettings,
+  BoardType,
+  EngineMode,
+  SubjectKey,
+} from '../types/exam';
+import type {
+  ConceptBranch,
+  LessonPeriod,
+  LessonPlanState,
+  LessonVisualBox,
+} from '../types/lessonPlan';
+import { extractReferenceFile } from '../utils/fileExtractor';
+import { buildInstantLessonPlan } from '../utils/lessonPlanGenerator';
+import { fetchReferenceFromUrl } from '../utils/webReferenceFetcher';
+
+interface LessonPlannerViewProps {
+  initialSchoolName: string;
+  initialBoard: BoardType;
+  initialClassLevel: number;
+  initialSubject: SubjectKey;
+  aiSettings: AISettings;
+  hasServerGeminiKey: boolean;
+  onOpenSettings: (tab?: 'ai' | 'cloud') => void;
+  onGenerateExamFromLesson: (plan: LessonPlanState) => void;
+  onShowToast: (msg: string, tone?: 'neutral' | 'success' | 'error') => void;
+}
+
+const BOARDS: BoardType[] = ['CBSE', 'ICSE', 'Maharashtra State Board', 'Custom'];
+
+const ConceptMindMapSvg: React.FC<{
+  chapterTitle: string;
+  branches: ConceptBranch[];
+}> = ({ chapterTitle, branches }) => {
+  const safeBranches = branches.slice(0, 4);
+  // 4-quadrant SVG layout (720 x 230 viewBox) with crisp hex colors for reliable html2canvas/jsPDF export
+  const positions = [
+    { x: 18, y: 16, lineX1: 270, lineY1: 105, lineX2: 205, lineY2: 56 },
+    { x: 500, y: 16, lineX1: 450, lineY1: 105, lineX2: 500, lineY2: 56 },
+    { x: 18, y: 142, lineX1: 270, lineY1: 125, lineX2: 205, lineY2: 174 },
+    { x: 500, y: 142, lineX1: 450, lineY1: 125, lineX2: 500, lineY2: 174 },
+  ];
+
+  const centerText =
+    chapterTitle.length > 34 ? `${chapterTitle.slice(0, 32).trim()}…` : chapterTitle;
+
+  return (
+    <div
+      className="my-3 rounded-lg p-2"
+      style={{
+        border: '1px solid #cbd5e1',
+        backgroundColor: '#f8fafc',
+        breakInside: 'avoid',
+        pageBreakInside: 'avoid',
+      }}
+    >
+      <div
+        className="text-[10px] font-bold uppercase tracking-wider mb-1 px-1"
+        style={{ color: '#475569' }}
+      >
+        Concept Flow &amp; Mind Map
+      </div>
+      <svg
+        viewBox="0 0 720 226"
+        className="w-full h-auto block"
+        role="img"
+        aria-label={`Concept mind map for ${chapterTitle}`}
+      >
+        {/* Connectors */}
+        {safeBranches.map((_, idx) => {
+          const pos = positions[idx];
+          if (!pos) return null;
+          return (
+            <line
+              key={`line-${idx}`}
+              x1={pos.lineX1}
+              y1={pos.lineY1}
+              x2={pos.lineX2}
+              y2={pos.lineY2}
+              stroke="#64748b"
+              strokeWidth="1.5"
+              strokeDasharray="4 3"
+            />
+          );
+        })}
+
+        {/* Central Chapter Node */}
+        <rect
+          x="262"
+          y="84"
+          width="196"
+          height="58"
+          rx="10"
+          fill="#1e293b"
+          stroke="#0f172a"
+          strokeWidth="1.5"
+        />
+        <text
+          x="360"
+          y="108"
+          textAnchor="middle"
+          fill="#eab308"
+          fontSize="9.5"
+          fontWeight="700"
+          fontFamily="Inter, sans-serif"
+        >
+          CHAPTER FOCUS
+        </text>
+        <text
+          x="360"
+          y="125"
+          textAnchor="middle"
+          fill="#ffffff"
+          fontSize="11"
+          fontWeight="600"
+          fontFamily="Inter, sans-serif"
+        >
+          {centerText}
+        </text>
+
+        {/* Branch Nodes */}
+        {safeBranches.map((branch, idx) => {
+          const pos = positions[idx];
+          if (!pos) return null;
+          const bTitle =
+            branch.title.length > 26 ? `${branch.title.slice(0, 24)}…` : branch.title;
+          const s1 = (branch.subNodes[0] || '').slice(0, 30);
+          const s2 = (branch.subNodes[1] || '').slice(0, 30);
+          return (
+            <g key={`branch-${idx}`}>
+              <rect
+                x={pos.x}
+                y={pos.y}
+                width="202"
+                height="68"
+                rx="8"
+                fill="#ffffff"
+                stroke="#94a3b8"
+                strokeWidth="1.2"
+              />
+              <rect
+                x={pos.x}
+                y={pos.y}
+                width="202"
+                height="21"
+                rx="7"
+                fill="#e2e8f0"
+              />
+              <text
+                x={pos.x + 10}
+                y={pos.y + 14}
+                fill="#0f172a"
+                fontSize="10"
+                fontWeight="700"
+                fontFamily="Inter, sans-serif"
+              >
+                {idx + 1}. {bTitle}
+              </text>
+              <text
+                x={pos.x + 10}
+                y={pos.y + 37}
+                fill="#334155"
+                fontSize="9.5"
+                fontFamily="Inter, sans-serif"
+              >
+                • {s1 || 'Key concepts'}
+              </text>
+              {s2 && (
+                <text
+                  x={pos.x + 10}
+                  y={pos.y + 53}
+                  fill="#475569"
+                  fontSize="9.5"
+                  fontFamily="Inter, sans-serif"
+                >
+                  • {s2}
+                </text>
+              )}
+            </g>
+          );
+        })}
+      </svg>
+    </div>
+  );
+};
+
+const VisualBoxCard: React.FC<{ box: LessonVisualBox }> = ({ box }) => {
+  if (box.kind === 't_account') {
+    const maxLen = Math.max(box.leftRows?.length || 0, box.rightRows?.length || 0);
+    return (
+      <div
+        className="my-2.5 rounded overflow-hidden"
+        style={{
+          border: '1px solid #334155',
+          backgroundColor: '#ffffff',
+          breakInside: 'avoid',
+          pageBreakInside: 'avoid',
+        }}
+      >
+        <div
+          className="px-3 py-1 text-[11px] font-bold flex items-center justify-between"
+          style={{ backgroundColor: '#1e293b', color: '#ffffff' }}
+        >
+          <span>{box.title}</span>
+          <span style={{ color: '#eab308' }}>T-Account Format</span>
+        </div>
+        <table className="w-full border-collapse text-[11px] tabular-nums">
+          <thead>
+            <tr style={{ backgroundColor: '#f1f5f9', color: '#0f172a' }}>
+              <th
+                className="px-2.5 py-1 text-left font-semibold"
+                style={{ borderBottom: '1px solid #334155', borderRight: '1.5px solid #0f172a', width: '50%' }}
+              >
+                {box.leftLabel || 'Dr.'}
+              </th>
+              <th
+                className="px-2.5 py-1 text-left font-semibold"
+                style={{ borderBottom: '1px solid #334155', width: '50%' }}
+              >
+                {box.rightLabel || 'Cr.'}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {Array.from({ length: maxLen }).map((_, idx) => (
+              <tr key={idx}>
+                <td
+                  className="px-2.5 py-1 font-mono text-[10.5px]"
+                  style={{
+                    borderBottom: idx < maxLen - 1 ? '1px solid #e2e8f0' : 'none',
+                    borderRight: '1.5px solid #0f172a',
+                    color: '#1e293b',
+                  }}
+                >
+                  {box.leftRows?.[idx] || ''}
+                </td>
+                <td
+                  className="px-2.5 py-1 font-mono text-[10.5px]"
+                  style={{
+                    borderBottom: idx < maxLen - 1 ? '1px solid #e2e8f0' : 'none',
+                    color: '#1e293b',
+                  }}
+                >
+                  {box.rightRows?.[idx] || ''}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  }
+
+  if (box.kind === 'schedule' && box.tableHeaders && box.tableRows) {
+    return (
+      <div
+        className="my-2.5 rounded overflow-hidden"
+        style={{
+          border: '1px solid #334155',
+          backgroundColor: '#ffffff',
+          breakInside: 'avoid',
+          pageBreakInside: 'avoid',
+        }}
+      >
+        <div
+          className="px-3 py-1 text-[11px] font-bold"
+          style={{ backgroundColor: '#1e293b', color: '#ffffff' }}
+        >
+          {box.title}
+        </div>
+        <table className="w-full border-collapse text-[11px] tabular-nums">
+          <thead>
+            <tr style={{ backgroundColor: '#f1f5f9', color: '#0f172a' }}>
+              {box.tableHeaders.map((h, idx) => (
+                <th
+                  key={idx}
+                  className="px-2 py-1 text-left font-semibold"
+                  style={{ border: '1px solid #cbd5e1' }}
+                >
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {box.tableRows.map((row, rIdx) => (
+              <tr key={rIdx}>
+                {row.map((cell, cIdx) => (
+                  <td
+                    key={cIdx}
+                    className="px-2 py-1 whitespace-pre-line align-top"
+                    style={{ border: '1px solid #e2e8f0', color: '#1e293b' }}
+                  >
+                    {cell}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  }
+
+  const isFormula = box.kind === 'formula';
+  return (
+    <div
+      className="my-2.5 rounded px-3.5 py-2.5"
+      style={{
+        backgroundColor: isFormula ? '#f8fafc' : '#1e293b',
+        color: isFormula ? '#0f172a' : '#f8fafc',
+        border: isFormula ? '1.25px solid #475569' : '1.5px solid #0f172a',
+        breakInside: 'avoid',
+        pageBreakInside: 'avoid',
+      }}
+    >
+      <div
+        className="text-[11px] font-bold uppercase tracking-wider mb-1.5"
+        style={{ color: isFormula ? '#0f172a' : '#eab308' }}
+      >
+        {box.title}
+      </div>
+      <div className="space-y-1 text-[11.5px] leading-relaxed">
+        {(box.lines || []).map((line, idx) => (
+          <div key={idx}>{line}</div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+const PeriodCard: React.FC<{ period: LessonPeriod }> = ({ period }) => (
+  <div
+    className="rounded-lg p-3.5 mb-3.5"
+    style={{
+      border: '1px solid #cbd5e1',
+      backgroundColor: '#ffffff',
+      breakInside: 'avoid',
+      pageBreakInside: 'avoid',
+    }}
+  >
+    <div
+      className="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2.5"
+      style={{ borderBottom: '1px solid #e2e8f0' }}
+    >
+      <div className="flex items-center gap-2">
+        <span
+          className="px-2 py-0.5 rounded text-[10.5px] font-bold tabular-nums"
+          style={{ backgroundColor: '#1e293b', color: '#ffffff' }}
+        >
+          Period {period.periodNumber}
+        </span>
+        <h4 className="text-[13px] font-bold" style={{ color: '#0f172a' }}>
+          {period.title}
+        </h4>
+      </div>
+      <span className="text-[11px] font-medium tabular-nums" style={{ color: '#475569' }}>
+        {period.durationMinutes} min · {period.method}
+      </span>
+    </div>
+
+    {/* Visual Box (Blackboard / Formula / T-Account / Schedule) */}
+    <VisualBoxCard box={period.visualBox} />
+
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[11.5px] mt-2">
+      <div>
+        <div className="font-bold mb-1" style={{ color: '#0f172a' }}>
+          Learning Objectives &amp; Teacher Actions
+        </div>
+        <ul className="list-disc list-inside space-y-0.5" style={{ color: '#334155' }}>
+          {period.objectives.map((o, i) => (
+            <li key={`obj-${i}`}>{o}</li>
+          ))}
+          {period.teacherActivities.map((t, i) => (
+            <li key={`ta-${i}`}>{t}</li>
+          ))}
+        </ul>
+      </div>
+      <div>
+        <div className="font-bold mb-1" style={{ color: '#0f172a' }}>
+          Student Activity, Check &amp; Homework
+        </div>
+        <ul className="list-disc list-inside space-y-0.5" style={{ color: '#334155' }}>
+          {period.studentActivities.map((s, i) => (
+            <li key={`sa-${i}`}>{s}</li>
+          ))}
+        </ul>
+        <div
+          className="mt-1.5 pt-1.5 text-[11px]"
+          style={{ borderTop: '1px dashed #cbd5e1', color: '#334155' }}
+        >
+          <strong>Check:</strong> {period.assessmentCheck}
+        </div>
+        <div className="mt-0.5 text-[11px]" style={{ color: '#334155' }}>
+          <strong>Homework:</strong> {period.homework}
+        </div>
+      </div>
+    </div>
+  </div>
+);
+
+export const LessonPlannerView: React.FC<LessonPlannerViewProps> = ({
+  initialSchoolName,
+  initialBoard,
+  initialClassLevel,
+  initialSubject,
+  aiSettings,
+  hasServerGeminiKey,
+  onOpenSettings,
+  onGenerateExamFromLesson,
+  onShowToast,
+}) => {
+  const [engineMode, setEngineMode] = useState<EngineMode>('instant');
+  const [schoolName, setSchoolName] = useState(initialSchoolName);
+  const [board, setBoard] = useState<BoardType>(initialBoard);
+  const [classLevel, setClassLevel] = useState<number>(initialClassLevel);
+  const [subject, setSubject] = useState<SubjectKey>(initialSubject);
+  const [chapterTitle, setChapterTitle] = useState(
+    initialSubject === 'accountancy'
+      ? 'Accounting for Partnership Firms & Reconstitution'
+      : initialSubject === 'economics'
+        ? 'National Income & Related Aggregates'
+        : 'Nutrition in Plants & Photosynthesis'
+  );
+  const [periodCount, setPeriodCount] = useState<number>(4);
+  const [periodDuration, setPeriodDuration] = useState<number>(40);
+  const [teacherName, setTeacherName] = useState('Ms. Ananya Sharma');
+  const [referenceNotes, setReferenceNotes] = useState('');
+  const [refUrl, setRefUrl] = useState('');
+  const [fetchingUrl, setFetchingUrl] = useState(false);
+  const [extractingFile, setExtractingFile] = useState(false);
+  const [generatingAi, setGeneratingAi] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
+
+  const [plan, setPlan] = useState<LessonPlanState>(() =>
+    buildInstantLessonPlan({
+      schoolName: initialSchoolName,
+      board: initialBoard,
+      classLevel: initialClassLevel,
+      subject: initialSubject,
+      chapterTitle:
+        initialSubject === 'accountancy'
+          ? 'Accounting for Partnership Firms & Reconstitution'
+          : initialSubject === 'economics'
+            ? 'National Income & Related Aggregates'
+            : 'Nutrition in Plants & Photosynthesis',
+      periodCount: 4,
+      duration: 40,
+      teacherName: 'Ms. Ananya Sharma',
+      referenceNotes: '',
+    })
+  );
+
+  const pageRefs = useRef<Array<HTMLElement | null>>([]);
+
+  // Chunk periods across clean A4 pages:
+  // Page 1: Header + Horizontal Timeline + SVG Mind Map + Period 1
+  // Subsequent pages: 2 periods per page, with HOD signature on final page
+  const pages: { pageIndex: number; periods: LessonPeriod[]; isFirst: boolean; isLast: boolean }[] =
+    [];
+  const firstPagePeriods = plan.periods.slice(0, 1);
+  const remaining = plan.periods.slice(1);
+
+  if (remaining.length === 0) {
+    pages.push({ pageIndex: 0, periods: firstPagePeriods, isFirst: true, isLast: true });
+  } else {
+    pages.push({ pageIndex: 0, periods: firstPagePeriods, isFirst: true, isLast: false });
+    for (let i = 0; i < remaining.length; i += 2) {
+      const slice = remaining.slice(i, i + 2);
+      const isLast = i + 2 >= remaining.length;
+      pages.push({
+        pageIndex: pages.length,
+        periods: slice,
+        isFirst: false,
+        isLast,
+      });
+    }
+  }
+
+  const handleGenerateInstant = () => {
+    const next = buildInstantLessonPlan({
+      schoolName,
+      board,
+      classLevel,
+      subject,
+      chapterTitle,
+      periodCount,
+      duration: periodDuration,
+      teacherName,
+      referenceNotes,
+    });
+    setPlan(next);
+    onShowToast(`Generated ${next.periods.length}-period Visual Lesson Plan`, 'success');
+  };
+
+  const handleGenerateAi = async () => {
+    if (!chapterTitle.trim()) return;
+    setGeneratingAi(true);
+    try {
+      const subjectLabel = SUBJECT_LIST.find((s) => s.key === subject)?.label || subject;
+      const systemInstruction = `You are a senior Indian school curriculum designer. Return ONLY valid JSON with keys: "learningObjectives" (array of 3 strings), "teachingAids" (array of 3 strings), "differentiationNote" (string), "keyConcepts" (array of exactly 4 objects { "title": string, "subNodes": [string, string] }), and "periods" (array of ${periodCount} objects { "periodNumber": number, "title": string, "durationMinutes": number, "method": string, "objectives": [string], "teacherActivities": [string], "studentActivities": [string], "visualBox": { "kind": "blackboard"|"formula"|"t_account"|"schedule", "title": string, "lines": [string], "leftLabel": string, "rightLabel": string, "leftRows": [string], "rightRows": [string], "tableHeaders": [string], "tableRows": [[string]] }, "assessmentCheck": string, "homework": string }). For Accountancy use t_account or schedule visualBox; for Economics use formula or schedule visualBox.`;
+
+      const prompt = `Build a ${periodCount}-period (${periodDuration} min each) Lesson Plan for:
+Board: ${board}
+Class: ${classLevel}
+Subject: ${subjectLabel}
+Chapter: ${chapterTitle}
+${referenceNotes.trim() ? `Reference Material:\n${referenceNotes.slice(0, 6000)}` : ''}`;
+
+      const res = await fetch('/api/ai/lesson-plan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          provider: aiSettings.provider,
+          apiKey: aiSettings.apiKey,
+          baseUrl: aiSettings.baseUrl,
+          model: aiSettings.model,
+          systemInstruction,
+          prompt,
+        }),
+      });
+      const data = (await res.json()) as { lessonPlan?: Partial<LessonPlanState>; error?: string };
+      if (!res.ok || data.error) {
+        throw new Error(data.error || 'AI Lesson Plan generation failed.');
+      }
+
+      const lp = data.lessonPlan || {};
+      const fallback = buildInstantLessonPlan({
+        schoolName,
+        board,
+        classLevel,
+        subject,
+        chapterTitle,
+        periodCount,
+        duration: periodDuration,
+        teacherName,
+        referenceNotes,
+      });
+
+      setPlan({
+        ...fallback,
+        learningObjectives:
+          Array.isArray(lp.learningObjectives) && lp.learningObjectives.length > 0
+            ? lp.learningObjectives
+            : fallback.learningObjectives,
+        teachingAids:
+          Array.isArray(lp.teachingAids) && lp.teachingAids.length > 0
+            ? lp.teachingAids
+            : fallback.teachingAids,
+        differentiationNote: lp.differentiationNote || fallback.differentiationNote,
+        keyConcepts:
+          Array.isArray(lp.keyConcepts) && lp.keyConcepts.length > 0
+            ? lp.keyConcepts
+            : fallback.keyConcepts,
+        periods:
+          Array.isArray(lp.periods) && lp.periods.length > 0 ? lp.periods : fallback.periods,
+      });
+      onShowToast('Generated AI Lesson Plan', 'success');
+    } catch (err) {
+      onShowToast(
+        err instanceof Error ? err.message : 'Unable to generate AI lesson plan.',
+        'error'
+      );
+    } finally {
+      setGeneratingAi(false);
+    }
+  };
+
+  const handleFileUpload = async (file: File) => {
+    setExtractingFile(true);
+    try {
+      const res = await extractReferenceFile(file);
+      if (res.extractedText) {
+        setReferenceNotes(res.extractedText.slice(0, 18000));
+        onShowToast(`Extracted text from ${res.fileName}`, 'success');
+      } else {
+        onShowToast(
+          `Attached ${res.fileName} (image/scanned PDF). Paste key points or use AI Mode.`,
+          'neutral'
+        );
+      }
+    } catch (err) {
+      onShowToast(err instanceof Error ? err.message : 'File extraction failed.', 'error');
+    } finally {
+      setExtractingFile(false);
+    }
+  };
+
+  const handleFetchUrl = async () => {
+    setFetchingUrl(true);
+    try {
+      const result = await fetchReferenceFromUrl(refUrl);
+      setReferenceNotes(result.text);
+      onShowToast('Fetched clean chapter text from link', 'success');
+    } catch (err) {
+      onShowToast(err instanceof Error ? err.message : 'Failed to fetch link.', 'error');
+    } finally {
+      setFetchingUrl(false);
+    }
+  };
+
+  const handleDownloadMultiPagePdf = async () => {
+    const activeNodes = pageRefs.current.filter((el): el is HTMLElement => Boolean(el));
+    if (activeNodes.length === 0) return;
+
+    setExportingPdf(true);
+    try {
+      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+
+      for (let i = 0; i < activeNodes.length; i++) {
+        const node = activeNodes[i];
+        const canvas = await html2canvas(node, {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: '#ffffff',
+          logging: false,
+        });
+        const imgData = canvas.toDataURL('image/jpeg', 0.95);
+        const pageWidth = pdf.internal.pageSize.getWidth();
+        const pageHeight = pdf.internal.pageSize.getHeight();
+        const ratio = Math.min(pageWidth / canvas.width, pageHeight / canvas.height);
+        const drawW = canvas.width * ratio;
+        const drawH = canvas.height * ratio;
+
+        if (i > 0) pdf.addPage();
+        pdf.addImage(imgData, 'JPEG', (pageWidth - drawW) / 2, 0, drawW, drawH);
+      }
+
+      const safeTitle = plan.chapterTitle
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '')
+        .slice(0, 40);
+      pdf.save(`lesson-plan-${safeTitle || 'chapter'}.pdf`);
+      onShowToast(`Downloaded ${activeNodes.length}-page A4 PDF`, 'success');
+    } catch (err) {
+      onShowToast(
+        err instanceof Error
+          ? `PDF export error: ${err.message}. Try Print A4 → Save as PDF.`
+          : 'PDF export failed. Try Print A4 → Save as PDF.',
+        'error'
+      );
+    } finally {
+      setExportingPdf(false);
+    }
+  };
+
+  const subjectDisplay = SUBJECT_LIST.find((s) => s.key === plan.subject)?.label || plan.subject;
+  const hasConfiguredKey = Boolean(aiSettings.apiKey.trim()) || hasServerGeminiKey;
+
+  return (
+    <main className="print-workspace max-w-[1600px] mx-auto rounded-2xl overflow-hidden border border-white/[0.08] flex flex-col lg:flex-row bg-[#0A0A0B]">
+      {/* Left Control Studio (38%) */}
+      <aside className="no-print w-full lg:w-[38%] lg:min-w-[370px] lg:max-w-[520px] bg-[#141416] border-b lg:border-b-0 lg:border-r border-white/[0.08] flex flex-col">
+        <div className="px-5 py-4 border-b border-white/[0.08] flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <BookOpen className="w-4 h-4 text-[#EAB308]" />
+            <h3 className="font-display text-sm font-bold text-[#F4F4F5]">
+              Lesson Plan Studio
+            </h3>
+          </div>
+          <div className="inline-flex items-center gap-1 p-1 bg-[#0A0A0B] border border-white/[0.08] rounded-lg">
+            <button
+              type="button"
+              onClick={() => setEngineMode('instant')}
+              className={`px-2.5 py-1 text-[11px] font-medium rounded cursor-pointer ${
+                engineMode === 'instant'
+                  ? 'bg-[#EAB308] text-[#0A0A0B]'
+                  : 'text-[#A1A1AA] hover:text-[#F4F4F5]'
+              }`}
+            >
+              Instant
+            </button>
+            <button
+              type="button"
+              onClick={() => setEngineMode('ai')}
+              className={`px-2.5 py-1 text-[11px] font-medium rounded cursor-pointer ${
+                engineMode === 'ai'
+                  ? 'bg-[#EAB308] text-[#0A0A0B]'
+                  : 'text-[#A1A1AA] hover:text-[#F4F4F5]'
+              }`}
+            >
+              AI
+            </button>
+          </div>
+        </div>
+
+        <div className="p-5 space-y-4 overflow-y-auto studio-scroll">
+          <div>
+            <label className="block text-[11px] font-medium text-[#A1A1AA] mb-1">
+              Chapter / Unit Title
+            </label>
+            <input
+              type="text"
+              value={chapterTitle}
+              onChange={(e) => setChapterTitle(e.target.value)}
+              placeholder="e.g., Accounting for Partnership, Money & Banking"
+              className="w-full px-3 py-2 text-xs bg-[#0A0A0B] text-[#F4F4F5] border border-white/[0.1] rounded-lg focus:outline-none focus:border-[#EAB308]"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="block text-[11px] font-medium text-[#A1A1AA] mb-1">
+                Subject
+              </label>
+              <select
+                value={subject}
+                onChange={(e) => setSubject(e.target.value as SubjectKey)}
+                className="w-full px-2.5 py-2 text-xs bg-[#0A0A0B] text-[#F4F4F5] border border-white/[0.1] rounded-lg"
+              >
+                {SUBJECT_LIST.map((s) => (
+                  <option key={s.key} value={s.key}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-[11px] font-medium text-[#A1A1AA] mb-1">
+                Class
+              </label>
+              <select
+                value={classLevel}
+                onChange={(e) => setClassLevel(Number(e.target.value))}
+                className="w-full px-2.5 py-2 text-xs bg-[#0A0A0B] text-[#F4F4F5] border border-white/[0.1] rounded-lg"
+              >
+                {Array.from({ length: 12 }, (_, i) => i + 1).map((lvl) => (
+                  <option key={lvl} value={lvl}>
+                    Class {lvl}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2">
+            <div>
+              <label className="block text-[11px] font-medium text-[#A1A1AA] mb-1">
+                Board
+              </label>
+              <select
+                value={board}
+                onChange={(e) => setBoard(e.target.value as BoardType)}
+                className="w-full px-2 py-1.5 text-xs bg-[#0A0A0B] text-[#F4F4F5] border border-white/[0.1] rounded-lg"
+              >
+                {BOARDS.map((b) => (
+                  <option key={b} value={b}>
+                    {b}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-[11px] font-medium text-[#A1A1AA] mb-1">
+                Periods
+              </label>
+              <input
+                type="number"
+                min={2}
+                max={6}
+                value={periodCount}
+                onChange={(e) => setPeriodCount(Math.max(2, Math.min(6, Number(e.target.value) || 4)))}
+                className="w-full px-2.5 py-1.5 text-xs bg-[#0A0A0B] text-[#F4F4F5] border border-white/[0.1] rounded-lg tabular-nums"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-medium text-[#A1A1AA] mb-1">
+                Min / Period
+              </label>
+              <input
+                type="number"
+                min={25}
+                max={90}
+                value={periodDuration}
+                onChange={(e) =>
+                  setPeriodDuration(Math.max(25, Math.min(90, Number(e.target.value) || 40)))
+                }
+                className="w-full px-2.5 py-1.5 text-xs bg-[#0A0A0B] text-[#F4F4F5] border border-white/[0.1] rounded-lg tabular-nums"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="block text-[11px] font-medium text-[#A1A1AA] mb-1">
+                School Name
+              </label>
+              <input
+                type="text"
+                value={schoolName}
+                onChange={(e) => setSchoolName(e.target.value)}
+                className="w-full px-2.5 py-1.5 text-xs bg-[#0A0A0B] text-[#F4F4F5] border border-white/[0.1] rounded-lg"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-medium text-[#A1A1AA] mb-1">
+                Teacher Name
+              </label>
+              <input
+                type="text"
+                value={teacherName}
+                onChange={(e) => setTeacherName(e.target.value)}
+                className="w-full px-2.5 py-1.5 text-xs bg-[#0A0A0B] text-[#F4F4F5] border border-white/[0.1] rounded-lg"
+              />
+            </div>
+          </div>
+
+          {/* Multi-Format File Upload + eBook/Web Link Import */}
+          <div className="space-y-2.5 pt-2 border-t border-white/[0.08]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-[#F4F4F5]">
+                Reference Notes / Textbook Input
+              </span>
+              <label className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium text-[#F4F4F5] bg-[#0A0A0B] border border-white/[0.12] rounded-md hover:border-white/30 cursor-pointer">
+                <FileUp className="w-3 h-3 text-[#EAB308]" />
+                {extractingFile ? 'Reading…' : 'Upload Reference File'}
+                <input
+                  type="file"
+                  accept=".pdf,.docx,.txt,.md,.jpg,.jpeg,.png,.webp"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) handleFileUpload(f);
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <div className="relative flex-1">
+                <Globe className="w-3.5 h-3.5 text-[#71717A] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="url"
+                  value={refUrl}
+                  onChange={(e) => setRefUrl(e.target.value)}
+                  placeholder="Import from eBook / Reference Link (https://...)"
+                  className="w-full pl-8 pr-2.5 py-1.5 text-xs bg-[#0A0A0B] text-[#F4F4F5] placeholder:text-[#71717A] border border-white/[0.1] rounded-lg focus:outline-none focus:border-[#EAB308]"
+                />
+              </div>
+              <button
+                type="button"
+                disabled={fetchingUrl || !refUrl.trim()}
+                onClick={handleFetchUrl}
+                className="px-3 py-1.5 text-xs font-medium text-[#0A0A0B] bg-[#EAB308] hover:bg-yellow-400 rounded-lg disabled:opacity-40 cursor-pointer whitespace-nowrap"
+              >
+                {fetchingUrl ? 'Fetching…' : 'Fetch'}
+              </button>
+            </div>
+
+            <textarea
+              rows={4}
+              value={referenceNotes}
+              onChange={(e) => setReferenceNotes(e.target.value)}
+              placeholder="Optional: Paste chapter summary or upload .pdf / .docx / .txt / fetch eBook link above…"
+              className="w-full px-3 py-2 text-xs bg-[#0A0A0B] text-[#F4F4F5] placeholder:text-[#71717A] border border-white/[0.1] rounded-lg focus:outline-none focus:border-[#EAB308]"
+            />
+          </div>
+
+          {engineMode === 'ai' && !hasConfiguredKey && (
+            <p className="text-[11px] text-amber-300 bg-[#EAB308]/10 border border-[#EAB308]/30 rounded-lg px-3 py-2">
+              No AI key set.{' '}
+              <button
+                type="button"
+                onClick={() => onOpenSettings('ai')}
+                className="underline font-semibold cursor-pointer"
+              >
+                Open AI Settings
+              </button>{' '}
+              or switch to Instant Mode.
+            </p>
+          )}
+
+          {engineMode === 'instant' ? (
+            <button
+              type="button"
+              onClick={handleGenerateInstant}
+              className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-semibold text-[#0A0A0B] bg-[#EAB308] hover:bg-yellow-400 rounded-lg transition-all duration-300 ease-out cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              Generate Visual Lesson Plan (No Key)
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={generatingAi || !chapterTitle.trim()}
+              onClick={handleGenerateAi}
+              className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-semibold text-[#0A0A0B] bg-[#EAB308] hover:bg-yellow-400 rounded-lg transition-all duration-300 ease-out disabled:opacity-40 cursor-pointer"
+            >
+              <Sparkles className={`w-3.5 h-3.5 ${generatingAi ? 'animate-spin' : ''}`} />
+              {generatingAi ? 'Generating AI Lesson Plan…' : 'Generate Lesson Plan with AI'}
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => onGenerateExamFromLesson(plan)}
+            className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-semibold text-[#F4F4F5] bg-[#0A0A0B] border border-white/[0.18] hover:border-[#EAB308] hover:text-[#EAB308] rounded-lg transition-all duration-300 ease-out cursor-pointer"
+          >
+            <ArrowRightCircle className="w-4 h-4" />
+            Generate Exam / Worksheet from This Lesson
+          </button>
+        </div>
+      </aside>
+
+      {/* Right Multi-Page A4 Visual + Text Preview (62%) */}
+      <section className="print-preview-pane flex-1 min-w-0 bg-[#0A0A0B] flex flex-col">
+        <div className="no-print px-4 sm:px-6 py-3 bg-[#141416]/90 backdrop-blur-md border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-3 sticky top-[65px] z-20">
+          <div className="text-xs text-[#A1A1AA] tabular-nums">
+            <span className="font-semibold text-[#F4F4F5]">{plan.periods.length}-Period Visual Lesson Plan</span>
+            <span className="mx-2">·</span>
+            <span>{pages.length} A4 Pages</span>
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => onGenerateExamFromLesson(plan)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#F4F4F5] bg-[#0A0A0B] border border-white/[0.14] rounded-lg hover:border-[#EAB308] hover:text-[#EAB308] transition-all duration-300 ease-out cursor-pointer whitespace-nowrap"
+            >
+              <ArrowRightCircle className="w-3.5 h-3.5" />
+              Create Exam from Lesson
+            </button>
+
+            <button
+              type="button"
+              disabled={exportingPdf}
+              onClick={handleDownloadMultiPagePdf}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-[#0A0A0B] bg-[#EAB308] hover:bg-yellow-400 rounded-lg transition-all duration-300 ease-out disabled:opacity-50 cursor-pointer whitespace-nowrap"
+            >
+              <Download className="w-3.5 h-3.5" />
+              {exportingPdf ? 'Building PDF…' : 'Download Multi-Page PDF'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#F4F4F5] bg-[#0A0A0B] border border-white/[0.14] rounded-lg hover:border-white/30 transition-all duration-300 ease-out cursor-pointer whitespace-nowrap"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              Print A4
+            </button>
+          </div>
+        </div>
+
+        {/* Paginated A4 Sheets (Strict Hex colors inside pages for crisp html2canvas + jsPDF export) */}
+        <div className="flex-1 overflow-auto studio-scroll px-4 sm:px-8 py-8 flex flex-col items-center gap-8">
+          {pages.map((page) => (
+            <article
+              key={page.pageIndex}
+              ref={(el) => {
+                pageRefs.current[page.pageIndex] = el;
+              }}
+              className={`a4-sheet ${page.pageIndex > 0 ? 'print-page-break-before' : ''}`}
+              style={{
+                backgroundColor: '#ffffff',
+                color: '#1e293b',
+                padding: '13mm 14mm',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                fontFamily: 'Inter, Noto Sans Devanagari, sans-serif',
+              }}
+            >
+              <div>
+                {page.isFirst ? (
+                  <>
+                    {/* Lesson Plan Official Header */}
+                    <header
+                      className="pb-3 mb-3.5"
+                      style={{
+                        borderBottom: '2px solid #0f172a',
+                        breakInside: 'avoid',
+                        pageBreakInside: 'avoid',
+                      }}
+                    >
+                      <div className="flex items-start justify-between gap-4">
+                        <div>
+                          <div
+                            className="text-[10.5px] font-semibold uppercase tracking-wider"
+                            style={{ color: '#475569' }}
+                          >
+                            {plan.board} · Session {plan.academicSession}
+                          </div>
+                          <h1
+                            className="text-xl font-bold mt-0.5"
+                            style={{ color: '#0f172a', fontFamily: 'Source Serif 4, Georgia, serif' }}
+                          >
+                            {plan.schoolName}
+                          </h1>
+                          <div className="text-sm font-semibold mt-0.5" style={{ color: '#1e293b' }}>
+                            Lesson Plan: {plan.chapterTitle}
+                          </div>
+                        </div>
+                        <div
+                          className="text-right text-[11px] tabular-nums px-3 py-1.5 rounded"
+                          style={{ backgroundColor: '#f8fafc', border: '1px solid #cbd5e1', color: '#1e293b' }}
+                        >
+                          <div>
+                            <strong>Class {plan.classLevel}</strong> · {subjectDisplay}
+                          </div>
+                          <div>
+                            {plan.periods.length} Periods × {plan.periodDuration} min
+                          </div>
+                          <div>Teacher: {plan.teacherName}</div>
+                        </div>
+                      </div>
+                    </header>
+
+                    {/* Horizontal Period-by-Period Pacing Timeline */}
+                    <div
+                      className="mb-3.5 p-2.5 rounded-lg"
+                      style={{
+                        backgroundColor: '#f8fafc',
+                        border: '1px solid #cbd5e1',
+                        breakInside: 'avoid',
+                        pageBreakInside: 'avoid',
+                      }}
+                    >
+                      <div
+                        className="text-[10px] font-bold uppercase tracking-wider mb-2"
+                        style={{ color: '#475569' }}
+                      >
+                        Horizontal Period-by-Period Pacing Timeline
+                      </div>
+                      <div
+                        className="grid gap-2"
+                        style={{
+                          gridTemplateColumns: `repeat(${Math.min(plan.periods.length, 6)}, minmax(0, 1fr))`,
+                        }}
+                      >
+                        {plan.periods.map((p) => (
+                          <div
+                            key={p.periodNumber}
+                            className="p-2 rounded"
+                            style={{
+                              backgroundColor: '#ffffff',
+                              border: '1px solid #94a3b8',
+                            }}
+                          >
+                            <div className="flex items-center justify-between text-[10px] font-bold tabular-nums">
+                              <span style={{ color: '#0f172a' }}>P{p.periodNumber}</span>
+                              <span style={{ color: '#64748b' }}>{p.durationMinutes}m</span>
+                            </div>
+                            <div
+                              className="text-[10.5px] font-semibold mt-0.5 leading-snug"
+                              style={{ color: '#1e293b' }}
+                            >
+                              {p.title.length > 36 ? `${p.title.slice(0, 34)}…` : p.title}
+                            </div>
+                            <div className="text-[9.5px] mt-1" style={{ color: '#64748b' }}>
+                              {p.method}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Auto-Generated SVG Concept Flow / Mind Map */}
+                    <ConceptMindMapSvg
+                      chapterTitle={plan.chapterTitle}
+                      branches={plan.keyConcepts}
+                    />
+
+                    {/* Chapter Objectives & Teaching Aids */}
+                    <div
+                      className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3.5 text-[11.5px]"
+                      style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}
+                    >
+                      <div
+                        className="sm:col-span-2 p-2.5 rounded"
+                        style={{ border: '1px solid #cbd5e1', backgroundColor: '#ffffff' }}
+                      >
+                        <div className="font-bold mb-1" style={{ color: '#0f172a' }}>
+                          Chapter Learning Outcomes
+                        </div>
+                        <ul className="list-disc list-inside space-y-0.5" style={{ color: '#334155' }}>
+                          {plan.learningObjectives.map((obj, idx) => (
+                            <li key={idx}>{obj}</li>
+                          ))}
+                        </ul>
+                      </div>
+                      <div
+                        className="p-2.5 rounded"
+                        style={{ border: '1px solid #cbd5e1', backgroundColor: '#ffffff' }}
+                      >
+                        <div className="font-bold mb-1" style={{ color: '#0f172a' }}>
+                          Teaching Aids
+                        </div>
+                        <ul className="list-disc list-inside space-y-0.5" style={{ color: '#334155' }}>
+                          {plan.teachingAids.map((aid, idx) => (
+                            <li key={idx}>{aid}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <div
+                    className="pb-2 mb-4 flex items-center justify-between text-[11px]"
+                    style={{ borderBottom: '1px solid #cbd5e1', color: '#475569' }}
+                  >
+                    <span className="font-semibold" style={{ color: '#0f172a' }}>
+                      {plan.schoolName} — {plan.chapterTitle}
+                    </span>
+                    <span className="tabular-nums">
+                      Class {plan.classLevel} · {subjectDisplay}
+                    </span>
+                  </div>
+                )}
+
+                {/* Period Cards on This Page */}
+                <div>
+                  {page.periods.map((period) => (
+                    <PeriodCard key={period.periodNumber} period={period} />
+                  ))}
+                </div>
+
+                {/* Differentiation & HOD Signature Block on Final Page */}
+                {page.isLast && (
+                  <div
+                    className="mt-4 pt-3"
+                    style={{
+                      borderTop: '1px solid #cbd5e1',
+                      breakInside: 'avoid',
+                      pageBreakInside: 'avoid',
+                    }}
+                  >
+                    <div
+                      className="p-2.5 rounded text-[11.5px] mb-5"
+                      style={{ backgroundColor: '#f8fafc', border: '1px solid #cbd5e1', color: '#334155' }}
+                    >
+                      <strong style={{ color: '#0f172a' }}>Differentiation &amp; Remedial Note:</strong>{' '}
+                      {plan.differentiationNote}
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-6 pt-4 text-[11px] text-center" style={{ color: '#334155' }}>
+                      <div>
+                        <div className="h-8" style={{ borderBottom: '1px solid #94a3b8' }} />
+                        <div className="mt-1 font-semibold" style={{ color: '#0f172a' }}>
+                          {plan.teacherName}
+                        </div>
+                        <div>Subject Teacher</div>
+                      </div>
+                      <div>
+                        <div className="h-8" style={{ borderBottom: '1px solid #94a3b8' }} />
+                        <div className="mt-1 font-semibold" style={{ color: '#0f172a' }}>
+                          {plan.hodName}
+                        </div>
+                        <div>HOD / Academic Coordinator</div>
+                      </div>
+                      <div>
+                        <div className="h-8" style={{ borderBottom: '1px solid #94a3b8' }} />
+                        <div className="mt-1 font-semibold" style={{ color: '#0f172a' }}>
+                          Principal
+                        </div>
+                        <div>Signature &amp; School Seal</div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* A4 Page Footer */}
+              <footer
+                className="pt-2 mt-4 flex items-center justify-between text-[10px] tabular-nums"
+                style={{ borderTop: '1px solid #e2e8f0', color: '#64748b' }}
+              >
+                <span>{plan.schoolName} · Visual Lesson Plan</span>
+                <span>
+                  Page {page.pageIndex + 1} of {pages.length}
+                </span>
+              </footer>
+            </article>
+          ))}
+        </div>
+      </section>
+    </main>
+  );
+};
