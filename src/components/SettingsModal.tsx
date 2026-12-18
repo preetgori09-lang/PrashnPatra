@@ -7,21 +7,27 @@ import {
   Download,
   ExternalLink,
   KeyRound,
+  Music,
   RefreshCw,
   Upload,
   X,
 } from 'lucide-react';
 import type { AISettings, AIProvider } from '../types/exam';
 import type { SupabaseConfig } from '../types/database';
+import type { SpotifySettings } from '../utils/spotifySearch';
 import { SUPABASE_SQL_SCHEMA, testSupabaseConnection } from '../db/supabaseSync';
+
+export type SettingsModalTab = 'ai' | 'cloud' | 'spotify';
 
 interface SettingsModalProps {
   open: boolean;
-  initialTab?: 'ai' | 'cloud';
+  initialTab?: SettingsModalTab;
   onClose: () => void;
   aiSettings: AISettings;
   onSaveAiSettings: (next: AISettings) => void;
   hasServerGeminiKey: boolean;
+  spotifySettings: SpotifySettings;
+  onSaveSpotifySettings: (next: SpotifySettings) => void;
   supabaseConfig: SupabaseConfig;
   onSaveSupabaseConfig: (next: SupabaseConfig) => void;
   onSyncNow: () => Promise<void>;
@@ -38,6 +44,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   aiSettings,
   onSaveAiSettings,
   hasServerGeminiKey,
+  spotifySettings,
+  onSaveSpotifySettings,
   supabaseConfig,
   onSaveSupabaseConfig,
   onSyncNow,
@@ -46,12 +54,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   savedPaperCount,
   savedQuestionCount,
 }) => {
-  const [tab, setTab] = useState<'ai' | 'cloud'>(initialTab);
+  const [tab, setTab] = useState<SettingsModalTab>(initialTab);
   const [testingCloud, setTestingCloud] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [cloudFeedback, setCloudFeedback] = useState<{ kind: 'ok' | 'err'; msg: string } | null>(null);
   const [copiedSql, setCopiedSql] = useState(false);
   const [showKey, setShowKey] = useState(false);
+  const [showSpotifySecret, setShowSpotifySecret] = useState(false);
 
   React.useEffect(() => {
     if (open) setTab(initialTab);
@@ -154,7 +163,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </div>
 
         <div className="px-6 pt-4">
-          <div className="inline-flex items-center gap-1 p-1 bg-[#0A0A0B] border border-white/[0.08] rounded-lg">
+          <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-[#0A0A0B] border border-white/[0.08] rounded-lg">
             <button
               type="button"
               onClick={() => setTab('ai')}
@@ -166,6 +175,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             >
               <KeyRound className="w-3.5 h-3.5" />
               AI Settings (Optional)
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('spotify')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-all duration-300 ease-out whitespace-nowrap cursor-pointer ${
+                tab === 'spotify'
+                  ? 'bg-[#EAB308] text-[#0A0A0B]'
+                  : 'text-[#A1A1AA] hover:text-[#F4F4F5]'
+              }`}
+            >
+              <Music className="w-3.5 h-3.5" />
+              Focus Player (Spotify)
             </button>
             <button
               type="button"
@@ -291,6 +312,76 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   Default for Gemini: gemini-2.5-flash. Instant Zero-Key Mode works without any key.
                 </p>
               </div>
+            </>
+          ) : tab === 'spotify' ? (
+            <>
+              <div className="text-xs text-[#A1A1AA] bg-[#0A0A0B] border border-white/[0.08] rounded-lg px-3.5 py-2.5 flex items-start justify-between gap-3">
+                <span>
+                  Optional: Enter a Spotify Developer app&apos;s Client ID &amp; Secret to search Spotify tracks, playlists, and albums directly inside the Focus Player. Leave blank to use Zero-Config instant song search.
+                </span>
+                <a
+                  href="https://developer.spotify.com/dashboard"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-[#EAB308] hover:underline font-medium whitespace-nowrap shrink-0"
+                >
+                  Spotify Dashboard
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#F4F4F5] mb-1.5">
+                  Spotify Client ID (saved in localStorage)
+                </label>
+                <input
+                  type="text"
+                  value={spotifySettings.clientId}
+                  onChange={(e) =>
+                    onSaveSpotifySettings({ ...spotifySettings, clientId: e.target.value })
+                  }
+                  placeholder="e.g. 4f9a1b2c3d..."
+                  autoComplete="off"
+                  className="w-full px-3 py-2 text-sm font-mono bg-[#0A0A0B] text-[#F4F4F5] border border-white/[0.1] rounded-lg focus:outline-none focus:border-[#EAB308]"
+                />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-medium text-[#F4F4F5]">
+                    Spotify Client Secret (saved in localStorage)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setShowSpotifySecret((s) => !s)}
+                    className="text-[11px] text-[#EAB308] hover:underline cursor-pointer"
+                  >
+                    {showSpotifySecret ? 'Hide' : 'Show'}
+                  </button>
+                </div>
+                <input
+                  type={showSpotifySecret ? 'text' : 'password'}
+                  value={spotifySettings.clientSecret}
+                  onChange={(e) =>
+                    onSaveSpotifySettings({ ...spotifySettings, clientSecret: e.target.value })
+                  }
+                  placeholder="Enter Spotify Client Secret"
+                  autoComplete="off"
+                  className="w-full px-3 py-2 text-sm font-mono bg-[#0A0A0B] text-[#F4F4F5] border border-white/[0.1] rounded-lg focus:outline-none focus:border-[#EAB308]"
+                />
+              </div>
+
+              {(spotifySettings.clientId || spotifySettings.clientSecret) && (
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => onSaveSpotifySettings({ clientId: '', clientSecret: '' })}
+                    className="text-xs text-[#A1A1AA] hover:text-[#F4F4F5] underline cursor-pointer"
+                  >
+                    Clear Spotify Credentials (use Zero-Config Search)
+                  </button>
+                </div>
+              )}
             </>
           ) : (
             <>

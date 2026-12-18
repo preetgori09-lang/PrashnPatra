@@ -3,9 +3,10 @@ import { BookOpen, CalendarDays, FileText, Menu, Printer, X } from 'lucide-react
 import { A4PaperPreview } from './components/A4PaperPreview';
 import { CardsCascadeSection, type ShowcasePresetId } from './components/CardsCascadeSection';
 import { DailyUpdateView } from './components/DailyUpdateView';
+import { FloatingSpotifyPlayer } from './components/FloatingSpotifyPlayer';
 import { BentoFeatures, HeroSection } from './components/LandingSections';
 import { LessonPlannerView } from './components/LessonPlannerView';
-import { SettingsModal } from './components/SettingsModal';
+import { SettingsModal, type SettingsModalTab } from './components/SettingsModal';
 import { TeacherStudio, type StudioTab } from './components/TeacherStudio';
 import { WorkflowStepsSection, type WorkflowActionPayload } from './components/WorkflowStepsSection';
 import { BLUEPRINT_PRESETS, PAPER_STRINGS } from './data/localization';
@@ -62,6 +63,11 @@ import {
   regenerateSingleQuestion,
   relocalizePaperQuestions,
 } from './utils/paperGenerator';
+import {
+  DEFAULT_SPOTIFY_SETTINGS,
+  SPOTIFY_SETTINGS_STORAGE_KEY,
+  type SpotifySettings,
+} from './utils/spotifySearch';
 
 const AI_SETTINGS_KEY = 'prashnapatra_ai_settings_v1';
 const SUPABASE_CONFIG_KEY = 'prashnapatra_supabase_config_v1';
@@ -125,13 +131,16 @@ export default function App() {
   const [aiSettings, setAiSettings] = useState<AISettings>(() =>
     loadJsonStorage(AI_SETTINGS_KEY, DEFAULT_AI_SETTINGS)
   );
+  const [spotifySettings, setSpotifySettings] = useState<SpotifySettings>(() =>
+    loadJsonStorage(SPOTIFY_SETTINGS_STORAGE_KEY, DEFAULT_SPOTIFY_SETTINGS)
+  );
   const [supabaseConfig, setSupabaseConfig] = useState<SupabaseConfig>(() =>
     loadJsonStorage(SUPABASE_CONFIG_KEY, DEFAULT_SUPABASE_CONFIG)
   );
   const hasServerGeminiKey = Boolean(getEnvGeminiKey());
 
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsTab, setSettingsTab] = useState<'ai' | 'cloud'>('ai');
+  const [settingsTab, setSettingsTab] = useState<SettingsModalTab>('ai');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [aiGenerating, setAiGenerating] = useState(false);
@@ -235,6 +244,11 @@ export default function App() {
   const handleSaveAiSettings = (next: AISettings) => {
     setAiSettings(next);
     localStorage.setItem(AI_SETTINGS_KEY, JSON.stringify(next));
+  };
+
+  const handleSaveSpotifySettings = (next: SpotifySettings) => {
+    setSpotifySettings(next);
+    localStorage.setItem(SPOTIFY_SETTINGS_STORAGE_KEY, JSON.stringify(next));
   };
 
   const handleSaveSupabaseConfig = (next: SupabaseConfig) => {
@@ -1292,7 +1306,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
         </div>
       </footer>
 
-      {/* Settings Drawer/Modal (Optional AI + Supabase Cloud Sync + Backup) */}
+      {/* Settings Drawer/Modal (Optional AI + Spotify + Supabase Cloud Sync + Backup) */}
       <SettingsModal
         open={settingsOpen}
         initialTab={settingsTab}
@@ -1300,6 +1314,8 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
         aiSettings={aiSettings}
         onSaveAiSettings={handleSaveAiSettings}
         hasServerGeminiKey={hasServerGeminiKey}
+        spotifySettings={spotifySettings}
+        onSaveSpotifySettings={handleSaveSpotifySettings}
         supabaseConfig={supabaseConfig}
         onSaveSupabaseConfig={handleSaveSupabaseConfig}
         onSyncNow={handleSyncNow}
@@ -1307,6 +1323,16 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
         onImportBackup={handleImportBackup}
         savedPaperCount={savedPapers.length}
         savedQuestionCount={savedQuestions.length}
+      />
+
+      {/* Collapsible Floating Bottom-Left Spotify Focus Player (hidden on print) */}
+      <FloatingSpotifyPlayer
+        spotifySettings={spotifySettings}
+        onOpenSpotifySettings={() => {
+          setSettingsTab('spotify');
+          setSettingsOpen(true);
+        }}
+        onShowToast={showToast}
       />
 
       {/* Toast Feedback */}
