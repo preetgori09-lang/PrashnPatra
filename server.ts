@@ -87,6 +87,13 @@ function extractJsonBlock(raw: string): string {
     return fenced[1].trim();
   }
   const firstBrace = trimmed.indexOf('{');
+  const firstBracket = trimmed.indexOf('[');
+  if (firstBracket !== -1 && (firstBrace === -1 || firstBracket < firstBrace)) {
+    const lastBracket = trimmed.lastIndexOf(']');
+    if (lastBracket > firstBracket) {
+      return trimmed.slice(firstBracket, lastBracket + 1);
+    }
+  }
   const lastBrace = trimmed.lastIndexOf('}');
   if (firstBrace !== -1 && lastBrace > firstBrace) {
     return trimmed.slice(firstBrace, lastBrace + 1);
@@ -148,6 +155,7 @@ async function runAiCompletion(params: {
   prompt: string;
   attachment?: { mimeType?: string; base64?: string } | null;
   schema?: Record<string, unknown>;
+  temperature?: number;
 }): Promise<string> {
   const {
     provider = 'gemini',
@@ -158,6 +166,7 @@ async function runAiCompletion(params: {
     prompt,
     attachment = null,
     schema,
+    temperature,
   } = params;
 
   const trimmedKey = typeof apiKey === 'string' ? apiKey.trim() : '';
@@ -250,6 +259,7 @@ async function runAiCompletion(params: {
           contents: [{ role: 'user', parts }],
           generationConfig: {
             responseMimeType: 'application/json',
+            ...(typeof temperature === 'number' ? { temperature } : {}),
             ...(schema ? { responseSchema: schema } : {}),
           },
         }),
@@ -493,20 +503,23 @@ async function startServer() {
             .join('\n')
         : '';
 
-      const systemInstruction = `You are a meticulous Indian school teacher assistant converting a photo of a handwritten "Daily Class Updates" log into structured JSON for Lectures 1 through 8. Read the handwriting carefully row-by-row, keeping subject terminology accurate. If any cell in the handwritten sheet has a dash ("-" or "—") or is blank/empty, output "—". Return ONLY JSON matching the schema with rows for lectures 1 through 8.`;
+      const systemInstruction = `You are an expert Indian school academic assistant transcribing a handwritten "Daily Class Updates" register table into clean structured JSON.
+Read the handwritten rows corresponding to Lectures 1 through 8. Use the provided subject list to align each row accurately. If a cell is empty, crossed out, or has a dash, output '—'. Never output random symbols or unreadable characters; if a word is unclear, infer the closest valid academic/textbook term for that subject.`;
 
       const prompt = `Read the attached handwritten Daily Class Updates photo (${dayLabel ? `${dayLabel}, ` : ''}${dateFormatted || 'Today'}).
 
 Expected Timetable for Lectures 1 to 8:
 ${scheduleList}
 
-For each Lecture 1 to 8, extract:
-- lecture: integer 1 to 8
-- topic: handwritten TOPIC text (or "—" if dashed or blank)
-- classwork: handwritten CLASSWORK / ACTIVITIES text (or "—" if dashed or blank)
-- practiceWork: handwritten PRACTICE WORK / HW text (or "—" if dashed or blank)
-
-Align each handwritten row carefully to its matching lecture number (1–8) and subject.`;
+Instructions:
+1. Read the handwritten rows corresponding to Lectures 1 through 8.
+2. Use the provided subject list above (Lecture 1–8) to align each row accurately, even if the handwritten column lines are slanted or tight.
+3. For each Lecture 1 to 8, extract:
+   - lecture: integer 1 to 8
+   - topic: handwritten TOPIC text (or "—" if empty, crossed out, or dashed)
+   - classwork: handwritten CLASSWORK / ACTIVITIES text (or "—" if empty, crossed out, or dashed)
+   - practiceWork: handwritten PRACTICE WORK / HW text (or "—" if empty, crossed out, or dashed)
+4. If a cell is empty, crossed out, or has a dash, output '—'. Never output random symbols or unreadable characters; if a word is unclear, infer the closest valid academic/textbook term for that subject.`;
 
       const jsonText = await runAiCompletion({
         provider,
@@ -517,18 +530,27 @@ Align each handwritten row carefully to its matching lecture number (1–8) and 
         prompt,
         attachment,
         schema: DAILY_UPDATE_SCAN_SCHEMA,
+        temperature: 0.1,
       });
 
-      const parsed = JSON.parse(jsonText) as {
-        rows?: Array<{
-          lecture?: number;
-          topic?: string;
-          classwork?: string;
-          practiceWork?: string;
-        }>;
-      };
+      const parsed = JSON.parse(jsonText) as
+        | {
+            rows?: Array<{
+              lecture?: number;
+              topic?: string;
+              classwork?: string;
+              practiceWork?: string;
+            }>;
+          }
+        | Array<{
+            lecture?: number;
+            topic?: string;
+            classwork?: string;
+            practiceWork?: string;
+          }>;
 
-      res.json({ rows: Array.isArray(parsed.rows) ? parsed.rows : [] });
+      const rows = Array.isArray(parsed) ? parsed : Array.isArray(parsed.rows) ? parsed.rows : [];
+      res.json({ rows });
     } catch (err) {
       const status = (err as { status?: number })?.status || 500;
       const message =

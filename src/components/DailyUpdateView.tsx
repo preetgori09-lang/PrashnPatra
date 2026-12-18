@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   Calendar,
@@ -10,6 +10,8 @@ import {
   KeyRound,
   Loader2,
   Maximize2,
+  Mic,
+  MicOff,
   Minimize2,
   Printer,
   RefreshCw,
@@ -35,7 +37,7 @@ import {
 import type { DailyUpdateRow, WeekdayKey, WeeklyTimetable } from '../types/dailyUpdate';
 import type { AISettings } from '../types/exam';
 import {
-  readFileAsDataUrl,
+  prepareHandwrittenImage,
   scanHandwrittenDailyUpdate,
 } from '../utils/dailyUpdateScanner';
 import {
@@ -53,12 +55,59 @@ interface DailyUpdateViewProps {
 }
 
 type CellEditsMap = Record<string, string>;
+type EditableContentField = 'topic' | 'classwork' | 'practiceWork';
 
 interface ScannedImageState {
   name: string;
   dataUrl: string;
   base64: string;
   mimeType: string;
+}
+
+interface BrowserSpeechRecognitionAlternative {
+  transcript: string;
+}
+
+interface BrowserSpeechRecognitionResult {
+  isFinal: boolean;
+  length: number;
+  [index: number]: BrowserSpeechRecognitionAlternative;
+}
+
+interface BrowserSpeechRecognitionEvent {
+  resultIndex: number;
+  results: {
+    length: number;
+    [index: number]: BrowserSpeechRecognitionResult;
+  };
+}
+
+interface BrowserSpeechRecognitionErrorEvent {
+  error: string;
+}
+
+interface BrowserSpeechRecognition {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  maxAlternatives: number;
+  onresult: ((event: BrowserSpeechRecognitionEvent) => void) | null;
+  onerror: ((event: BrowserSpeechRecognitionErrorEvent) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
+}
+
+type SpeechRecognitionConstructor = new () => BrowserSpeechRecognition;
+
+function getSpeechRecognitionConstructor(): SpeechRecognitionConstructor | null {
+  if (typeof window === 'undefined') return null;
+  const w = window as unknown as {
+    SpeechRecognition?: SpeechRecognitionConstructor;
+    webkitSpeechRecognition?: SpeechRecognitionConstructor;
+  };
+  return w.SpeechRecognition || w.webkitSpeechRecognition || null;
 }
 
 export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
@@ -86,16 +135,33 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
   const scanInputRef = useRef<HTMLInputElement | null>(null);
   const [scannedImage, setScannedImage] = useState<ScannedImageState | null>(null);
   const [scanning, setScanning] = useState(false);
-  const [ocrProgress, setOcrProgress] = useState<number | null>(null);
-  const [lastScanEngine, setLastScanEngine] = useState<'ai' | 'ocr' | null>(null);
+  const [scanSucceeded, setScanSucceeded] = useState(false);
+  const [needsKeyBanner, setNeedsKeyBanner] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
   const [thumbnailExpanded, setThumbnailExpanded] = useState(false);
+
+  // Voice dictation (SpeechRecognition) state
+  const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
+  const [listeningCellKey, setListeningCellKey] = useState<string | null>(null);
 
   const hasAiKeyConfigured = Boolean(aiSettings.apiKey.trim()) || hasServerGeminiKey;
   const activeDayKey: WeekdayKey = manualDayOverride ?? getWeekdayKeyFromIso(selectedIsoDate);
   const isSunday = activeDayKey === 'SUNDAY';
   const dateFormatted = formatDdMmYyyy(selectedIsoDate);
   const dayDisplay = DAY_DISPLAY_LABELS[activeDayKey];
+
+  useEffect(() => {
+    return () => {
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.abort();
+        } catch {
+          // ignore cleanup error
+        }
+        recognitionRef.current = null;
+      }
+    };
+  }, []);
 
   const rows: DailyUpdateRow[] = useMemo(() => {
     if (activeDayKey === 'SUNDAY') {
@@ -226,28 +292,119 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
     onShowToast('Restored default Class VII ROSE (2026–27) timetable', 'success');
   };
 
-  const runHandwritingScan = async (
-    image: ScannedImageState,
-    forceOfflineOcr = false
+  const stopActiveDictation = () => {
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        // ignore
+      }
+      recognitionRef.current = null;
+    }
+    setListeningCellKey(null);
+  };
+
+  const handleToggleCellMic = (
+    lecture: number,
+    field: EditableContentField,
+    currentValue: string
   ) => {
+    const cellKey = `${activeDayKey}-${lecture}-${field}`;
+
+    if (listeningCellKey === cellKey) {
+      stopActiveDictation();
+      return;
+    }
+
+    const SpeechCtor = getSpeechRecognitionConstructor();
+    if (!SpeechCtor) {
+      onShowToast(
+        'Voice dictation is not supported in this browser. Try Chrome or Safari on mobile, or type directly.',
+        'error'
+      );
+      return;
+    }
+
+    stopActiveDictation();
+
+    const recognition = new SpeechCtor();
+    recognition.lang = 'en-IN';
+    recognition.interimResults = true;
+    recognition.continuous = false;
+    recognition.maxAlternatives = 1;
+
+    const cleanInitial = currentValue.trim() === '—' ? '' : currentValue.trim();
+
+    recognition.onresult = (event) => {
+      let transcript = '';
+      for (let i = 0; i < event.results.length; i += 1) {
+        const res = event.results[i];
+        if (res && res[0]?.transcript) {
+          transcript += `${res[0].transcript} `;
+        }
+      }
+      const spoken = transcript.trim();
+      if (!spoken) return;
+      const merged = cleanInitial ? `${cleanInitial} ${spoken}` : spoken;
+      handleContentCellChange(lecture, field, merged);
+    };
+
+    recognition.onerror = (event) => {
+      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+        onShowToast('Microphone permission denied. Please allow mic access in your browser.', 'error');
+      } else if (event.error !== 'aborted' && event.error !== 'no-speech') {
+        onShowToast(`Voice dictation error (${event.error}). Please try again.`, 'error');
+      }
+      setListeningCellKey(null);
+      recognitionRef.current = null;
+    };
+
+    recognition.onend = () => {
+      setListeningCellKey((prev) => (prev === cellKey ? null : prev));
+      if (recognitionRef.current === recognition) {
+        recognitionRef.current = null;
+      }
+    };
+
+    try {
+      recognitionRef.current = recognition;
+      setListeningCellKey(cellKey);
+      recognition.start();
+    } catch {
+      recognitionRef.current = null;
+      setListeningCellKey(null);
+      onShowToast('Could not start microphone dictation. Please try again.', 'error');
+    }
+  };
+
+  const runHandwritingScan = async (image: ScannedImageState) => {
+    if (!hasAiKeyConfigured) {
+      setScanning(false);
+      setScanSucceeded(false);
+      setScanError(null);
+      setNeedsKeyBanner(true);
+      onShowToast(
+        'AI Handwriting Scan needs a free Gemini API key in Settings — or tap 🎤 Mic on any row.',
+        'neutral'
+      );
+      return;
+    }
+
     setScanning(true);
     setScanError(null);
-    setOcrProgress(null);
+    setScanSucceeded(false);
+    setNeedsKeyBanner(false);
 
     const timetableRows = rows.map((r) => ({ lecture: r.lecture, subject: r.subject }));
 
     try {
       const result = await scanHandwrittenDailyUpdate({
-        imageDataUrl: image.dataUrl,
         base64: image.base64,
         mimeType: image.mimeType,
         dateFormatted,
         dayLabel: dayDisplay,
         timetableRows,
         aiSettings,
-        hasServerGeminiKey,
-        forceOfflineOcr,
-        onOcrProgress: (pct) => setOcrProgress(pct),
       });
 
       setContentEdits((prev) => {
@@ -263,13 +420,8 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
         return next;
       });
 
-      setLastScanEngine(result.engine);
-      onShowToast(
-        result.engine === 'ai'
-          ? 'Populated Lectures 1–8 from handwritten sheet via Gemini Vision'
-          : 'Scanned text via Offline OCR — verify spelling in cells before export',
-        'success'
-      );
+      setScanSucceeded(true);
+      onShowToast('Populated Lectures 1–8 from handwritten sheet via Gemini Vision', 'success');
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : 'Unable to extract text from handwritten photo.';
@@ -277,7 +429,6 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
       onShowToast(msg, 'error');
     } finally {
       setScanning(false);
-      setOcrProgress(null);
     }
   };
 
@@ -287,18 +438,18 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
     if (!file) return;
 
     try {
-      const loaded = await readFileAsDataUrl(file);
+      const prepared = await prepareHandwrittenImage(file);
       const imageState: ScannedImageState = {
         name: file.name || 'handwritten-daily-update.jpg',
-        dataUrl: loaded.dataUrl,
-        base64: loaded.base64,
-        mimeType: loaded.mimeType,
+        dataUrl: prepared.dataUrl,
+        base64: prepared.base64,
+        mimeType: prepared.mimeType,
       };
       setScannedImage(imageState);
-      setLastScanEngine(null);
-      await runHandwritingScan(imageState, false);
+      setScanSucceeded(false);
+      await runHandwritingScan(imageState);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Could not read image file.';
+      const msg = err instanceof Error ? err.message : 'Could not process image file.';
       onShowToast(msg, 'error');
     }
   };
@@ -376,7 +527,7 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
                   {scanning ? (
                     <>
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      {ocrProgress !== null ? `OCR ${ocrProgress}%` : 'Scanning…'}
+                      Scanning…
                     </>
                   ) : (
                     <>
@@ -407,8 +558,8 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
               <div className="flex items-center justify-between gap-2 text-[11px] text-[#A1A1AA]">
                 <span>
                   {hasAiKeyConfigured
-                    ? 'Handwriting Scan: Gemini Vision ready'
-                    : 'Handwriting Scan: Offline OCR ready'}
+                    ? 'Handwriting Scan: Gemini Vision ready · 🎤 Cell Mic active'
+                    : 'Zero-Key Mode: Tap 🎤 Mic in any cell to dictate'}
                 </span>
                 {!hasAiKeyConfigured && (
                   <button
@@ -583,6 +734,50 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
             </div>
           )}
 
+          {needsKeyBanner && !hasAiKeyConfigured && (
+            <div className="no-print w-full max-w-[1280px] mb-5 rounded-xl bg-amber-500/10 border border-amber-400/35 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                <KeyRound className="w-4 h-4 text-[#EAB308] shrink-0 mt-0.5" />
+                <p className="text-xs sm:text-sm text-amber-100 leading-relaxed">
+                  AI Handwriting Scan needs a free Gemini API key in Settings — or use the 🎤 Mic button on any row below to speak and fill it in seconds!
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => onOpenSettings('ai')}
+                  className="px-3.5 py-1.5 text-xs font-semibold text-[#0A0A0B] bg-[#EAB308] hover:bg-yellow-400 rounded-lg cursor-pointer whitespace-nowrap"
+                >
+                  Open AI Settings
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setNeedsKeyBanner(false)}
+                  aria-label="Dismiss banner"
+                  className="p-1.5 text-[#A1A1AA] hover:text-[#F4F4F5] rounded-md cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {listeningCellKey && (
+            <div className="no-print w-full max-w-[1280px] mb-4 rounded-xl bg-red-500/10 border border-red-400/35 px-4 py-2.5 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-xs text-red-200 font-medium">
+                <Mic className="w-3.5 h-3.5 text-red-400 animate-pulse" />
+                <span>Listening… Speak clearly, then tap the red Mic button again or pause to finish.</span>
+              </div>
+              <button
+                type="button"
+                onClick={stopActiveDictation}
+                className="px-2.5 py-1 text-[11px] font-semibold text-red-100 bg-red-500/20 hover:bg-red-500/30 rounded-md cursor-pointer"
+              >
+                Stop Mic
+              </button>
+            </div>
+          )}
+
           <div
             className={`w-full ${
               scannedImage ? 'max-w-[1320px]' : 'max-w-[920px]'
@@ -623,7 +818,8 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
                       onClick={() => {
                         setScannedImage(null);
                         setScanError(null);
-                        setLastScanEngine(null);
+                        setScanSucceeded(false);
+                        setNeedsKeyBanner(false);
                       }}
                       title="Close preview"
                       className="p-1.5 text-[#A1A1AA] hover:text-[#F4F4F5] bg-[#0A0A0B] border border-white/[0.08] rounded-md cursor-pointer"
@@ -646,11 +842,7 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
                 {scanning && (
                   <div className="flex items-center gap-2 text-xs text-[#EAB308] bg-[#EAB308]/10 border border-[#EAB308]/25 rounded-lg px-3 py-2">
                     <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
-                    <span>
-                      {ocrProgress !== null
-                        ? `Reading handwriting offline (${ocrProgress}%)…`
-                        : 'Extracting Lectures 1–8 with Gemini Vision…'}
-                    </span>
+                    <span>Reading Lectures 1–8 with Gemini Vision…</span>
                   </div>
                 )}
 
@@ -663,7 +855,7 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
                     <div className="flex flex-wrap gap-1.5">
                       <button
                         type="button"
-                        onClick={() => runHandwritingScan(scannedImage, false)}
+                        onClick={() => runHandwritingScan(scannedImage)}
                         className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium bg-[#0A0A0B] text-[#F4F4F5] border border-white/[0.14] rounded-md hover:border-[#EAB308] cursor-pointer"
                       >
                         <RefreshCw className="w-3 h-3" />
@@ -671,28 +863,29 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
                       </button>
                       <button
                         type="button"
-                        onClick={() => runHandwritingScan(scannedImage, true)}
+                        onClick={() => onOpenSettings('ai')}
                         className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium bg-[#EAB308] text-[#0A0A0B] rounded-md hover:bg-yellow-400 cursor-pointer"
                       >
-                        Use Offline OCR
+                        <KeyRound className="w-3 h-3" />
+                        AI Settings
                       </button>
                     </div>
                   </div>
                 )}
 
-                {!scanning && !scanError && lastScanEngine === 'ai' && (
+                {!scanning && !scanError && scanSucceeded && (
                   <div className="rounded-lg bg-emerald-500/10 border border-emerald-400/25 px-3 py-2 text-[11px] text-emerald-200 flex items-start gap-2">
                     <Sparkles className="w-3.5 h-3.5 shrink-0 mt-0.5 text-emerald-300" />
                     <span>
-                      Matched to {dayDisplay} Lectures 1–8 via Gemini Vision. Click any table cell to refine spelling.
+                      Matched to {dayDisplay} Lectures 1–8 via Gemini Vision. Click any cell or tap 🎤 Mic to refine.
                     </span>
                   </div>
                 )}
 
-                {!scanning && !scanError && lastScanEngine === 'ocr' && (
+                {!scanning && !scanError && !scanSucceeded && !hasAiKeyConfigured && (
                   <div className="rounded-lg bg-amber-500/10 border border-amber-400/25 px-3 py-2.5 space-y-2 text-[11px] text-amber-100">
                     <p className="leading-relaxed">
-                      Extracted via Zero-Key Offline OCR. Tip: Adding a free Gemini API key gives near-100% accuracy on messy cursive handwriting.
+                      Reference photo loaded! Add a free Gemini API key in Settings for auto-fill, or tap 🎤 Mic inside any table cell to dictate cleanly.
                     </p>
                     <button
                       type="button"
@@ -718,7 +911,7 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
                   <button
                     type="button"
                     disabled={scanning}
-                    onClick={() => runHandwritingScan(scannedImage, false)}
+                    onClick={() => runHandwritingScan(scannedImage)}
                     className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 px-2.5 text-[11px] font-medium text-[#F4F4F5] bg-[#0A0A0B] border border-white/[0.12] hover:border-[#EAB308] rounded-lg cursor-pointer disabled:opacity-50"
                   >
                     <RefreshCw className="w-3 h-3" />
@@ -887,63 +1080,67 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
                         className="w-full h-8 bg-transparent text-center text-[13px] font-medium text-[#000000] focus:outline-none focus:bg-amber-50 rounded px-1"
                       />
                     </td>
-                    <td
-                      style={{
-                        backgroundColor: '#FFFFFF',
-                        border: '1px solid #000000',
-                        padding: '2px 4px',
-                        fontSize: '12.5px',
-                        color: '#000000',
-                      }}
-                    >
-                      <input
-                        type="text"
-                        value={row.topic}
-                        onChange={(e) =>
-                          handleContentCellChange(row.lecture, 'topic', e.target.value)
-                        }
-                        aria-label={`Lecture ${row.lecture} Topic`}
-                        className="w-full h-8 bg-transparent text-left text-[12.5px] text-[#000000] focus:outline-none focus:bg-amber-50 rounded px-1.5"
-                      />
-                    </td>
-                    <td
-                      style={{
-                        backgroundColor: '#FFFFFF',
-                        border: '1px solid #000000',
-                        padding: '2px 4px',
-                        fontSize: '12.5px',
-                        color: '#000000',
-                      }}
-                    >
-                      <input
-                        type="text"
-                        value={row.classwork}
-                        onChange={(e) =>
-                          handleContentCellChange(row.lecture, 'classwork', e.target.value)
-                        }
-                        aria-label={`Lecture ${row.lecture} Classwork and Activities`}
-                        className="w-full h-8 bg-transparent text-left text-[12.5px] text-[#000000] focus:outline-none focus:bg-amber-50 rounded px-1.5"
-                      />
-                    </td>
-                    <td
-                      style={{
-                        backgroundColor: '#FFFFFF',
-                        border: '1px solid #000000',
-                        padding: '2px 4px',
-                        fontSize: '12.5px',
-                        color: '#000000',
-                      }}
-                    >
-                      <input
-                        type="text"
-                        value={row.practiceWork}
-                        onChange={(e) =>
-                          handleContentCellChange(row.lecture, 'practiceWork', e.target.value)
-                        }
-                        aria-label={`Lecture ${row.lecture} Practice Work`}
-                        className="w-full h-8 bg-transparent text-left text-[12.5px] text-[#000000] focus:outline-none focus:bg-amber-50 rounded px-1.5"
-                      />
-                    </td>
+                    {(['topic', 'classwork', 'practiceWork'] as const).map((field) => {
+                      const cellValue = row[field];
+                      const cellKey = `${activeDayKey}-${row.lecture}-${field}`;
+                      const isListening = listeningCellKey === cellKey;
+                      const labelMap: Record<EditableContentField, string> = {
+                        topic: 'Topic',
+                        classwork: 'Classwork and Activities',
+                        practiceWork: 'Practice Work',
+                      };
+                      return (
+                        <td
+                          key={field}
+                          style={{
+                            backgroundColor: '#FFFFFF',
+                            border: '1px solid #000000',
+                            padding: '2px 4px',
+                            fontSize: '12.5px',
+                            color: '#000000',
+                          }}
+                        >
+                          <div className="flex items-center gap-1">
+                            <input
+                              type="text"
+                              value={cellValue}
+                              onChange={(e) =>
+                                handleContentCellChange(row.lecture, field, e.target.value)
+                              }
+                              aria-label={`Lecture ${row.lecture} ${labelMap[field]}`}
+                              className="w-full min-w-0 h-8 bg-transparent text-left text-[12.5px] text-[#000000] focus:outline-none focus:bg-amber-50 rounded px-1.5"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleToggleCellMic(row.lecture, field, cellValue)
+                              }
+                              title={
+                                isListening
+                                  ? 'Stop voice dictation'
+                                  : `Speak ${labelMap[field]} for Lecture ${row.lecture}`
+                              }
+                              aria-label={
+                                isListening
+                                  ? `Stop voice dictation for Lecture ${row.lecture} ${labelMap[field]}`
+                                  : `Dictate ${labelMap[field]} for Lecture ${row.lecture}`
+                              }
+                              className={`no-print w-6 h-6 shrink-0 inline-flex items-center justify-center rounded transition-colors cursor-pointer ${
+                                isListening
+                                  ? 'bg-red-100 text-red-600 ring-1 ring-red-400'
+                                  : 'text-slate-400 hover:text-amber-700 hover:bg-amber-100/70'
+                              }`}
+                            >
+                              {isListening ? (
+                                <MicOff className="w-3.5 h-3.5" />
+                              ) : (
+                                <Mic className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+                          </div>
+                        </td>
+                      );
+                    })}
                   </tr>
                 ))}
               </tbody>
