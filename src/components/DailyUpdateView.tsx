@@ -1,13 +1,22 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
+  AlertCircle,
   Calendar,
+  Camera,
   Copy,
   Download,
   Eraser,
   FileSpreadsheet,
+  KeyRound,
+  Loader2,
+  Maximize2,
+  Minimize2,
   Printer,
+  RefreshCw,
   RotateCcw,
   Settings2,
+  Sparkles,
+  X,
 } from 'lucide-react';
 import {
   ALL_WEEKDAYS,
@@ -24,6 +33,11 @@ import {
   toIsoDateInput,
 } from '../data/dailyTimetable';
 import type { DailyUpdateRow, WeekdayKey, WeeklyTimetable } from '../types/dailyUpdate';
+import type { AISettings } from '../types/exam';
+import {
+  readFileAsDataUrl,
+  scanHandwrittenDailyUpdate,
+} from '../utils/dailyUpdateScanner';
 import {
   copyDailyUpdateForGoogleSheets,
   downloadDailyUpdateCsv,
@@ -32,12 +46,27 @@ import {
 import { TimetableEditorModal } from './TimetableEditorModal';
 
 interface DailyUpdateViewProps {
+  aiSettings: AISettings;
+  hasServerGeminiKey: boolean;
+  onOpenSettings: (tab?: 'ai' | 'cloud') => void;
   onShowToast: (msg: string, tone?: 'neutral' | 'success' | 'error') => void;
 }
 
 type CellEditsMap = Record<string, string>;
 
-export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({ onShowToast }) => {
+interface ScannedImageState {
+  name: string;
+  dataUrl: string;
+  base64: string;
+  mimeType: string;
+}
+
+export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
+  aiSettings,
+  hasServerGeminiKey,
+  onOpenSettings,
+  onShowToast,
+}) => {
   const [selectedIsoDate, setSelectedIsoDate] = useState<string>(() => toIsoDateInput(new Date()));
   const [manualDayOverride, setManualDayOverride] = useState<WeekdayKey | null>(null);
   const [classTitle, setClassTitle] = useState<string>(DEFAULT_CLASS_NAME);
@@ -53,6 +82,16 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({ onShowToast })
   >({});
   const [exportingXlsx, setExportingXlsx] = useState(false);
 
+  // Scan Handwritten Page state
+  const scanInputRef = useRef<HTMLInputElement | null>(null);
+  const [scannedImage, setScannedImage] = useState<ScannedImageState | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const [ocrProgress, setOcrProgress] = useState<number | null>(null);
+  const [lastScanEngine, setLastScanEngine] = useState<'ai' | 'ocr' | null>(null);
+  const [scanError, setScanError] = useState<string | null>(null);
+  const [thumbnailExpanded, setThumbnailExpanded] = useState(false);
+
+  const hasAiKeyConfigured = Boolean(aiSettings.apiKey.trim()) || hasServerGeminiKey;
   const activeDayKey: WeekdayKey = manualDayOverride ?? getWeekdayKeyFromIso(selectedIsoDate);
   const isSunday = activeDayKey === 'SUNDAY';
   const dateFormatted = formatDdMmYyyy(selectedIsoDate);
@@ -187,6 +226,83 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({ onShowToast })
     onShowToast('Restored default Class VII ROSE (2026–27) timetable', 'success');
   };
 
+  const runHandwritingScan = async (
+    image: ScannedImageState,
+    forceOfflineOcr = false
+  ) => {
+    setScanning(true);
+    setScanError(null);
+    setOcrProgress(null);
+
+    const timetableRows = rows.map((r) => ({ lecture: r.lecture, subject: r.subject }));
+
+    try {
+      const result = await scanHandwrittenDailyUpdate({
+        imageDataUrl: image.dataUrl,
+        base64: image.base64,
+        mimeType: image.mimeType,
+        dateFormatted,
+        dayLabel: dayDisplay,
+        timetableRows,
+        aiSettings,
+        hasServerGeminiKey,
+        forceOfflineOcr,
+        onOcrProgress: (pct) => setOcrProgress(pct),
+      });
+
+      setContentEdits((prev) => {
+        const next = { ...prev };
+        for (const row of result.rows) {
+          const key = `${activeDayKey}-${row.lecture}`;
+          next[key] = {
+            topic: row.topic,
+            classwork: row.classwork,
+            practiceWork: row.practiceWork,
+          };
+        }
+        return next;
+      });
+
+      setLastScanEngine(result.engine);
+      onShowToast(
+        result.engine === 'ai'
+          ? 'Populated Lectures 1–8 from handwritten sheet via Gemini Vision'
+          : 'Scanned text via Offline OCR — verify spelling in cells before export',
+        'success'
+      );
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Unable to extract text from handwritten photo.';
+      setScanError(msg);
+      onShowToast(msg, 'error');
+    } finally {
+      setScanning(false);
+      setOcrProgress(null);
+    }
+  };
+
+  const handleScanFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    try {
+      const loaded = await readFileAsDataUrl(file);
+      const imageState: ScannedImageState = {
+        name: file.name || 'handwritten-daily-update.jpg',
+        dataUrl: loaded.dataUrl,
+        base64: loaded.base64,
+        mimeType: loaded.mimeType,
+      };
+      setScannedImage(imageState);
+      setLastScanEngine(null);
+      await runHandwritingScan(imageState, false);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Could not read image file.';
+      onShowToast(msg, 'error');
+    }
+  };
+
   const hasAnyEdits =
     Object.keys(contentEdits).length > 0 || Object.keys(subjectOverrides).length > 0;
 
@@ -229,17 +345,46 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({ onShowToast })
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5">
-              <div>
-                <label className="block text-[11px] font-medium text-[#A1A1AA] mb-1">
-                  Date ({dateFormatted})
-                </label>
+            <div className="space-y-2.5">
+              <div className="flex flex-col sm:flex-row sm:items-end gap-2">
+                <div className="flex-1 min-w-0">
+                  <label className="block text-[11px] font-medium text-[#A1A1AA] mb-1">
+                    Date ({dateFormatted})
+                  </label>
+                  <input
+                    type="date"
+                    value={selectedIsoDate}
+                    onChange={(e) => handleDateChange(e.target.value)}
+                    className="w-full px-2.5 py-2 text-xs bg-[#0A0A0B] text-[#F4F4F5] border border-white/[0.1] rounded-lg focus:outline-none focus:border-[#EAB308] tabular-nums"
+                  />
+                </div>
+
                 <input
-                  type="date"
-                  value={selectedIsoDate}
-                  onChange={(e) => handleDateChange(e.target.value)}
-                  className="w-full px-2.5 py-2 text-xs bg-[#0A0A0B] text-[#F4F4F5] border border-white/[0.1] rounded-lg focus:outline-none focus:border-[#EAB308] tabular-nums"
+                  ref={scanInputRef}
+                  type="file"
+                  accept=".jpg,.jpeg,.png,.webp,image/*"
+                  capture="environment"
+                  onChange={handleScanFileChange}
+                  className="hidden"
                 />
+                <button
+                  type="button"
+                  disabled={scanning}
+                  onClick={() => scanInputRef.current?.click()}
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#0A0A0B] bg-[#EAB308] hover:bg-yellow-400 rounded-lg transition-colors disabled:opacity-60 cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  {scanning ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      {ocrProgress !== null ? `OCR ${ocrProgress}%` : 'Scanning…'}
+                    </>
+                  ) : (
+                    <>
+                      <Camera className="w-3.5 h-3.5" />
+                      📸 Scan Handwritten Page
+                    </>
+                  )}
+                </button>
               </div>
 
               <div>
@@ -257,6 +402,23 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({ onShowToast })
                     </option>
                   ))}
                 </select>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 text-[11px] text-[#A1A1AA]">
+                <span>
+                  {hasAiKeyConfigured
+                    ? 'Handwriting Scan: Gemini Vision ready'
+                    : 'Handwriting Scan: Offline OCR ready'}
+                </span>
+                {!hasAiKeyConfigured && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenSettings('ai')}
+                    className="text-[#EAB308] hover:underline font-medium cursor-pointer whitespace-nowrap"
+                  >
+                    Add Gemini Key
+                  </button>
+                )}
               </div>
             </div>
 
@@ -399,10 +561,10 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({ onShowToast })
           </div>
         </div>
 
-        {/* Spreadsheet Canvas */}
+        {/* Spreadsheet Canvas (+ Optional Scanned Page Thumbnail Side-by-Side) */}
         <div className="flex-1 overflow-auto studio-scroll p-4 sm:p-8 flex flex-col items-center">
           {isSunday && (
-            <div className="no-print w-full max-w-[920px] mb-5 rounded-xl bg-amber-500/10 border border-amber-400/35 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div className="no-print w-full max-w-[1280px] mb-5 rounded-xl bg-amber-500/10 border border-amber-400/35 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div className="text-xs sm:text-sm font-semibold text-amber-200">
                   Sunday — Holiday (No Scheduled Lectures)
@@ -421,8 +583,153 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({ onShowToast })
             </div>
           )}
 
-          {/* Crisp White Official Spreadsheet Card */}
-          <div className="w-full max-w-[920px] bg-white p-4 sm:p-6 rounded-lg shadow-2xl overflow-x-auto">
+          <div
+            className={`w-full ${
+              scannedImage ? 'max-w-[1320px]' : 'max-w-[920px]'
+            } flex flex-col ${
+              scannedImage ? 'xl:flex-row xl:items-start' : ''
+            } justify-center gap-6`}
+          >
+            {scannedImage && (
+              <div
+                className={`no-print w-full ${
+                  thumbnailExpanded ? 'xl:w-[440px]' : 'xl:w-[300px]'
+                } shrink-0 bg-[#141416] border border-white/[0.1] rounded-xl p-3.5 space-y-3`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-[#F4F4F5] truncate">
+                      Handwritten Sheet Reference
+                    </div>
+                    <div className="text-[11px] text-[#A1A1AA] truncate">
+                      {scannedImage.name}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setThumbnailExpanded((v) => !v)}
+                      title={thumbnailExpanded ? 'Shrink preview' : 'Enlarge preview'}
+                      className="p-1.5 text-[#A1A1AA] hover:text-[#F4F4F5] bg-[#0A0A0B] border border-white/[0.08] rounded-md cursor-pointer"
+                    >
+                      {thumbnailExpanded ? (
+                        <Minimize2 className="w-3.5 h-3.5" />
+                      ) : (
+                        <Maximize2 className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setScannedImage(null);
+                        setScanError(null);
+                        setLastScanEngine(null);
+                      }}
+                      title="Close preview"
+                      className="p-1.5 text-[#A1A1AA] hover:text-[#F4F4F5] bg-[#0A0A0B] border border-white/[0.08] rounded-md cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="rounded-lg overflow-hidden border border-white/[0.08] bg-[#0A0A0B]">
+                  <img
+                    src={scannedImage.dataUrl}
+                    alt="Uploaded handwritten daily update sheet"
+                    className={`w-full object-contain ${
+                      thumbnailExpanded ? 'max-h-[620px]' : 'max-h-[340px]'
+                    }`}
+                  />
+                </div>
+
+                {scanning && (
+                  <div className="flex items-center gap-2 text-xs text-[#EAB308] bg-[#EAB308]/10 border border-[#EAB308]/25 rounded-lg px-3 py-2">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                    <span>
+                      {ocrProgress !== null
+                        ? `Reading handwriting offline (${ocrProgress}%)…`
+                        : 'Extracting Lectures 1–8 with Gemini Vision…'}
+                    </span>
+                  </div>
+                )}
+
+                {scanError && !scanning && (
+                  <div className="rounded-lg bg-red-500/10 border border-red-400/30 p-2.5 space-y-2">
+                    <div className="flex items-start gap-2 text-[11px] text-red-200">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-red-300" />
+                      <span>{scanError}</span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => runHandwritingScan(scannedImage, false)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium bg-[#0A0A0B] text-[#F4F4F5] border border-white/[0.14] rounded-md hover:border-[#EAB308] cursor-pointer"
+                      >
+                        <RefreshCw className="w-3 h-3" />
+                        Retry
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => runHandwritingScan(scannedImage, true)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium bg-[#EAB308] text-[#0A0A0B] rounded-md hover:bg-yellow-400 cursor-pointer"
+                      >
+                        Use Offline OCR
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {!scanning && !scanError && lastScanEngine === 'ai' && (
+                  <div className="rounded-lg bg-emerald-500/10 border border-emerald-400/25 px-3 py-2 text-[11px] text-emerald-200 flex items-start gap-2">
+                    <Sparkles className="w-3.5 h-3.5 shrink-0 mt-0.5 text-emerald-300" />
+                    <span>
+                      Matched to {dayDisplay} Lectures 1–8 via Gemini Vision. Click any table cell to refine spelling.
+                    </span>
+                  </div>
+                )}
+
+                {!scanning && !scanError && lastScanEngine === 'ocr' && (
+                  <div className="rounded-lg bg-amber-500/10 border border-amber-400/25 px-3 py-2.5 space-y-2 text-[11px] text-amber-100">
+                    <p className="leading-relaxed">
+                      Extracted via Zero-Key Offline OCR. Tip: Adding a free Gemini API key gives near-100% accuracy on messy cursive handwriting.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => onOpenSettings('ai')}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold text-[#0A0A0B] bg-[#EAB308] hover:bg-yellow-400 rounded-md cursor-pointer"
+                    >
+                      <KeyRound className="w-3 h-3" />
+                      Add Free Gemini API Key
+                    </button>
+                  </div>
+                )}
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={scanning}
+                    onClick={() => scanInputRef.current?.click()}
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 px-2.5 text-[11px] font-medium text-[#F4F4F5] bg-[#0A0A0B] border border-white/[0.12] hover:border-white/30 rounded-lg cursor-pointer disabled:opacity-50"
+                  >
+                    <Camera className="w-3 h-3" />
+                    New Photo
+                  </button>
+                  <button
+                    type="button"
+                    disabled={scanning}
+                    onClick={() => runHandwritingScan(scannedImage, false)}
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 px-2.5 text-[11px] font-medium text-[#F4F4F5] bg-[#0A0A0B] border border-white/[0.12] hover:border-[#EAB308] rounded-lg cursor-pointer disabled:opacity-50"
+                  >
+                    <RefreshCw className="w-3 h-3" />
+                    Re-scan
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Crisp White Official Spreadsheet Card */}
+            <div className="w-full max-w-[920px] flex-1 min-w-0 bg-white p-4 sm:p-6 rounded-lg shadow-2xl overflow-x-auto">
             <table
               className="w-full border-collapse min-w-[700px]"
               style={{
@@ -641,6 +948,7 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({ onShowToast })
                 ))}
               </tbody>
             </table>
+          </div>
           </div>
         </div>
       </section>

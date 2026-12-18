@@ -1205,7 +1205,15 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
         </div>
 
         {workspaceMode === 'daily_update' ? (
-          <DailyUpdateView onShowToast={showToast} />
+          <DailyUpdateView
+            aiSettings={aiSettings}
+            hasServerGeminiKey={hasServerGeminiKey}
+            onOpenSettings={(t = 'ai') => {
+              setSettingsTab(t);
+              setSettingsOpen(true);
+            }}
+            onShowToast={showToast}
+          />
         ) : workspaceMode === 'lesson' ? (
           <LessonPlannerView
             initialSchoolName={paper.header.schoolName}

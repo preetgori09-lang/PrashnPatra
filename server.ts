@@ -60,6 +60,26 @@ const QUESTION_LIST_SCHEMA = {
   required: ['questions'],
 };
 
+const DAILY_UPDATE_SCAN_SCHEMA = {
+  type: 'object',
+  properties: {
+    rows: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          lecture: { type: 'integer', description: 'Lecture number from 1 to 8' },
+          topic: { type: 'string', description: 'Topic taught, or "—" if dashed or blank' },
+          classwork: { type: 'string', description: 'Classwork/activities, or "—" if dashed or blank' },
+          practiceWork: { type: 'string', description: 'Practice work / homework, or "—" if dashed or blank' },
+        },
+        required: ['lecture', 'topic', 'classwork', 'practiceWork'],
+      },
+    },
+  },
+  required: ['rows'],
+};
+
 function extractJsonBlock(raw: string): string {
   const trimmed = raw.trim();
   const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
@@ -228,7 +248,10 @@ async function runAiCompletion(params: {
         body: JSON.stringify({
           systemInstruction: systemInstruction ? { parts: [{ text: systemInstruction }] } : undefined,
           contents: [{ role: 'user', parts }],
-          generationConfig: { responseMimeType: 'application/json' },
+          generationConfig: {
+            responseMimeType: 'application/json',
+            ...(schema ? { responseSchema: schema } : {}),
+          },
         }),
       }
     );
@@ -435,6 +458,81 @@ async function startServer() {
     } catch (err) {
       const status = (err as { status?: number })?.status || 500;
       const message = err instanceof Error ? err.message : 'Unexpected server error while generating lesson plan.';
+      res.status(status).json({ error: message });
+    }
+  });
+
+  // Scan handwritten Daily Class Updates photo via Gemini Vision
+  app.post('/api/ai/scan-daily-update', async (req, res) => {
+    try {
+      const {
+        provider = 'gemini',
+        apiKey = '',
+        baseUrl = '',
+        model = '',
+        dateFormatted = '',
+        dayLabel = '',
+        timetableRows = [],
+        attachment = null,
+      } = req.body || {};
+
+      if (
+        !attachment ||
+        typeof attachment.base64 !== 'string' ||
+        !attachment.base64.trim() ||
+        typeof attachment.mimeType !== 'string' ||
+        !attachment.mimeType.startsWith('image/')
+      ) {
+        res.status(400).json({ error: 'Please upload a valid image (.jpg, .png, .webp) of the handwritten page.' });
+        return;
+      }
+
+      const scheduleList = Array.isArray(timetableRows)
+        ? timetableRows
+            .map((r: { lecture?: number; subject?: string }) => `Lecture ${r.lecture}: ${r.subject || '—'}`)
+            .join('\n')
+        : '';
+
+      const systemInstruction = `You are a meticulous Indian school teacher assistant converting a photo of a handwritten "Daily Class Updates" log into structured JSON for Lectures 1 through 8. Read the handwriting carefully row-by-row, keeping subject terminology accurate. If any cell in the handwritten sheet has a dash ("-" or "—") or is blank/empty, output "—". Return ONLY JSON matching the schema with rows for lectures 1 through 8.`;
+
+      const prompt = `Read the attached handwritten Daily Class Updates photo (${dayLabel ? `${dayLabel}, ` : ''}${dateFormatted || 'Today'}).
+
+Expected Timetable for Lectures 1 to 8:
+${scheduleList}
+
+For each Lecture 1 to 8, extract:
+- lecture: integer 1 to 8
+- topic: handwritten TOPIC text (or "—" if dashed or blank)
+- classwork: handwritten CLASSWORK / ACTIVITIES text (or "—" if dashed or blank)
+- practiceWork: handwritten PRACTICE WORK / HW text (or "—" if dashed or blank)
+
+Align each handwritten row carefully to its matching lecture number (1–8) and subject.`;
+
+      const jsonText = await runAiCompletion({
+        provider,
+        apiKey,
+        baseUrl,
+        model: provider === 'gemini' ? model || 'gemini-2.5-flash' : model,
+        systemInstruction,
+        prompt,
+        attachment,
+        schema: DAILY_UPDATE_SCAN_SCHEMA,
+      });
+
+      const parsed = JSON.parse(jsonText) as {
+        rows?: Array<{
+          lecture?: number;
+          topic?: string;
+          classwork?: string;
+          practiceWork?: string;
+        }>;
+      };
+
+      res.json({ rows: Array.isArray(parsed.rows) ? parsed.rows : [] });
+    } catch (err) {
+      const status = (err as { status?: number })?.status || 500;
+      const message =
+        err instanceof Error ? err.message : 'Unexpected server error while scanning handwritten page.';
       res.status(status).json({ error: message });
     }
   });
