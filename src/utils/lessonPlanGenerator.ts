@@ -3,14 +3,29 @@ import type { BoardType, SubjectKey } from '../types/exam';
 import type { ConceptBranch, LessonPeriod, LessonPlanState } from '../types/lessonPlan';
 
 const DEFAULT_CHAPTERS: Record<SubjectKey, string> = {
+  evs: 'Our Families, Water & Green Friends',
   science: 'Nutrition in Plants & Photosynthesis',
-  social_science: 'Inside Our Earth & Rock Cycle',
+  social_science: 'Inside Our Earth & Democratic Institutions',
   mathematics: 'Simple Equations & Applications',
-  accountancy: 'Accounting for Partnership Firms & Reconstitution',
-  economics: 'National Income & Related Aggregates',
   english: 'Reading Comprehension & Formal Writing',
   hindi: 'व्याकरण: संज्ञा, सर्वनाम एवं क्रिया',
   marathi: 'व्याकरण: काळ व वाक्प्रचार',
+  sanskrit: 'सुभाषितानि एवं लट्-लकारः',
+  physics: 'Electrostatics, Gauss’s Law & Current Electricity',
+  chemistry: 'Solutions, Electrochemistry & Chemical Kinetics',
+  biology: 'Molecular Basis of Inheritance & Biotechnology',
+  computer_science: 'Python Functions, Stack & SQL Queries',
+  accountancy: 'Accounting for Partnership Firms & Reconstitution',
+  economics: 'National Income & Related Aggregates',
+  business_studies: 'Principles of Management & Marketing Mix',
+  secretarial_practice: 'Corporate Finance, Shares & Depository System',
+  applied_mathematics: 'Financial Mathematics (EMI, Sinking Fund) & Calculus',
+  history: 'Harappan Civilisation, Bhakti-Sufi & Freedom Movement',
+  political_science: 'End of Bipolarity, UN & Constitutional Governance',
+  geography: 'Human Development Index, Resources & Sustainable Planning',
+  sociology: 'Indian Social Institutions, Caste & Cultural Change',
+  psychology: 'Psychological Attributes, Personality & Stress Coping',
+  fine_arts: 'Rajasthani, Pahari & Mughal Miniature Schools',
 };
 
 function extractSentences(text: string): string[] {

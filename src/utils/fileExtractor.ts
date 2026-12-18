@@ -1,11 +1,9 @@
 import * as pdfjsLib from 'pdfjs-dist';
 import mammoth from 'mammoth';
 
-// Configure pdf.js worker cleanly for Vite bundling
-pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
-  'pdfjs-dist/build/pdf.worker.min.mjs',
-  import.meta.url
-).toString();
+// Configure pdf.js worker cleanly to matching CDN .mjs worker version (prevents CORS / Vite worker bundling errors)
+const PDFJS_VERSION = pdfjsLib.version || '5.4.149';
+pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFJS_VERSION}/build/pdf.worker.min.mjs`;
 
 export interface ExtractedReferenceResult {
   kind: 'text' | 'image';
@@ -32,26 +30,36 @@ function readFileAsBase64(file: File): Promise<string> {
 }
 
 async function extractPdfText(file: File): Promise<{ text: string; pageCount: number }> {
-  const buffer = await file.arrayBuffer();
-  const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(buffer) });
-  const pdf = await loadingTask.promise;
-  const maxPages = Math.min(pdf.numPages, 40);
-  const pages: string[] = [];
+  try {
+    const buffer = await file.arrayBuffer();
+    const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(buffer) });
+    const pdf = await loadingTask.promise;
+    const maxPages = Math.min(pdf.numPages, 40);
+    const pages: string[] = [];
 
-  for (let i = 1; i <= maxPages; i++) {
-    const page = await pdf.getPage(i);
-    const content = await page.getTextContent();
-    const strings = content.items
-      .map((item) => ('str' in item ? item.str : ''))
-      .filter(Boolean);
-    const pageText = strings.join(' ').replace(/\s+/g, ' ').trim();
-    if (pageText) pages.push(pageText);
+    for (let i = 1; i <= maxPages; i++) {
+      const page = await pdf.getPage(i);
+      const content = await page.getTextContent();
+      const strings = content.items
+        .map((item) => ('str' in item ? item.str : ''))
+        .filter(Boolean);
+      const pageText = strings.join(' ').replace(/\s+/g, ' ').trim();
+      if (pageText) pages.push(pageText);
+    }
+
+    return {
+      text: pages.join('\n\n'),
+      pageCount: pdf.numPages,
+    };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : '';
+    if (/password/i.test(msg)) {
+      throw new Error('This PDF is password-protected. Please unlock it first or copy-paste the chapter text.');
+    }
+    throw new Error(
+      'Unable to read this PDF in-browser. Try pasting the chapter text directly or uploading a clearer PDF.'
+    );
   }
-
-  return {
-    text: pages.join('\n\n'),
-    pageCount: pdf.numPages,
-  };
 }
 
 export async function extractReferenceFile(file: File): Promise<ExtractedReferenceResult> {

@@ -1,0 +1,545 @@
+import type { BankEntry } from './questionBank';
+
+export const EXPANDED_BOARDS_BANK: BankEntry[] = [
+  // ==================== CLASSES 1–4 FOUNDATIONAL (EVS / MATHS / ENGLISH / HINDI) ====================
+  {
+    id: 'exp-evs-a1',
+    subject: 'evs',
+    classes: [1, 2, 3, 4, 5],
+    section: 'A',
+    kind: 'mcq',
+    defaultMarks: 1,
+    pyq: true,
+    tags: ['PYQ Pattern'],
+    text: {
+      en: 'Which part of a plant absorbs water and minerals from the soil?',
+      hi: 'पौधे का कौन-सा भाग मिट्टी से पानी और खनिज सोखता है?',
+      mr: 'वनस्पतीचा कोणता भाग मातीतून पाणी व क्षार शोषून घेतो?',
+    },
+    options: {
+      en: ['Flower', 'Leaf', 'Root', 'Fruit'],
+      hi: ['फूल', 'पत्ती', 'जड़', 'फल'],
+      mr: ['फूल', 'पान', 'मूळ', 'फळ'],
+    },
+    answer: { en: '(c) Root', hi: '(क) जड़', mr: '(क) मूळ' },
+  },
+  {
+    id: 'exp-evs-a2',
+    subject: 'evs',
+    classes: [1, 2, 3, 4],
+    section: 'A',
+    kind: 'fill_blank',
+    defaultMarks: 1,
+    text: {
+      en: 'Fill in the blank: We should always cross the road at the __________ crossing.',
+      hi: 'रिक्त स्थान भरिए: हमें हमेशा सड़क __________ क्रॉसिंग से पार करनी चाहिए।',
+      mr: 'रिकामी जागा भरा: आपण नेहमी रस्ता __________ क्रॉसिंगवरूनच ओलांडावा.',
+    },
+    answer: { en: 'zebra', hi: 'ज़ेब्रा (Zebra)', mr: 'झेब्रा (Zebra)' },
+  },
+  {
+    id: 'exp-evs-b1',
+    subject: 'evs',
+    classes: [1, 2, 3, 4, 5],
+    section: 'B',
+    kind: 'short',
+    defaultMarks: 2,
+    pyq: true,
+    tags: ['Competency Based'],
+    text: {
+      en: 'Name any two sources of fresh water and write one way to save water at home.',
+      hi: 'मीठे पानी के किन्हीं दो स्रोतों के नाम लिखिए तथा घर पर पानी बचाने का एक उपाय बताइए।',
+      mr: 'गोड्या पाण्याचे कोणतेही दोन स्रोत लिहा व घरी पाणी वाचवण्याचा एक उपाय सांगा.',
+    },
+    answer: {
+      en: 'Sources: Rainwater and rivers/wells. Way to save water: Turn off the tap tightly while brushing.',
+      hi: 'स्रोत: वर्षा जल व नदी। उपाय: ब्रश करते समय नल बंद रखें।',
+      mr: 'स्रोत: पावसाचे पाणी व नदी. उपाय: दात घासताना नळ बंद ठेवावा.',
+    },
+  },
+  {
+    id: 'exp-evs-c1',
+    subject: 'evs',
+    classes: [2, 3, 4, 5],
+    section: 'C',
+    kind: 'short',
+    defaultMarks: 3,
+    text: {
+      en: 'Distinguish between energy-giving food and body-building food with two examples of each.',
+      hi: 'ऊर्जा देने वाले भोजन और शरीर बनाने वाले भोजन में दो-दो उदाहरणों सहित अंतर स्पष्ट कीजिए।',
+      mr: 'ऊर्जा देणारे अन्न आणि शरीर वाढवणारे अन्न यांतील फरक प्रत्येकी दोन उदाहरणांसह स्पष्ट करा.',
+    },
+    answer: {
+      en: 'Energy-giving foods (rich in carbohydrates/fats, e.g., rice, wheat, butter) give strength to work and play. Body-building foods (rich in proteins, e.g., pulses, milk, eggs) help us grow and repair muscles.',
+    },
+  },
+  {
+    id: 'exp-math-p1',
+    subject: 'mathematics',
+    classes: [1, 2, 3, 4],
+    section: 'A',
+    kind: 'mcq',
+    defaultMarks: 1,
+    pyq: true,
+    tags: ['PYQ Pattern'],
+    text: {
+      en: 'What is the place value of 7 in the number 472?',
+      hi: 'संख्या 472 में 7 का स्थानीय मान (Place Value) क्या है?',
+      mr: '472 या संख्येत 7 ची स्थानिक किंमत किती आहे?',
+    },
+    options: { en: ['7', '70', '700', '47'] },
+    answer: { en: '(b) 70', hi: '(ब) 70', mr: '(ब) 70' },
+  },
+  {
+    id: 'exp-math-p2',
+    subject: 'mathematics',
+    classes: [1, 2, 3, 4],
+    section: 'B',
+    kind: 'short',
+    defaultMarks: 2,
+    text: {
+      en: 'Riya bought a notebook for ₹ 35 and a pencil box for ₹ 48. How much total money did she spend?',
+      hi: 'रिया ने ₹ 35 की एक कॉपी और ₹ 48 का एक पेंसिल बॉक्स खरीदा। उसने कुल कितने रुपये खर्च किए?',
+      mr: 'रियाने ₹ 35 ची वही आणि ₹ 48 चा कंपास बॉक्स खरेदी केला. तिने एकूण किती रुपये खर्च केले?',
+    },
+    answer: { en: 'Total cost = ₹ 35 + ₹ 48 = ₹ 83.' },
+  },
+
+  // ==================== CLASS 11–12 PHYSICS ====================
+  {
+    id: 'exp-phy-a1',
+    subject: 'physics',
+    classes: [11, 12],
+    section: 'A',
+    kind: 'mcq',
+    defaultMarks: 1,
+    pyq: true,
+    tags: ['PYQ Pattern'],
+    text: {
+      en: 'An electric dipole of dipole moment p is placed in a uniform electric field E. The torque acting on it is maximum when the angle between p and E is:',
+    },
+    options: { en: ['0°', '45°', '90°', '180°'] },
+    answer: { en: '(c) 90° (since τ = pE sinθ, maximum at sin 90° = 1)' },
+  },
+  {
+    id: 'exp-phy-a2',
+    subject: 'physics',
+    classes: [11, 12],
+    section: 'A',
+    kind: 'assertion_reason',
+    defaultMarks: 1,
+    pyq: true,
+    tags: ['Competency Based'],
+    text: {
+      en: 'Assertion (A): In Young’s double-slit experiment, if the screen is moved away from the slits, the fringe width increases.\nReason (R): Fringe width β is directly proportional to the distance D between the slits and the screen.',
+    },
+    options: {
+      en: [
+        'Both (A) and (R) are true and (R) is the correct explanation of (A).',
+        'Both (A) and (R) are true but (R) is NOT the correct explanation of (A).',
+        '(A) is true but (R) is false.',
+        '(A) is false but (R) is true.',
+      ],
+    },
+    answer: { en: '(a) Both (A) and (R) are true and (R) is the correct explanation of (A).' },
+  },
+  {
+    id: 'exp-phy-b1',
+    subject: 'physics',
+    classes: [11, 12],
+    section: 'B',
+    kind: 'short',
+    defaultMarks: 3,
+    pyq: true,
+    tags: ['PYQ Pattern'],
+    text: {
+      en: 'State Gauss’s theorem in electrostatics. Derive an expression for the electric field due to an infinitely long straight uniformly charged wire of linear charge density λ.',
+    },
+    answer: {
+      en: 'Gauss’s Law: Total electric flux through a closed surface equals 1/ε₀ times the net charge enclosed (∮E·dS = q/ε₀). Using a cylindrical Gaussian surface of radius r and length l: E(2πrl) = λl/ε₀ ⇒ E = λ / (2πε₀r).',
+    },
+    markingScheme: {
+      en: ['1M Statement of Gauss Law', '1M Gaussian cylinder diagram & flux setup', '1M Final derivation E = λ/(2πε₀r)'],
+    },
+  },
+  {
+    id: 'exp-phy-c1',
+    subject: 'physics',
+    classes: [11, 12],
+    section: 'C',
+    kind: 'case_study',
+    defaultMarks: 4,
+    pyq: true,
+    tags: ['Competency Based'],
+    text: {
+      en: 'Case Study: A student connects an AC source V = 220√2 sin(100πt) across a series LCR circuit with R = 40 Ω, XL = 80 Ω, and XC = 50 Ω.\n(i) Find the impedance Z of the circuit. (1M)\n(ii) Calculate the rms current flowing in the circuit. (1M)\n(iii) At resonance, what will be the phase difference between voltage and current? Explain power factor. (2M)',
+    },
+    answer: {
+      en: '(i) Z = √(R² + (XL − XC)²) = √(40² + 30²) = 50 Ω.\n(ii) I_rms = V_rms / Z = 220 / 50 = 4.4 A.\n(iii) Phase difference = 0° at resonance; Power factor cosφ = R/Z = 1 (maximum power dissipation).',
+    },
+  },
+  {
+    id: 'exp-phy-d1',
+    subject: 'physics',
+    classes: [11, 12],
+    section: 'D',
+    kind: 'long',
+    defaultMarks: 5,
+    pyq: true,
+    tags: ['PYQ Pattern'],
+    text: {
+      en: 'Draw a labelled ray diagram of a compound microscope forming the final image at the least distance of distinct vision (D). Derive the expression for its magnifying power.',
+    },
+    orText: {
+      en: 'Using Huygens’ principle, draw a diagram to show propagation of a plane wavefront refracting from a rarer to a denser medium and verify Snell’s law of refraction.',
+    },
+    answer: {
+      en: 'Magnifying power m = (L / f_o) × (1 + D / f_e), where f_o and f_e are focal lengths of objective and eyepiece respectively.',
+    },
+    orAnswer: {
+      en: 'From geometry of incident and refracted wavefronts, sin i / sin r = v₁ / v₂ = n₂ / n₁ (Snell’s Law).',
+    },
+  },
+
+  // ==================== CLASS 11–12 CHEMISTRY ====================
+  {
+    id: 'exp-che-a1',
+    subject: 'chemistry',
+    classes: [11, 12],
+    section: 'A',
+    kind: 'mcq',
+    defaultMarks: 1,
+    pyq: true,
+    tags: ['PYQ Pattern'],
+    text: {
+      en: 'For a first-order reaction, the half-life (t₁/₂) is:',
+    },
+    options: {
+      en: [
+        'Directly proportional to initial concentration',
+        'Inversely proportional to initial concentration',
+        'Independent of initial concentration',
+        'Proportional to the square of rate constant',
+      ],
+    },
+    answer: { en: '(c) Independent of initial concentration (t₁/₂ = 0.693 / k)' },
+  },
+  {
+    id: 'exp-che-b1',
+    subject: 'chemistry',
+    classes: [11, 12],
+    section: 'B',
+    kind: 'short',
+    defaultMarks: 3,
+    pyq: true,
+    tags: ['PYQ Pattern'],
+    text: {
+      en: 'State Raoult’s law for a solution containing non-volatile solute. Why do aquatic species feel more comfortable in cold water than in warm water?',
+    },
+    answer: {
+      en: 'Raoult’s law: Relative lowering of vapour pressure equals mole fraction of solute. Aquatic species are comfortable in cold water because solubility of O₂ (K_H increases with temperature) is higher in cold water.',
+    },
+  },
+  {
+    id: 'exp-che-c1',
+    subject: 'chemistry',
+    classes: [11, 12],
+    section: 'C',
+    kind: 'case_study',
+    defaultMarks: 4,
+    pyq: true,
+    tags: ['Competency Based'],
+    text: {
+      en: 'Account for the following trends:\n(a) Transition metals form coloured complexes and act as good catalysts.\n(b) Aldehydes undergo Aldol condensation while formaldehyde undergoes Cannizzaro reaction.\n(c) Give the IUPAC name of [Co(NH₃)₅Cl]Cl₂.',
+    },
+    answer: {
+      en: '(a) Due to incomplete d-orbitals (d-d transitions) and variable oxidation states.\n(b) Aldehydes with α-H show Aldol; HCHO lacks α-H so it undergoes Cannizzaro.\n(c) Pentaamminechloridocobalt(III) chloride.',
+    },
+  },
+  {
+    id: 'exp-che-d1',
+    subject: 'chemistry',
+    classes: [11, 12],
+    section: 'D',
+    kind: 'long',
+    defaultMarks: 5,
+    pyq: true,
+    tags: ['PYQ Pattern'],
+    text: {
+      en: 'Write the Nernst equation and calculate the EMF of the cell at 298 K:\nMg(s) | Mg²⁺ (0.001 M) || Cu²⁺ (0.0001 M) | Cu(s)\nGiven: E°(Mg²⁺/Mg) = −2.37 V, E°(Cu²⁺/Cu) = +0.34 V.',
+    },
+    orText: {
+      en: 'Distinguish between SN1 and SN2 reaction mechanisms with respect to kinetics, stereochemistry, and order of reactivity of alkyl halides.',
+    },
+    answer: {
+      en: 'E°_cell = 0.34 − (−2.37) = 2.71 V. Using E = E° − (0.0591/2) log([Mg²⁺]/[Cu²⁺]) = 2.71 − 0.02955 log(10) = 2.68 V.',
+    },
+  },
+
+  // ==================== CLASS 11–12 BIOLOGY ====================
+  {
+    id: 'exp-bio-a1',
+    subject: 'biology',
+    classes: [11, 12],
+    section: 'A',
+    kind: 'mcq',
+    defaultMarks: 1,
+    pyq: true,
+    tags: ['PYQ Pattern'],
+    text: {
+      en: 'In the Lac Operon of E. coli, which molecule acts as the inducer by binding to the repressor protein?',
+    },
+    options: { en: ['Glucose', 'Lactose (Allolactose)', 'Galactose', 'RNA Polymerase'] },
+    answer: { en: '(b) Lactose (Allolactose)' },
+  },
+  {
+    id: 'exp-bio-b1',
+    subject: 'biology',
+    classes: [11, 12],
+    section: 'B',
+    kind: 'short',
+    defaultMarks: 3,
+    pyq: true,
+    tags: ['PYQ Pattern'],
+    text: {
+      en: 'Explain the three main steps of Polymerase Chain Reaction (PCR). Why is Taq polymerase preferred in PCR?',
+    },
+    answer: {
+      en: '1. Denaturation (94°C) separates DNA strands. 2. Annealing (54°C) binds primers. 3. Extension (72°C) synthesises new DNA. Taq polymerase (from Thermus aquaticus) is thermostable at high denaturation temperatures.',
+    },
+  },
+  {
+    id: 'exp-bio-c1',
+    subject: 'biology',
+    classes: [11, 12],
+    section: 'C',
+    kind: 'short',
+    defaultMarks: 4,
+    pyq: true,
+    tags: ['Competency Based'],
+    text: {
+      en: 'Compare Mitosis and Meiosis on four key parameters in tabular form.',
+    },
+    answer: { en: 'Mitosis produces 2 diploid identical cells (growth/repair); Meiosis produces 4 haploid genetically varied gametes (reproduction).' },
+    answerTableData: {
+      caption: 'Distinction: Mitosis vs Meiosis',
+      headers: ['Parameter', 'Mitosis', 'Meiosis'],
+      rows: [
+        ['Number of divisions', 'One nuclear division', 'Two divisions (Meiosis I & II)'],
+        ['Daughter cells formed', '2 diploid (2n) cells', '4 haploid (n) cells'],
+        ['Crossing over', 'Absent', 'Present in Pachytene (variation)'],
+        ['Site of occurrence', 'Somatic cells', 'Reproductive germ cells'],
+      ],
+    },
+  },
+
+  // ==================== CLASS 11–12 BUSINESS STUDIES / OCM & SP ====================
+  {
+    id: 'exp-bst-a1',
+    subject: 'business_studies',
+    classes: [11, 12],
+    section: 'A',
+    kind: 'mcq',
+    defaultMarks: 1,
+    pyq: true,
+    tags: ['PYQ Pattern'],
+    text: {
+      en: 'Which principle of Henri Fayol states that each subordinate should receive orders from and be accountable to only one superior?',
+    },
+    options: {
+      en: ['Unity of Direction', 'Unity of Command', 'Scalar Chain', 'Esprit de Corps'],
+    },
+    answer: { en: '(b) Unity of Command' },
+  },
+  {
+    id: 'exp-bst-b1',
+    subject: 'business_studies',
+    classes: [11, 12],
+    section: 'B',
+    kind: 'short',
+    defaultMarks: 3,
+    pyq: true,
+    tags: ['PYQ Pattern'],
+    text: {
+      en: 'Distinguish between Delegation and Decentralisation on the basis of Nature, Purpose, and Scope.',
+    },
+    answer: { en: 'Delegation is compulsory sharing of authority between superior and immediate subordinate; Decentralisation is an optional top-management policy dispersing authority across all levels.' },
+    answerTableData: {
+      caption: 'Delegation vs Decentralisation',
+      headers: ['Basis', 'Delegation', 'Decentralisation'],
+      rows: [
+        ['Nature', 'Compulsory act', 'Optional policy decision'],
+        ['Purpose', 'Lessen burden of manager', 'Increase role & autonomy of subordinates'],
+        ['Scope', 'Narrow (two individuals)', 'Wide (entire organisation)'],
+      ],
+    },
+  },
+  {
+    id: 'exp-sp-b1',
+    subject: 'secretarial_practice',
+    classes: [11, 12],
+    section: 'B',
+    kind: 'short',
+    defaultMarks: 4,
+    pyq: true,
+    tags: ['PYQ Pattern'],
+    text: {
+      en: 'Distinguish between Equity Shares and Preference Shares on the basis of Voting Rights, Rate of Dividend, and Return of Capital.',
+    },
+    answer: { en: 'Equity shareholders enjoy normal voting rights and fluctuating dividend; Preference shareholders get fixed dividend and priority on repayment.' },
+    answerTableData: {
+      caption: 'Equity Shares vs Preference Shares (HSC SP Pattern)',
+      headers: ['Point', 'Equity Shares', 'Preference Shares'],
+      rows: [
+        ['Voting Rights', 'Full voting rights in general meetings', 'Limited voting rights (only affecting their rights)'],
+        ['Rate of Dividend', 'Fluctuating (depends on profits)', 'Fixed pre-determined rate'],
+        ['Return of Capital', 'Last priority during winding up', 'Preferential right over equity capital'],
+      ],
+    },
+  },
+
+  // ==================== CLASS 11–12 COMPUTER SCIENCE & HUMANITIES ====================
+  {
+    id: 'exp-cs-a1',
+    subject: 'computer_science',
+    classes: [11, 12],
+    section: 'A',
+    kind: 'mcq',
+    defaultMarks: 1,
+    pyq: true,
+    tags: ['PYQ Pattern'],
+    text: {
+      en: 'Which SQL clause is used to filter groups created by the GROUP BY clause?',
+    },
+    options: { en: ['WHERE', 'HAVING', 'ORDER BY', 'DISTINCT'] },
+    answer: { en: '(b) HAVING' },
+  },
+  {
+    id: 'exp-cs-b1',
+    subject: 'computer_science',
+    classes: [11, 12],
+    section: 'B',
+    kind: 'short',
+    defaultMarks: 3,
+    pyq: true,
+    tags: ['Competency Based'],
+    text: {
+      en: 'Write a Python function Push_Even(stack, nums) that accepts a list of integers and pushes all even numbers divisible by 4 onto the stack (LIFO list).',
+    },
+    answer: {
+      en: 'def Push_Even(stack, nums):\n    for n in nums:\n        if n % 4 == 0:\n            stack.append(n)',
+    },
+  },
+  {
+    id: 'exp-his-b1',
+    subject: 'history',
+    classes: [11, 12],
+    section: 'B',
+    kind: 'short',
+    defaultMarks: 3,
+    pyq: true,
+    tags: ['PYQ Pattern'],
+    text: {
+      en: 'Mention any three distinctive architectural features of town planning in Mohenjodaro (Harappan Civilisation).',
+    },
+    answer: {
+      en: '1. Division into raised Citadel and Lower Town. 2. Streets laid out in a grid pattern intersecting at right angles. 3. Covered brick drainage system connected to every house.',
+    },
+  },
+  {
+    id: 'exp-pol-b1',
+    subject: 'political_science',
+    classes: [11, 12],
+    section: 'B',
+    kind: 'short',
+    defaultMarks: 3,
+    pyq: true,
+    tags: ['PYQ Pattern'],
+    text: {
+      en: 'Explain any three objectives of ASEAN and state why the ASEAN Way is significant in regional politics.',
+    },
+    answer: {
+      en: 'Objectives: Accelerate economic growth, promote regional peace/stability, and strengthen social/cultural cooperation. The ASEAN Way emphasizes informal, non-confrontationist consensus-building respecting national sovereignty.',
+    },
+  },
+  {
+    id: 'exp-geo-c1',
+    subject: 'geography',
+    classes: [11, 12],
+    section: 'C',
+    kind: 'short',
+    defaultMarks: 3,
+    pyq: true,
+    tags: ['PYQ Pattern'],
+    text: {
+      en: 'What is Human Development Index (HDI)? Name the three key dimensions measured under UNDP’s HDI.',
+    },
+    answer: {
+      en: 'HDI measures holistic human well-being beyond GDP. Dimensions: 1. Long & healthy life (Life expectancy at birth), 2. Access to knowledge (Mean & expected years of schooling), 3. Decent standard of living (GNI per capita PPP$).',
+    },
+  },
+  {
+    id: 'exp-psy-b1',
+    subject: 'psychology',
+    classes: [11, 12],
+    section: 'B',
+    kind: 'short',
+    defaultMarks: 3,
+    pyq: true,
+    tags: ['Competency Based'],
+    text: {
+      en: 'Distinguish between Problem-Focused Coping and Emotion-Focused Coping strategies for stress with suitable examples.',
+    },
+    answer: {
+      en: 'Problem-focused coping alters the stressful source directly (e.g., making a study timetable before board exams). Emotion-focused coping reduces emotional distress (e.g., mindfulness, journaling, deep breathing).',
+    },
+  },
+  {
+    id: 'exp-soc-b1',
+    subject: 'sociology',
+    classes: [11, 12],
+    section: 'B',
+    kind: 'short',
+    defaultMarks: 3,
+    pyq: true,
+    tags: ['PYQ Pattern'],
+    text: {
+      en: 'Define Sanskritisation as explained by M.N. Srinivas. Mention two criticisms of this concept.',
+    },
+    answer: {
+      en: 'Sanskritisation is a process where a lower/middle caste emulates the customs, rituals, and lifestyle of upper castes for upward mobility. Criticisms: Exaggerates upward mobility in a rigid system and normalises upper-caste cultural superiority.',
+    },
+  },
+  {
+    id: 'exp-appm-b1',
+    subject: 'applied_mathematics',
+    classes: [11, 12],
+    section: 'B',
+    kind: 'short',
+    defaultMarks: 3,
+    pyq: true,
+    tags: ['PYQ Pattern'],
+    text: {
+      en: 'Find the effective rate of interest equivalent to a nominal rate of 8% per annum compounded quarterly. (Given: (1.02)⁴ ≈ 1.0824)',
+    },
+    answer: {
+      en: 'r_eff = (1 + 0.08/4)⁴ − 1 = (1.02)⁴ − 1 = 1.0824 − 1 = 0.0824 = 8.24% p.a.',
+    },
+  },
+  {
+    id: 'exp-fa-b1',
+    subject: 'fine_arts',
+    classes: [11, 12],
+    section: 'B',
+    kind: 'short',
+    defaultMarks: 3,
+    pyq: true,
+    tags: ['PYQ Pattern'],
+    text: {
+      en: 'Write an appreciation of the Rajasthani Miniature painting "Bani Thani" (Kishangarh School) mentioning its artist and stylistic features.',
+    },
+    answer: {
+      en: 'Painted by Nihal Chand under Raja Sawant Singh (c. 1760), Bani Thani features elongated lotus-petal eyes, arched eyebrows, pointed chin, delicate transparent odhani, and lyrical Radha-inspired grace.',
+    },
+  },
+];

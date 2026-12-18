@@ -2,38 +2,50 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-display: "Syne", "Noto Sans Devanagari", system-ui, sans-serif;
-  --font-sans: "Inter", "Noto Sans Devanagari", system-ui, -apple-system, sans-serif;
+  --font-display: "Plus Jakarta Sans", "Noto Sans Devanagari", system-ui, sans-serif;
+  --font-editorial: "Playfair Display", "Source Serif 4", "Noto Serif Devanagari", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", "Noto Sans Devanagari", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
   --font-serif-paper: "Source Serif 4", "Noto Serif Devanagari", Georgia, Cambria, serif;
-  --font-sans-paper: "Inter", "Noto Sans Devanagari", system-ui, sans-serif;
+  --font-sans-paper: "Plus Jakarta Sans", "Noto Sans Devanagari", system-ui, sans-serif;
 }
 
 :root {
   color-scheme: dark;
-  --bg-primary: #0B0F19;
-  --bg-elevated: #121826;
-  --text-primary: #F4F4F5;
-  --text-muted: #A1A1AA;
-  --accent-amber: #EAB308;
-  --border-subtle: rgba(255, 255, 255, 0.08);
+  --bg-studio: #090D16;
+  --bg-card: #0F172A;
+  --text-ink: #F1F5F9;
+  --text-muted: #94A3B8;
+  --accent-indigo: #4F46E5;
+  --accent-emerald: #059669;
+  --border-hairline: #1E293B;
 }
 
 html,
 body {
   font-family: var(--font-sans);
-  background-color: var(--bg-primary);
-  color: var(--text-primary);
+  background-color: var(--bg-studio);
+  color: var(--text-ink);
+  overflow-x: hidden;
 }
 
 .font-display {
   font-family: var(--font-display);
 }
 
+.font-editorial {
+  font-family: var(--font-editorial);
+}
+
+.font-mono {
+  font-family: var(--font-mono);
+}
+
 .hero-h1 {
-  font-family: var(--font-display);
-  font-size: clamp(2.5rem, 5.2vw, 4.75rem);
-  letter-spacing: -0.03em;
-  line-height: 1.06;
+  font-family: var(--font-editorial);
+  font-size: clamp(2.5rem, 5vw, 4.4rem);
+  letter-spacing: -0.025em;
+  line-height: 1.07;
   text-wrap: balance;
 }
 
@@ -43,6 +55,35 @@ body {
 
 .paper-sans {
   font-family: var(--font-sans-paper);
+}
+
+/* Flagship Dark Midnight-Blue Linear / Vercel floating control card */
+.studio-card {
+  background-color: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(99, 102, 241, 0.18);
+  box-shadow:
+    0 8px 30px -4px rgba(2, 6, 23, 0.65),
+    0 1px 3px rgba(0, 0, 0, 0.4);
+}
+
+/* Realistic Physical A4 Paper Desk dot-grid viewport on Midnight Navy */
+.desk-dot-grid {
+  background-color: #090D16;
+  background-image: radial-gradient(rgba(148, 163, 184, 0.12) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+/* Subtle architectural corner crop marks around the physical A4 paper (hidden on print) */
+.a4-crop-frame {
+  position: relative;
+}
+
+.a4-crop-mark {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+  border-color: rgba(148, 163, 184, 0.35);
 }
 
 /* GPU-accelerated ambient Light Veils (transform & opacity only) */
@@ -92,9 +133,48 @@ body {
   transform-style: preserve-3d;
 }
 
+/* Modal & panel entrance micro-animation */
+@keyframes modalEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-modal-in {
+  animation: modalEnter 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Skeleton shimmer loading bars */
+@keyframes shimmerSweep {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(30, 41, 59, 0.65) 25%,
+    rgba(51, 65, 85, 0.95) 50%,
+    rgba(30, 41, 59, 0.65) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmerSweep 1.35s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .light-veil-indigo,
-  .light-veil-emerald {
+  .light-veil-emerald,
+  .animate-modal-in,
+  .skeleton-shimmer {
     animation: none !important;
   }
 }
@@ -116,7 +196,7 @@ body {
   inset: 0;
   background: radial-gradient(
     420px circle at var(--mouse-x, 50%) var(--mouse-y, 0%),
-    rgba(234, 179, 8, 0.11),
+    rgba(79, 70, 229, 0.14),
     transparent 60%
   );
   opacity: 0;
@@ -133,25 +213,26 @@ body {
   opacity: 1;
 }
 
-/* Authentic crisp white A4 exam sheet inside the dark studio desk */
+/* Authentic crisp white A4 exam sheet resting on the midnight-blue studio desk */
 .a4-sheet {
   width: 210mm;
   max-width: 100%;
   min-height: 297mm;
   background-color: #FFFFFF;
-  color: #1E293B;
+  color: #0F172A;
   box-shadow:
-    0 24px 60px -18px rgba(0, 0, 0, 0.72),
-    0 0 0 1px rgba(255, 255, 255, 0.12);
+    0 25px 60px -12px rgba(2, 6, 23, 0.78),
+    0 8px 24px -4px rgba(2, 6, 23, 0.55),
+    0 0 0 1px rgba(148, 163, 184, 0.16);
 }
 
 .a4-inner-border {
-  border: 1.5px solid #1E293B;
+  border: 1.5px solid #0F172A;
   padding: 2px;
 }
 
 .a4-inner-border-rule {
-  border: 0.75px solid #1E293B;
+  border: 0.75px solid #0F172A;
 }
 
 .exam-inline-editable {
@@ -161,14 +242,14 @@ body {
 }
 
 .exam-inline-editable:hover {
-  background-color: rgba(234, 179, 8, 0.11);
-  box-shadow: 0 0 0 1px rgba(202, 138, 4, 0.35);
+  background-color: rgba(79, 70, 229, 0.08);
+  box-shadow: 0 0 0 1px rgba(79, 70, 229, 0.28);
 }
 
 .exam-inline-editable:focus {
   outline: none;
-  background-color: rgba(234, 179, 8, 0.12);
-  box-shadow: 0 0 0 1.5px rgba(202, 138, 4, 0.65);
+  background-color: rgba(79, 70, 229, 0.08);
+  box-shadow: 0 0 0 1.5px rgba(79, 70, 229, 0.55);
 }
 
 .studio-scroll::-webkit-scrollbar {
@@ -181,12 +262,12 @@ body {
 }
 
 .studio-scroll::-webkit-scrollbar-thumb {
-  background-color: rgba(255, 255, 255, 0.14);
+  background-color: rgba(148, 163, 184, 0.22);
   border-radius: 999px;
 }
 
 .studio-scroll::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(255, 255, 255, 0.24);
+  background-color: rgba(148, 163, 184, 0.38);
 }
 
 .devanagari-text {
@@ -318,7 +399,10 @@ body {
   .exam-or-block,
   .exam-answer-card,
   .exam-marking-scheme,
-  .exam-table-row {
+  .exam-table-row,
+  .lesson-period-card,
+  .lesson-mindmap-box,
+  .lesson-visual-box {
     break-inside: avoid !important;
     page-break-inside: avoid !important;
     orphans: 3;

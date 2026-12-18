@@ -1,3 +1,4 @@
+import { getBoardSectionMetadata } from '../data/boards';
 import { getLocalizedLabel, getPrimaryPaperLocale, PAPER_STRINGS } from '../data/localization';
 import type { ExamPaperState, QuestionTableData, SectionId } from '../types/exam';
 import { calculateTotalMarks } from './paperGenerator';
@@ -34,15 +35,22 @@ export function buildFormattedPaperText(
   lines.push('—'.repeat(60));
 
   const sections: SectionId[] = ['A', 'B', 'C', 'D'];
+  const boardSec = getBoardSectionMetadata(header.board, header.classLevel);
   let qNum = 1;
 
   for (const sec of sections) {
     const secQs = questions.filter((q) => q.section === sec);
     if (secQs.length === 0) continue;
     const secTotal = secQs.reduce((sum, q) => sum + q.marks, 0);
+    const secTitle =
+      language === 'bilingual'
+        ? `${boardSec.titles[sec]} / ${PAPER_STRINGS[secondaryLanguage].sectionTitles[sec]}`
+        : language === 'en'
+          ? boardSec.titles[sec]
+          : primaryStrings.sectionTitles[sec];
     lines.push('');
-    lines.push(`${getLocalizedLabel(language, secondaryLanguage, (s) => s.sectionTitles[sec])}  [${secTotal} ${primaryStrings.marksUnit}]`);
-    lines.push(primaryStrings.sectionSubtitles[sec]);
+    lines.push(`${secTitle}  [${secTotal} ${primaryStrings.marksUnit}]`);
+    lines.push(language === 'en' || language === 'bilingual' ? boardSec.subtitles[sec] : primaryStrings.sectionSubtitles[sec]);
 
     for (const q of secQs) {
       lines.push('');
@@ -151,12 +159,19 @@ export function buildFormattedPaperHtml(
   html += `</tr></table></div>`;
 
   const sections: SectionId[] = ['A', 'B', 'C', 'D'];
+  const boardSec = getBoardSectionMetadata(header.board, header.classLevel);
   let qNum = 1;
   for (const sec of sections) {
     const secQs = questions.filter((q) => q.section === sec);
     if (secQs.length === 0) continue;
     const secTotal = secQs.reduce((sum, q) => sum + q.marks, 0);
-    html += `<h2 style="font-size: 14px; border-bottom: 1px solid #cbd5e1; padding-bottom: 3px; margin-top: 16px;">${escapeHtml(getLocalizedLabel(language, secondaryLanguage, (s) => s.sectionTitles[sec]))} <span style="float: right;">[${secTotal} ${escapeHtml(primaryStrings.marksUnit)}]</span></h2>`;
+    const secTitle =
+      language === 'bilingual'
+        ? `${boardSec.titles[sec]} / ${PAPER_STRINGS[secondaryLanguage].sectionTitles[sec]}`
+        : language === 'en'
+          ? boardSec.titles[sec]
+          : primaryStrings.sectionTitles[sec];
+    html += `<h2 style="font-size: 14px; border-bottom: 1px solid #cbd5e1; padding-bottom: 3px; margin-top: 16px;">${escapeHtml(secTitle)} <span style="float: right;">[${secTotal} ${escapeHtml(primaryStrings.marksUnit)}]</span></h2>`;
     for (const q of secQs) {
       html += `<div style="margin: 8px 0;">`;
       html += `<p style="margin: 0; white-space: pre-line;"><strong>${escapeHtml(primaryStrings.questionPrefix)}${qNum}.</strong> ${escapeHtml(q.text)} <span style="float: right; font-weight: bold;">[${q.marks}]</span></p>`;
@@ -216,4 +231,38 @@ export async function copyFormattedPaperToClipboard(
   }
 
   await navigator.clipboard.writeText(plain);
+}
+
+export function downloadFormattedPaperDoc(
+  paper: ExamPaperState,
+  includeAnswerKey: boolean
+): string {
+  const bodyHtml = buildFormattedPaperHtml(paper, includeAnswerKey);
+  const fullHtml = `<!DOCTYPE html>
+<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+<meta charset="utf-8" />
+<title>${escapeHtml(paper.header.examTitle || 'PrashnPatra Exam Paper')}</title>
+</head>
+<body style="margin: 24px;">
+${bodyHtml}
+</body>
+</html>`;
+
+  const blob = new Blob(['\ufeff', fullHtml], { type: 'application/msword' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const slug = (paper.header.subject || 'exam-paper')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-');
+  const filename = `prashnapatra-class-${paper.header.classLevel}-${slug}${
+    includeAnswerKey ? '-answer-key' : ''
+  }.doc`;
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  return filename;
 }

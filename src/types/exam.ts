@@ -8,18 +8,41 @@ export type WorkspaceMode = 'exam' | 'lesson' | 'daily_update';
 export type BoardType =
   | 'CBSE'
   | 'ICSE'
+  | 'ISC'
   | 'Maharashtra State Board'
+  | 'UP Board (UPMSP)'
+  | 'Karnataka Board (KSEAB)'
+  | 'Tamil Nadu State Board'
+  | 'NIOS'
+  | 'Cambridge IGCSE / IB'
   | 'Custom';
 
+export type StreamKey = 'science' | 'commerce' | 'humanities';
+
 export type SubjectKey =
+  | 'evs'
   | 'science'
   | 'social_science'
   | 'mathematics'
   | 'english'
   | 'hindi'
   | 'marathi'
+  | 'sanskrit'
+  | 'physics'
+  | 'chemistry'
+  | 'biology'
+  | 'computer_science'
   | 'accountancy'
-  | 'economics';
+  | 'economics'
+  | 'business_studies'
+  | 'secretarial_practice'
+  | 'applied_mathematics'
+  | 'history'
+  | 'political_science'
+  | 'geography'
+  | 'sociology'
+  | 'psychology'
+  | 'fine_arts';
 
 export type SectionId = 'A' | 'B' | 'C' | 'D';
 
@@ -65,6 +88,7 @@ export interface ExamQuestion {
   orAnswerTableData?: QuestionTableData;
   orMarkingScheme?: string[];
   sourceTag?: 'bank' | 'notes' | 'manual' | 'ai';
+  tags?: string[]; // e.g. ['PYQ Pattern', 'Competency Based']
   bankId?: string;
   subject?: SubjectKey;
   classLevel?: number;
@@ -84,6 +108,7 @@ export interface ExamHeaderConfig {
   board: BoardType;
   customBoardName: string;
   classLevel: number; // 1 to 12
+  stream?: StreamKey; // Optional stream for Classes 11-12
   subject: SubjectKey;
   customSubjectLabel: string;
   examTitle: string;
@@ -102,6 +127,8 @@ export interface ExamPaperState {
   blueprint: Record<SectionId, SectionBlueprint>;
   questions: ExamQuestion[];
   chapterFocus?: string;
+  selectedChapters?: string[];
+  pyqMode?: boolean;
 }
 
 export type AIProvider = 'gemini' | 'openai';
@@ -119,5 +146,6 @@ export interface BlueprintPreset {
   marks: number;
   time: string;
   examTitleKey: 'unit_test' | 'mid_term' | 'annual' | 'quiz';
+  boardHint?: BoardType;
   sections: Record<SectionId, { count: number; marksPerQuestion: number; includeOrChoice?: boolean; enabled: boolean }>;
 }

@@ -1,14 +1,16 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { BookOpen, CalendarDays, FileText, Menu, Printer, X } from 'lucide-react';
+import { BookOpen, CalendarDays, Database, FileText, Menu, Printer, Settings, UserCheck, X } from 'lucide-react';
 import { A4PaperPreview } from './components/A4PaperPreview';
 import { CardsCascadeSection, type ShowcasePresetId } from './components/CardsCascadeSection';
 import { DailyUpdateView } from './components/DailyUpdateView';
 import { FloatingSpotifyPlayer } from './components/FloatingSpotifyPlayer';
 import { BentoFeatures, HeroSection } from './components/LandingSections';
 import { LessonPlannerView } from './components/LessonPlannerView';
+import { OfficialArchiveModal } from './components/OfficialArchiveModal';
 import { SettingsModal, type SettingsModalTab } from './components/SettingsModal';
 import { TeacherStudio, type StudioTab } from './components/TeacherStudio';
 import { WorkflowStepsSection, type WorkflowActionPayload } from './components/WorkflowStepsSection';
+import { getBoardBlueprintPresets } from './data/boards';
 import { BLUEPRINT_PRESETS, PAPER_STRINGS } from './data/localization';
 import {
   deleteSavedPaper,
@@ -49,7 +51,7 @@ import type {
   SavedQuestionRecord,
   SupabaseConfig,
 } from './types/database';
-import { copyFormattedPaperToClipboard } from './utils/exportPaper';
+import { copyFormattedPaperToClipboard, downloadFormattedPaperDoc } from './utils/exportPaper';
 import {
   callGeminiDirect,
   getEnvGeminiKey,
@@ -141,6 +143,7 @@ export default function App() {
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsModalTab>('ai');
+  const [archiveOpen, setArchiveOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [aiGenerating, setAiGenerating] = useState(false);
@@ -335,7 +338,8 @@ export default function App() {
           prev.questions,
           nextLang,
           prev.secondaryLanguage,
-          prev.blueprint
+          prev.blueprint,
+          Boolean(prev.pyqMode)
         ),
       };
     });
@@ -345,7 +349,13 @@ export default function App() {
     setPaper((prev) => ({
       ...prev,
       secondaryLanguage: secLang,
-      questions: relocalizePaperQuestions(prev.questions, prev.language, secLang, prev.blueprint),
+      questions: relocalizePaperQuestions(
+        prev.questions,
+        prev.language,
+        secLang,
+        prev.blueprint,
+        Boolean(prev.pyqMode)
+      ),
     }));
   };
 
@@ -357,7 +367,10 @@ export default function App() {
   };
 
   const handleApplyPreset = (presetId: string) => {
-    const preset = BLUEPRINT_PRESETS.find((p) => p.id === presetId);
+    const boardPresets = getBoardBlueprintPresets(paper.header.board, paper.header.classLevel);
+    const preset =
+      boardPresets.find((p) => p.id === presetId) ||
+      BLUEPRINT_PRESETS.find((p) => p.id === presetId);
     if (!preset) return;
     setPaper((prev) => {
       const nextBlueprint: ExamPaperState['blueprint'] = {
@@ -374,6 +387,8 @@ export default function App() {
         secondaryLanguage: prev.secondaryLanguage,
         blueprint: nextBlueprint,
         shuffle: true,
+        selectedChapters: prev.selectedChapters,
+        pyqMode: Boolean(prev.pyqMode),
       });
       const nextState: ExamPaperState = {
         ...prev,
@@ -395,13 +410,71 @@ export default function App() {
     sec: SectionId,
     patch: Partial<ExamPaperState['blueprint'][SectionId]>
   ) => {
-    setPaper((prev) => ({
-      ...prev,
-      blueprint: {
-        ...prev.blueprint,
-        [sec]: { ...prev.blueprint[sec], ...patch },
-      },
-    }));
+    setPaper((prev) => {
+      const updatedSec = { ...prev.blueprint[sec], ...patch };
+      const nextBlueprint = { ...prev.blueprint, [sec]: updatedSec };
+
+      // Live auto-sync questions and Maximum Marks header sum whenever count, marks, or enabled changes
+      let nextQuestions = prev.questions.map((q) =>
+        q.section === sec ? { ...q, marks: updatedSec.marksPerQuestion } : q
+      );
+
+      if (!updatedSec.enabled || updatedSec.count <= 0) {
+        nextQuestions = nextQuestions.filter((q) => q.section !== sec);
+      } else {
+        const currentSecQs = nextQuestions.filter((q) => q.section === sec);
+        if (currentSecQs.length > updatedSec.count) {
+          let kept = 0;
+          nextQuestions = nextQuestions.filter((q) => {
+            if (q.section !== sec) return true;
+            kept += 1;
+            return kept <= updatedSec.count;
+          });
+        } else if (currentSecQs.length < updatedSec.count) {
+          const needed = updatedSec.count - currentSecQs.length;
+          const generatedExtra = generatePaperFromBank({
+            subject: prev.header.subject,
+            classLevel: prev.header.classLevel,
+            language: prev.language,
+            secondaryLanguage: prev.secondaryLanguage,
+            blueprint: {
+              ...nextBlueprint,
+              A: { ...nextBlueprint.A, enabled: sec === 'A', count: sec === 'A' ? needed : 0 },
+              B: { ...nextBlueprint.B, enabled: sec === 'B', count: sec === 'B' ? needed : 0 },
+              C: { ...nextBlueprint.C, enabled: sec === 'C', count: sec === 'C' ? needed : 0 },
+              D: { ...nextBlueprint.D, enabled: sec === 'D', count: sec === 'D' ? needed : 0 },
+            },
+            shuffle: true,
+            selectedChapters: prev.selectedChapters,
+            pyqMode: Boolean(prev.pyqMode),
+          });
+          // Insert after last question of this section
+          const ordered: ExamQuestion[] = [];
+          const sectionsOrder: SectionId[] = ['A', 'B', 'C', 'D'];
+          for (const s of sectionsOrder) {
+            ordered.push(...nextQuestions.filter((q) => q.section === s));
+            if (s === sec) ordered.push(...generatedExtra);
+          }
+          nextQuestions = ordered;
+        }
+      }
+
+      if (sec === 'D' && typeof patch.includeOrChoice === 'boolean') {
+        nextQuestions = relocalizePaperQuestions(
+          nextQuestions,
+          prev.language,
+          prev.secondaryLanguage,
+          nextBlueprint,
+          Boolean(prev.pyqMode)
+        );
+      }
+
+      return {
+        ...prev,
+        blueprint: nextBlueprint,
+        questions: nextQuestions,
+      };
+    });
   };
 
   const handleShuffleFromBank = () => {
@@ -412,6 +485,8 @@ export default function App() {
       secondaryLanguage: paper.secondaryLanguage,
       blueprint: paper.blueprint,
       shuffle: true,
+      selectedChapters: paper.selectedChapters,
+      pyqMode: Boolean(paper.pyqMode),
     });
     const nextState: ExamPaperState = { ...paper, questions: nextQuestions };
     setPaper(nextState);
@@ -476,7 +551,8 @@ export default function App() {
         prev.header.classLevel,
         prev.language,
         prev.secondaryLanguage,
-        Boolean(prev.blueprint[target.section]?.includeOrChoice)
+        Boolean(prev.blueprint[target.section]?.includeOrChoice),
+        Boolean(prev.pyqMode)
       );
       if (!swapped) {
         showToast('No extra alternate question in this section yet.', 'neutral');
@@ -558,11 +634,17 @@ export default function App() {
 
       const systemInstruction = `You are a senior Indian school teacher and CBSE/ICSE/Maharashtra State Board paper setter. Return ONLY valid JSON with a top-level "questions" array. Every question must match the exact requested language, class level, board style, and section marks blueprint. Provide accurate answers and concise step-by-step markingScheme arrays for teachers.`;
 
+      const selectedChapterList = paper.selectedChapters?.length
+        ? paper.selectedChapters.join('; ')
+        : '';
+
       const prompt = `Create a complete school exam paper:
 Board: ${paper.header.board === 'Custom' ? paper.header.customBoardName || 'Indian School Board' : paper.header.board}
 Class: ${paper.header.classLevel}
 Subject: ${paper.header.subject}
 Chapter / Topic: ${chapterName}
+${selectedChapterList ? `Checked Syllabus Chapters: ${selectedChapterList}` : ''}
+${paper.pyqMode ? 'PYQ Focus: Weight questions toward high-frequency past 10-year board exam & official specimen patterns, and tag items with ["PYQ Pattern"] or ["Competency Based"].' : ''}
 Language: ${langDesc}
 ${instructions ? `Additional Teacher Notes: ${instructions}` : ''}
 ${attachment ? `Use the attached textbook page/document (${attachment.name}) as primary source material.` : ''}
@@ -617,6 +699,12 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
           tableData: sanitizeTableData(raw.tableData),
           orTableData: sanitizeTableData(raw.orTableData),
           answerTableData: sanitizeTableData(raw.answerTableData),
+          tags:
+            Array.isArray(raw.tags) && raw.tags.length > 0
+              ? raw.tags.map(String)
+              : paper.pyqMode
+              ? ['PYQ Pattern']
+              : undefined,
           sourceTag: 'ai',
           subject: paper.header.subject,
         };
@@ -838,6 +926,15 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
     }
   };
 
+  const handleDownloadDoc = () => {
+    try {
+      const filename = downloadFormattedPaperDoc(paper, previewTab === 'answerKey');
+      showToast(`Exported ${filename}`, 'success');
+    } catch {
+      showToast('Unable to export .doc file.', 'error');
+    }
+  };
+
   const scrollToStudio = (tab?: StudioTab, mode: WorkspaceMode = 'exam') => {
     setWorkspaceMode(mode);
     if (tab) setStudioTab(tab);
@@ -930,68 +1027,139 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
   };
 
   return (
-    <div className="print-root min-h-screen flex flex-col bg-[#0B0F19] text-[#F4F4F5]">
-      {/* Sticky Glassmorphic Navbar (max 4 links + 1 high-contrast CTA + mobile drawer) */}
-      <header className="no-print sticky top-0 z-40 h-[65px] px-5 sm:px-8 lg:px-12 bg-[#0B0F19]/75 backdrop-blur-md border-b border-white/[0.08]">
-        <div className="max-w-7xl mx-auto h-full flex items-center justify-between gap-8">
+    <div className="print-root min-h-screen flex flex-col bg-[#090D16] text-slate-100">
+      {/* Sticky Frosted-Glass Command Bar */}
+      <header className="no-print sticky top-0 z-40 h-[64px] px-4 sm:px-6 lg:px-10 bg-[#090D16]/85 backdrop-blur-xl border-b border-slate-800/90 shadow-[0_4px_24px_rgba(2,6,23,0.5)]">
+        <div className="max-w-[1600px] mx-auto h-full flex items-center justify-between gap-4">
+          {/* Zone 1: Custom Geometric PrashnPatra Monogram + Wordmark */}
           <a
             href="#overview"
             onClick={() => setMobileMenuOpen(false)}
-            className="font-display text-lg font-bold tracking-tight text-[#F4F4F5] whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 group"
           >
-            PrashnaPatra
+            <span
+              aria-hidden="true"
+              className="w-8 h-8 rounded-xl bg-indigo-600/20 border border-indigo-500/35 text-indigo-300 flex items-center justify-center shadow-sm group-hover:bg-[#4F46E5] group-hover:text-white transition-colors duration-200"
+            >
+              <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none">
+                <path
+                  d="M6 4.5h8.5L19 9v10.5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-14a1 1 0 0 1 1-1Z"
+                  stroke="currentColor"
+                  strokeWidth="1.75"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M14.5 4.5V9H19"
+                  stroke="currentColor"
+                  strokeWidth="1.75"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M8.5 13h7M8.5 16.5h4.5"
+                  stroke="#A5B4FC"
+                  strokeWidth="1.75"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </span>
+            <span className="font-display text-[17px] font-bold tracking-tight text-slate-100">
+              PrashnPatra
+            </span>
           </a>
 
-          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-[#A1A1AA]">
-            <a
-              href="#overview"
-              className="whitespace-nowrap shrink-0 hover:text-[#F4F4F5] transition-colors"
-            >
-              Overview
-            </a>
-            <a
-              href="#showcase"
-              className="whitespace-nowrap shrink-0 hover:text-[#F4F4F5] transition-colors"
-            >
-              Showcase
-            </a>
+          {/* Zone 2: Pill-Segmented Workspace Tabs */}
+          <nav
+            className="hidden md:flex items-center gap-1 p-1 rounded-full bg-slate-900/90 border border-slate-800"
+            role="tablist"
+            aria-label="Primary workspace navigation"
+          >
             <button
               type="button"
-              onClick={() => scrollToStudio('builder')}
-              className="whitespace-nowrap shrink-0 hover:text-[#F4F4F5] transition-colors cursor-pointer"
+              role="tab"
+              aria-selected={workspaceMode === 'exam'}
+              onClick={() => scrollToStudio('builder', 'exam')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-full transition-all duration-200 ease-out active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer ${
+                workspaceMode === 'exam'
+                  ? 'bg-[#4F46E5] text-white shadow-sm shadow-indigo-500/25'
+                  : 'text-slate-400 hover:text-slate-100'
+              }`}
             >
-              Studio
+              <span aria-hidden="true">📝</span>
+              Exam Studio
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={workspaceMode === 'lesson'}
+              onClick={() => scrollToStudio('builder', 'lesson')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-full transition-all duration-200 ease-out active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer ${
+                workspaceMode === 'lesson'
+                  ? 'bg-[#4F46E5] text-white shadow-sm shadow-indigo-500/25'
+                  : 'text-slate-400 hover:text-slate-100'
+              }`}
+            >
+              <span aria-hidden="true">📅</span>
+              Visual Lesson Planner
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={workspaceMode === 'daily_update'}
               onClick={() => scrollToStudio('builder', 'daily_update')}
-              className="whitespace-nowrap shrink-0 hover:text-[#F4F4F5] transition-colors cursor-pointer"
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-full transition-all duration-200 ease-out active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer ${
+                workspaceMode === 'daily_update'
+                  ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-500/25'
+                  : 'text-slate-400 hover:text-slate-100'
+              }`}
             >
+              <span aria-hidden="true">📊</span>
               Daily Update
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToStudio('papers')}
-              className="whitespace-nowrap shrink-0 hover:text-[#F4F4F5] transition-colors cursor-pointer"
-            >
-              Library
             </button>
           </nav>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          {/* Zone 3: Teacher Profile Pill + Question Bank & Settings Icons */}
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={handlePrintSingle}
-              className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#0A0A0B] bg-[#EAB308] hover:bg-yellow-400 rounded-lg transition-all duration-300 ease-out whitespace-nowrap shrink-0 cursor-pointer"
+              onClick={() => scrollToStudio('questions', 'exam')}
+              title={`Question Bank (${savedQuestions.length} saved)`}
+              aria-label="Open Question Bank"
+              className="hidden sm:inline-flex items-center justify-center w-9 h-9 rounded-full text-slate-300 hover:text-indigo-300 hover:bg-slate-800 border border-slate-800 bg-slate-900/90 transition-all duration-200 active:scale-[0.98] cursor-pointer"
             >
-              <Printer className="w-3.5 h-3.5" />
-              Print / PDF
+              <Database className="w-4 h-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setSettingsTab('ai');
+                setSettingsOpen(true);
+              }}
+              title="Settings, AI Keys & Cloud Sync"
+              aria-label="Open Settings"
+              className="hidden sm:inline-flex items-center justify-center w-9 h-9 rounded-full text-slate-300 hover:text-white hover:bg-slate-800 border border-slate-800 bg-slate-900/90 transition-all duration-200 active:scale-[0.98] cursor-pointer"
+            >
+              <Settings className="w-4 h-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => scrollToStudio('papers', 'exam')}
+              className="hidden lg:inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full bg-slate-900/90 border border-slate-800 hover:border-indigo-500/40 shadow-xs transition-all duration-200 active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer"
+              title="Saved Papers & Teacher Desk"
+            >
+              <span className="w-6 h-6 rounded-full bg-[#4F46E5] text-white text-[11px] font-bold flex items-center justify-center">
+                <UserCheck className="w-3.5 h-3.5" />
+              </span>
+              <span className="text-xs font-semibold text-slate-100">
+                Teacher Desk
+              </span>
             </button>
 
             <button
               type="button"
               onClick={() => setMobileMenuOpen((o) => !o)}
-              className="md:hidden p-2 rounded-lg text-[#F4F4F5] border border-white/[0.1] hover:bg-white/[0.06] transition-colors cursor-pointer"
+              className="md:hidden p-2 rounded-xl text-slate-100 border border-slate-800 bg-slate-900 hover:bg-slate-800 transition-colors cursor-pointer"
               aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
               aria-expanded={mobileMenuOpen}
             >
@@ -1004,63 +1172,72 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
       {/* Mobile Drawer Menu */}
       {mobileMenuOpen && (
         <div
-          className="no-print md:hidden fixed inset-x-0 top-[65px] z-30 bg-[#0B0F19]/95 backdrop-blur-xl border-b border-white/[0.1] px-6 py-5 space-y-3"
+          className="no-print md:hidden fixed inset-x-0 top-[64px] z-30 bg-[#0F172A]/95 backdrop-blur-xl border-b border-slate-800 px-5 py-4 space-y-2 shadow-2xl animate-modal-in"
           role="dialog"
           aria-label="Mobile navigation"
         >
-          <a
-            href="#overview"
-            onClick={() => setMobileMenuOpen(false)}
-            className="block py-2 text-sm font-medium text-[#F4F4F5] border-b border-white/[0.06]"
-          >
-            Overview
-          </a>
-          <a
-            href="#showcase"
-            onClick={() => setMobileMenuOpen(false)}
-            className="block py-2 text-sm font-medium text-[#F4F4F5] border-b border-white/[0.06]"
-          >
-            Showcase
-          </a>
           <button
             type="button"
-            onClick={() => scrollToStudio('builder')}
-            className="block w-full text-left py-2 text-sm font-medium text-[#F4F4F5] border-b border-white/[0.06]"
+            onClick={() => scrollToStudio('builder', 'exam')}
+            className={`flex items-center justify-between w-full text-left px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
+              workspaceMode === 'exam'
+                ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'
+                : 'text-slate-200 hover:bg-slate-800/80'
+            }`}
           >
-            Studio
+            <span>📝 Exam Studio</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => scrollToStudio('builder', 'lesson')}
+            className={`flex items-center justify-between w-full text-left px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
+              workspaceMode === 'lesson'
+                ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'
+                : 'text-slate-200 hover:bg-slate-800/80'
+            }`}
+          >
+            <span>📅 Visual Lesson Planner</span>
           </button>
           <button
             type="button"
             onClick={() => scrollToStudio('builder', 'daily_update')}
-            className="block w-full text-left py-2 text-sm font-medium text-[#EAB308] border-b border-white/[0.06]"
+            className={`flex items-center justify-between w-full text-left px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
+              workspaceMode === 'daily_update'
+                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                : 'text-slate-200 hover:bg-slate-800/80'
+            }`}
           >
-            Daily Update
+            <span>📊 Daily Update</span>
           </button>
-          <button
-            type="button"
-            onClick={() => scrollToStudio('papers')}
-            className="block w-full text-left py-2 text-sm font-medium text-[#F4F4F5] border-b border-white/[0.06]"
-          >
-            Saved Library
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMobileMenuOpen(false);
-              setSettingsTab('ai');
-              setSettingsOpen(true);
-            }}
-            className="block w-full text-left py-2 text-sm font-medium text-[#A1A1AA] border-b border-white/[0.06]"
-          >
-            Settings &amp; Sync
-          </button>
+          <div className="pt-2 border-t border-slate-800 grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => scrollToStudio('questions', 'exam')}
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-semibold text-slate-200 bg-slate-800/90 border border-slate-700 rounded-xl"
+            >
+              <Database className="w-3.5 h-3.5 text-indigo-400" />
+              Question Bank
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setSettingsTab('ai');
+                setSettingsOpen(true);
+              }}
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-semibold text-slate-200 bg-slate-800/90 border border-slate-700 rounded-xl"
+            >
+              <Settings className="w-3.5 h-3.5 text-slate-300" />
+              Settings
+            </button>
+          </div>
           <button
             type="button"
             onClick={() => {
               setMobileMenuOpen(false);
               handlePrintSingle();
             }}
-            className="w-full mt-2 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-[#0A0A0B] bg-[#EAB308] rounded-lg"
+            className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-white bg-[#4F46E5] hover:bg-indigo-500 rounded-xl shadow-lg shadow-indigo-500/25"
           >
             <Printer className="w-3.5 h-3.5" />
             Print / PDF
@@ -1105,30 +1282,41 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
           }}
         />
 
-        {/* Dark-to-Light Editorial Transition Veil leading into the Crisp White A4 Workspace */}
+        {/* Seamless Midnight-Blue Editorial Transition Veil */}
         <div
           aria-hidden="true"
-          className="h-20 bg-gradient-to-b from-[#0B0F19] via-[#172033] to-[#0A0A0B]"
+          className="h-20 bg-gradient-to-b from-[#0B0F19] to-[#090D16]"
         />
       </div>
 
-      {/* Interactive Split-Screen Studio: Exam Paper Generator OR Visual Lesson Planner */}
-      <section id="studio" className="print-workspace pt-12 pb-16 px-4 sm:px-6 lg:px-8 bg-[#0A0A0B]">
-        <div className="no-print max-w-7xl mx-auto mb-8 flex flex-col lg:flex-row lg:items-end justify-between gap-5">
-          <div className="space-y-3">
-            <p className="text-xs font-medium tracking-wider text-[#EAB308] uppercase">
-              Interactive Workspace
-            </p>
-            <div className="flex flex-wrap items-center gap-4">
-              <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-[#F4F4F5]">
+      {/* Interactive Split-Screen Studio on Midnight Navy Canvas (#090D16) */}
+      <section
+        id="studio"
+        className="print-workspace pt-8 pb-16 px-4 sm:px-6 lg:px-8 bg-[#090D16] text-slate-100"
+      >
+        <div className="no-print max-w-[1600px] mx-auto mb-6 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2 text-xs font-medium text-indigo-400">
+              <span>Editorial Workspace</span>
+              <span aria-hidden="true" className="text-slate-600">·</span>
+              <span className="font-mono text-[11px] text-slate-400">
                 {workspaceMode === 'exam'
-                  ? 'Exam Paper Studio'
+                  ? `Class ${paper.header.classLevel} · ${paper.header.board}`
+                  : workspaceMode === 'lesson'
+                    ? 'Multi-Page A4 Lesson Architecture'
+                    : 'Class VII ROSE (2026–27) · Sheet Export'}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-4">
+              <h2 className="font-editorial text-3xl sm:text-4xl font-bold tracking-tight text-slate-100">
+                {workspaceMode === 'exam'
+                  ? 'Exam Studio'
                   : workspaceMode === 'lesson'
                     ? 'Visual Lesson Planner'
-                    : 'Daily Update Template Maker'}
+                    : 'Daily Class Update'}
               </h2>
               <div
-                className="inline-flex flex-wrap items-center p-1 bg-[#141416] border border-white/[0.08] rounded-xl"
+                className="inline-flex flex-wrap items-center p-1 bg-slate-900/90 border border-slate-800 rounded-full shadow-xs"
                 role="tablist"
                 aria-label="Workspace mode"
               >
@@ -1137,24 +1325,24 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
                   role="tab"
                   aria-selected={workspaceMode === 'exam'}
                   onClick={() => setWorkspaceMode('exam')}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-all duration-300 ease-out cursor-pointer whitespace-nowrap ${
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-full transition-all duration-200 ease-out active:scale-[0.98] cursor-pointer whitespace-nowrap ${
                     workspaceMode === 'exam'
-                      ? 'bg-[#EAB308] text-[#0A0A0B]'
-                      : 'text-[#A1A1AA] hover:text-[#F4F4F5]'
+                      ? 'bg-[#4F46E5] text-white shadow-sm shadow-indigo-500/25'
+                      : 'text-slate-400 hover:text-slate-100'
                   }`}
                 >
                   <FileText className="w-3.5 h-3.5" />
-                  Exam Paper Generator
+                  Exam Studio
                 </button>
                 <button
                   type="button"
                   role="tab"
                   aria-selected={workspaceMode === 'lesson'}
                   onClick={() => setWorkspaceMode('lesson')}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-all duration-300 ease-out cursor-pointer whitespace-nowrap ${
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-full transition-all duration-200 ease-out active:scale-[0.98] cursor-pointer whitespace-nowrap ${
                     workspaceMode === 'lesson'
-                      ? 'bg-[#EAB308] text-[#0A0A0B]'
-                      : 'text-[#A1A1AA] hover:text-[#F4F4F5]'
+                      ? 'bg-[#4F46E5] text-white shadow-sm shadow-indigo-500/25'
+                      : 'text-slate-400 hover:text-slate-100'
                   }`}
                 >
                   <BookOpen className="w-3.5 h-3.5" />
@@ -1165,10 +1353,10 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
                   role="tab"
                   aria-selected={workspaceMode === 'daily_update'}
                   onClick={() => setWorkspaceMode('daily_update')}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-all duration-300 ease-out cursor-pointer whitespace-nowrap ${
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-full transition-all duration-200 ease-out active:scale-[0.98] cursor-pointer whitespace-nowrap ${
                     workspaceMode === 'daily_update'
-                      ? 'bg-[#EAB308] text-[#0A0A0B]'
-                      : 'text-[#A1A1AA] hover:text-[#F4F4F5]'
+                      ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-500/25'
+                      : 'text-slate-400 hover:text-slate-100'
                   }`}
                 >
                   <CalendarDays className="w-3.5 h-3.5" />
@@ -1178,25 +1366,24 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
             </div>
           </div>
 
-          <div className="flex items-center gap-4 text-xs text-[#A1A1AA]">
+          <div className="flex items-center gap-3 text-xs text-slate-400">
             <button
               type="button"
               onClick={() => {
                 setSettingsTab('ai');
                 setSettingsOpen(true);
               }}
-              className="hover:text-[#F4F4F5] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900/90 border border-slate-800 text-slate-300 hover:text-white hover:border-indigo-500/40 shadow-xs transition-all duration-200 active:scale-[0.98] cursor-pointer"
             >
               AI Settings
             </button>
-            <span aria-hidden="true">·</span>
             <button
               type="button"
               onClick={() => {
                 setSettingsTab('cloud');
                 setSettingsOpen(true);
               }}
-              className="hover:text-[#F4F4F5] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900/90 border border-slate-800 text-slate-300 hover:text-white hover:border-indigo-500/40 shadow-xs transition-all duration-200 active:scale-[0.98] cursor-pointer"
             >
               Backup &amp; Cloud Sync
             </button>
@@ -1229,7 +1416,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
             onShowToast={showToast}
           />
         ) : (
-          <main className="print-workspace max-w-[1600px] mx-auto rounded-2xl overflow-hidden border border-white/[0.08] flex flex-col lg:flex-row bg-[#0A0A0B]">
+          <main className="print-workspace max-w-[1600px] mx-auto rounded-2xl overflow-hidden border border-slate-800 shadow-[0_20px_50px_rgba(2,6,23,0.65)] flex flex-col lg:flex-row bg-[#0F172A]">
             <TeacherStudio
               studioTab={studioTab}
               onStudioTabChange={setStudioTab}
@@ -1242,6 +1429,11 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
               onSecondaryLanguageChange={handleSecondaryLanguageChange}
               onHeaderChange={handleHeaderChange}
               onChapterFocusChange={(chapterFocus) => setPaper((prev) => ({ ...prev, chapterFocus }))}
+              onSelectedChaptersChange={(selectedChapters) =>
+                setPaper((prev) => ({ ...prev, selectedChapters }))
+              }
+              onTogglePyqMode={(pyqMode) => setPaper((prev) => ({ ...prev, pyqMode }))}
+              onOpenArchiveHub={() => setArchiveOpen(true)}
               onApplyPreset={handleApplyPreset}
               onUpdateSectionBlueprint={handleUpdateSectionBlueprint}
               onShuffleFromBank={handleShuffleFromBank}
@@ -1282,22 +1474,25 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
               onMoveQuestion={handleMoveQuestion}
               onDeleteQuestion={handleDeleteQuestion}
               onCopyFormatted={handleCopyFormatted}
+              onDownloadDoc={handleDownloadDoc}
+              onSaveToBank={handleSaveCurrentPaperSnapshot}
               onPrintSingle={handlePrintSingle}
               onPrintCombined={handlePrintCombined}
               printCombinedMode={printCombinedMode}
+              isGenerating={aiGenerating}
             />
           </main>
         )}
       </section>
 
-      {/* Quiet Editorial Footer */}
-      <footer className="no-print border-t border-white/[0.08] py-10 px-5 sm:px-8 lg:px-12 mt-auto">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-[#A1A1AA]">
-          <div className="font-display font-bold text-sm text-[#F4F4F5]">
-            PrashnaPatra
+      {/* Quiet Midnight Editorial Footer */}
+      <footer className="no-print border-t border-slate-800 bg-[#090D16] py-8 px-5 sm:px-8 lg:px-12 mt-auto">
+        <div className="max-w-[1600px] mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-slate-400">
+          <div className="font-display font-bold text-sm text-slate-100">
+            PrashnPatra
           </div>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-            <span>Instant Zero-Key Mode</span>
+            <span>Zero-Key Instant Engine</span>
             <span aria-hidden="true">·</span>
             <span>English, हिंदी &amp; मराठी</span>
             <span aria-hidden="true">·</span>
@@ -1325,6 +1520,15 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
         savedQuestionCount={savedQuestions.length}
       />
 
+      {/* Official Board Books & Past Papers Hub Modal */}
+      <OfficialArchiveModal
+        open={archiveOpen}
+        onClose={() => setArchiveOpen(false)}
+        activeBoard={paper.header.board}
+        activeClassLevel={paper.header.classLevel}
+        activeSubject={paper.header.subject}
+      />
+
       {/* Collapsible Floating Bottom-Left Spotify Focus Player (hidden on print) */}
       <FloatingSpotifyPlayer
         spotifySettings={spotifySettings}
@@ -1340,12 +1544,12 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
         <div
           role="status"
           aria-live="polite"
-          className={`no-print fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-lg text-xs font-medium shadow-2xl border transition-all duration-300 ease-out ${
+          className={`no-print fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl text-xs font-semibold shadow-xl border animate-modal-in ${
             toast.tone === 'success'
-              ? 'bg-[#EAB308] text-[#0A0A0B] border-yellow-300'
+              ? 'bg-[#059669] text-white border-emerald-400/50'
               : toast.tone === 'error'
-                ? 'bg-red-600 text-white border-red-500'
-                : 'bg-[#141416] text-[#F4F4F5] border-white/15'
+                ? 'bg-red-600 text-white border-red-400/50'
+                : 'bg-slate-900 text-slate-100 border-indigo-500/30'
           }`}
         >
           {toast.msg}

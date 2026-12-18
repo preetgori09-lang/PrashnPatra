@@ -43,6 +43,7 @@ export const QUESTION_LIST_SCHEMA = {
           answerTableData: TABLE_SCHEMA,
           orAnswer: { type: 'string' },
           markingScheme: { type: 'array', items: { type: 'string' } },
+          tags: { type: 'array', items: { type: 'string' } },
         },
         required: ['section', 'kind', 'marks', 'text', 'answer'],
       },

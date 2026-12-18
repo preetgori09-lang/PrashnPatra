@@ -7,14 +7,17 @@ import type {
   SubjectKey,
 } from '../types/exam';
 import { COMMERCE_QUESTION_BANK } from './commerceQuestionBank';
+import { EXPANDED_BOARDS_BANK } from './expandedBoardsBank';
 
 export interface BankEntry {
   id: string;
   subject: SubjectKey;
-  classes: number[]; // Suitable classes (5-12)
+  classes: number[]; // Suitable classes (1-12)
   section: SectionId;
   kind: QuestionKind;
   defaultMarks: number;
+  pyq?: boolean;
+  tags?: string[];
   text: { en: string; hi?: string; mr?: string };
   tableData?: QuestionTableData;
   options?: { en: string[]; hi?: string[]; mr?: string[] };
@@ -1081,6 +1084,7 @@ const CORE_QUESTION_BANK: BankEntry[] = [
 export const QUESTION_BANK: BankEntry[] = [
   ...CORE_QUESTION_BANK,
   ...COMMERCE_QUESTION_BANK,
+  ...EXPANDED_BOARDS_BANK,
 ];
 
 export function resolveBankText(

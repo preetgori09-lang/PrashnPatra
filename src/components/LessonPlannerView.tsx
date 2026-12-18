@@ -11,6 +11,12 @@ import {
 } from 'lucide-react';
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
+import {
+  ALL_BOARDS,
+  getCurriculumForSelection,
+  getSubjectsForGradeAndStream,
+  inferStreamForSubject,
+} from '../data/boards';
 import { SUBJECT_LIST } from '../data/localization';
 import type {
   AISettings,
@@ -36,12 +42,10 @@ interface LessonPlannerViewProps {
   initialSubject: SubjectKey;
   aiSettings: AISettings;
   hasServerGeminiKey: boolean;
-  onOpenSettings: (tab?: 'ai' | 'cloud') => void;
+  onOpenSettings: (tab?: 'ai' | 'cloud' | 'spotify') => void;
   onGenerateExamFromLesson: (plan: LessonPlanState) => void;
   onShowToast: (msg: string, tone?: 'neutral' | 'success' | 'error') => void;
 }
-
-const BOARDS: BoardType[] = ['CBSE', 'ICSE', 'Maharashtra State Board', 'Custom'];
 
 const ConceptMindMapSvg: React.FC<{
   chapterTitle: string;
@@ -61,7 +65,7 @@ const ConceptMindMapSvg: React.FC<{
 
   return (
     <div
-      className="my-3 rounded-lg p-2"
+      className="lesson-mindmap-box my-3 rounded-lg p-2"
       style={{
         border: '1px solid #cbd5e1',
         backgroundColor: '#f8fafc',
@@ -204,7 +208,7 @@ const VisualBoxCard: React.FC<{ box: LessonVisualBox }> = ({ box }) => {
     const maxLen = Math.max(box.leftRows?.length || 0, box.rightRows?.length || 0);
     return (
       <div
-        className="my-2.5 rounded overflow-hidden"
+        className="lesson-visual-box my-2.5 rounded overflow-hidden"
         style={{
           border: '1px solid #334155',
           backgroundColor: '#ffffff',
@@ -269,7 +273,7 @@ const VisualBoxCard: React.FC<{ box: LessonVisualBox }> = ({ box }) => {
   if (box.kind === 'schedule' && box.tableHeaders && box.tableRows) {
     return (
       <div
-        className="my-2.5 rounded overflow-hidden"
+        className="lesson-visual-box my-2.5 rounded overflow-hidden"
         style={{
           border: '1px solid #334155',
           backgroundColor: '#ffffff',
@@ -346,7 +350,7 @@ const VisualBoxCard: React.FC<{ box: LessonVisualBox }> = ({ box }) => {
 
 const PeriodCard: React.FC<{ period: LessonPeriod }> = ({ period }) => (
   <div
-    className="rounded-lg p-3.5 mb-3.5"
+    className="lesson-period-card rounded-lg p-3.5 mb-3.5"
     style={{
       border: '1px solid #cbd5e1',
       backgroundColor: '#ffffff',
@@ -654,172 +658,229 @@ ${referenceNotes.trim() ? `Reference Material:\n${referenceNotes.slice(0, 6000)}
   const hasConfiguredKey = Boolean(aiSettings.apiKey.trim()) || hasServerGeminiKey;
 
   return (
-    <main className="print-workspace max-w-[1600px] mx-auto rounded-2xl overflow-hidden border border-white/[0.08] flex flex-col lg:flex-row bg-[#0A0A0B]">
+    <main className="print-workspace max-w-[1600px] mx-auto rounded-2xl overflow-hidden border border-slate-800 shadow-[0_20px_50px_rgba(2,6,23,0.65)] flex flex-col lg:flex-row bg-[#0F172A]">
       {/* Left Control Studio (38%) */}
-      <aside className="no-print w-full lg:w-[38%] lg:min-w-[370px] lg:max-w-[520px] bg-[#141416] border-b lg:border-b-0 lg:border-r border-white/[0.08] flex flex-col">
-        <div className="px-5 py-4 border-b border-white/[0.08] flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <BookOpen className="w-4 h-4 text-[#EAB308]" />
-            <h3 className="font-display text-sm font-bold text-[#F4F4F5]">
-              Lesson Plan Studio
-            </h3>
+      <aside className="no-print w-full lg:w-[38%] lg:min-w-[370px] lg:max-w-[520px] bg-[#0B1120] border-b lg:border-b-0 lg:border-r border-slate-800 flex flex-col">
+        <div className="px-5 py-4 bg-slate-900/80 backdrop-blur-md border-b border-slate-800 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <span className="w-7 h-7 rounded-lg bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center shrink-0">
+              <BookOpen className="w-3.5 h-3.5 text-indigo-400" />
+            </span>
+            <div>
+              <h3 className="font-display text-sm font-bold text-slate-100 leading-tight">
+                Lesson Plan Studio
+              </h3>
+              <p className="text-[10.5px] text-slate-400">Visual mind map &amp; pacing sheets</p>
+            </div>
           </div>
-          <div className="inline-flex items-center gap-1 p-1 bg-[#0A0A0B] border border-white/[0.08] rounded-lg">
+          <div className="inline-flex items-center gap-1 p-1 bg-slate-950 border border-slate-800 rounded-xl">
             <button
               type="button"
               onClick={() => setEngineMode('instant')}
-              className={`px-2.5 py-1 text-[11px] font-medium rounded cursor-pointer ${
+              className={`px-2.5 py-1 text-[11px] font-semibold rounded-lg transition-all duration-200 ease-out cursor-pointer whitespace-nowrap shrink-0 active:scale-[0.98] ${
                 engineMode === 'instant'
-                  ? 'bg-[#EAB308] text-[#0A0A0B]'
-                  : 'text-[#A1A1AA] hover:text-[#F4F4F5]'
+                  ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-500/25'
+                  : 'text-slate-400 hover:text-slate-100'
               }`}
             >
-              Instant
+              Zero-Key
             </button>
             <button
               type="button"
               onClick={() => setEngineMode('ai')}
-              className={`px-2.5 py-1 text-[11px] font-medium rounded cursor-pointer ${
+              className={`px-2.5 py-1 text-[11px] font-semibold rounded-lg transition-all duration-200 ease-out cursor-pointer whitespace-nowrap shrink-0 active:scale-[0.98] ${
                 engineMode === 'ai'
-                  ? 'bg-[#EAB308] text-[#0A0A0B]'
-                  : 'text-[#A1A1AA] hover:text-[#F4F4F5]'
+                  ? 'bg-[#4F46E5] text-white shadow-sm shadow-indigo-500/25'
+                  : 'text-slate-400 hover:text-slate-100'
               }`}
             >
-              AI
+              AI Power
             </button>
           </div>
         </div>
 
-        <div className="p-5 space-y-4 overflow-y-auto studio-scroll">
-          <div>
-            <label className="block text-[11px] font-medium text-[#A1A1AA] mb-1">
-              Chapter / Unit Title
-            </label>
-            <input
-              type="text"
-              value={chapterTitle}
-              onChange={(e) => setChapterTitle(e.target.value)}
-              placeholder="e.g., Accounting for Partnership, Money & Banking"
-              className="w-full px-3 py-2 text-xs bg-[#0A0A0B] text-[#F4F4F5] border border-white/[0.1] rounded-lg focus:outline-none focus:border-[#EAB308]"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-2.5">
+        <div className="p-4 sm:p-5 space-y-4 overflow-y-auto studio-scroll">
+          {/* Card 1: Chapter & Curriculum */}
+          <div className="studio-card rounded-2xl p-4 space-y-3.5">
             <div>
-              <label className="block text-[11px] font-medium text-[#A1A1AA] mb-1">
-                Subject
-              </label>
-              <select
-                value={subject}
-                onChange={(e) => setSubject(e.target.value as SubjectKey)}
-                className="w-full px-2.5 py-2 text-xs bg-[#0A0A0B] text-[#F4F4F5] border border-white/[0.1] rounded-lg"
-              >
-                {SUBJECT_LIST.map((s) => (
-                  <option key={s.key} value={s.key}>
-                    {s.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-[11px] font-medium text-[#A1A1AA] mb-1">
-                Class
-              </label>
-              <select
-                value={classLevel}
-                onChange={(e) => setClassLevel(Number(e.target.value))}
-                className="w-full px-2.5 py-2 text-xs bg-[#0A0A0B] text-[#F4F4F5] border border-white/[0.1] rounded-lg"
-              >
-                {Array.from({ length: 12 }, (_, i) => i + 1).map((lvl) => (
-                  <option key={lvl} value={lvl}>
-                    Class {lvl}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-3 gap-2">
-            <div>
-              <label className="block text-[11px] font-medium text-[#A1A1AA] mb-1">
-                Board
-              </label>
-              <select
-                value={board}
-                onChange={(e) => setBoard(e.target.value as BoardType)}
-                className="w-full px-2 py-1.5 text-xs bg-[#0A0A0B] text-[#F4F4F5] border border-white/[0.1] rounded-lg"
-              >
-                {BOARDS.map((b) => (
-                  <option key={b} value={b}>
-                    {b}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-[11px] font-medium text-[#A1A1AA] mb-1">
-                Periods
-              </label>
-              <input
-                type="number"
-                min={2}
-                max={6}
-                value={periodCount}
-                onChange={(e) => setPeriodCount(Math.max(2, Math.min(6, Number(e.target.value) || 4)))}
-                className="w-full px-2.5 py-1.5 text-xs bg-[#0A0A0B] text-[#F4F4F5] border border-white/[0.1] rounded-lg tabular-nums"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-medium text-[#A1A1AA] mb-1">
-                Min / Period
-              </label>
-              <input
-                type="number"
-                min={25}
-                max={90}
-                value={periodDuration}
-                onChange={(e) =>
-                  setPeriodDuration(Math.max(25, Math.min(90, Number(e.target.value) || 40)))
-                }
-                className="w-full px-2.5 py-1.5 text-xs bg-[#0A0A0B] text-[#F4F4F5] border border-white/[0.1] rounded-lg tabular-nums"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2.5">
-            <div>
-              <label className="block text-[11px] font-medium text-[#A1A1AA] mb-1">
-                School Name
+              <label className="block text-[11px] font-semibold text-slate-400 mb-1.5">
+                Chapter / Unit Title
               </label>
               <input
                 type="text"
-                value={schoolName}
-                onChange={(e) => setSchoolName(e.target.value)}
-                className="w-full px-2.5 py-1.5 text-xs bg-[#0A0A0B] text-[#F4F4F5] border border-white/[0.1] rounded-lg"
+                value={chapterTitle}
+                onChange={(e) => setChapterTitle(e.target.value)}
+                placeholder="e.g., Accounting for Partnership, Money & Banking"
+                className="w-full px-3 py-2 text-xs bg-slate-950 text-slate-100 placeholder:text-slate-400 border border-slate-800 rounded-xl focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all"
               />
+              {(() => {
+                const curr = getCurriculumForSelection(board, classLevel, subject);
+                return (
+                  <div className="mt-2 space-y-1.5">
+                    <div className="text-[10.5px] text-slate-400 truncate">
+                      Prescribed Book:{' '}
+                      <span className="font-medium text-slate-200">{curr.textbooks[0]}</span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {curr.chapters.slice(0, 3).map((ch) => (
+                        <button
+                          key={ch.id}
+                          type="button"
+                          onClick={() => setChapterTitle(ch.title)}
+                          className={`px-2.5 py-1 text-[10.5px] rounded-full border transition-all duration-200 cursor-pointer truncate max-w-[210px] active:scale-[0.98] ${
+                            chapterTitle === ch.title
+                              ? 'bg-[#4F46E5] text-white border-indigo-500 font-medium shadow-sm shadow-indigo-500/25'
+                              : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-indigo-500/50 hover:text-indigo-300'
+                          }`}
+                          title={ch.title}
+                        >
+                          {ch.number}: {ch.title}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
-            <div>
-              <label className="block text-[11px] font-medium text-[#A1A1AA] mb-1">
-                Teacher Name
-              </label>
-              <input
-                type="text"
-                value={teacherName}
-                onChange={(e) => setTeacherName(e.target.value)}
-                className="w-full px-2.5 py-1.5 text-xs bg-[#0A0A0B] text-[#F4F4F5] border border-white/[0.1] rounded-lg"
-              />
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+                  Subject
+                </label>
+                <select
+                  value={subject}
+                  onChange={(e) => setSubject(e.target.value as SubjectKey)}
+                  className="w-full px-2.5 py-2 text-xs bg-slate-950 text-slate-100 border border-slate-800 rounded-xl focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 [color-scheme:dark]"
+                >
+                  {getSubjectsForGradeAndStream(
+                    classLevel,
+                    classLevel >= 11 ? inferStreamForSubject(subject) : undefined
+                  ).map((s) => (
+                    <option key={s.key} value={s.key} className="bg-slate-950 text-slate-100">
+                      {s.label}
+                    </option>
+                  ))}
+                  {!getSubjectsForGradeAndStream(
+                    classLevel,
+                    classLevel >= 11 ? inferStreamForSubject(subject) : undefined
+                  ).some((s) => s.key === subject) && (
+                    <option value={subject} className="bg-slate-950 text-slate-100">
+                      {SUBJECT_LIST.find((s) => s.key === subject)?.label || subject}
+                    </option>
+                  )}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+                  Class
+                </label>
+                <select
+                  value={classLevel}
+                  onChange={(e) => {
+                    const nextLvl = Number(e.target.value);
+                    setClassLevel(nextLvl);
+                    const valid = getSubjectsForGradeAndStream(
+                      nextLvl,
+                      nextLvl >= 11 ? inferStreamForSubject(subject) : undefined
+                    );
+                    if (!valid.some((s) => s.key === subject) && valid[0]) {
+                      setSubject(valid[0].key);
+                    }
+                  }}
+                  className="w-full px-2.5 py-2 text-xs bg-slate-950 text-slate-100 border border-slate-800 rounded-xl focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 [color-scheme:dark]"
+                >
+                  {Array.from({ length: 12 }, (_, i) => i + 1).map((lvl) => (
+                    <option key={lvl} value={lvl} className="bg-slate-950 text-slate-100">
+                      Class {lvl}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+                  Board
+                </label>
+                <select
+                  value={board}
+                  onChange={(e) => setBoard(e.target.value as BoardType)}
+                  className="w-full px-2 py-1.5 text-xs bg-slate-950 text-slate-100 border border-slate-800 rounded-xl focus:outline-none focus:border-indigo-500 [color-scheme:dark]"
+                >
+                  {ALL_BOARDS.map((b) => (
+                    <option key={b.id} value={b.id} className="bg-slate-950 text-slate-100">
+                      {b.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+                  Periods
+                </label>
+                <input
+                  type="number"
+                  min={2}
+                  max={6}
+                  value={periodCount}
+                  onChange={(e) => setPeriodCount(Math.max(2, Math.min(6, Number(e.target.value) || 4)))}
+                  className="w-full px-2.5 py-1.5 text-xs font-mono bg-slate-950 text-slate-100 border border-slate-800 rounded-xl tabular-nums focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+                  Min / Period
+                </label>
+                <input
+                  type="number"
+                  min={25}
+                  max={90}
+                  value={periodDuration}
+                  onChange={(e) =>
+                    setPeriodDuration(Math.max(25, Math.min(90, Number(e.target.value) || 40)))
+                  }
+                  className="w-full px-2.5 py-1.5 text-xs font-mono bg-slate-950 text-slate-100 border border-slate-800 rounded-xl tabular-nums focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+                  School Name
+                </label>
+                <input
+                  type="text"
+                  value={schoolName}
+                  onChange={(e) => setSchoolName(e.target.value)}
+                  className="w-full px-2.5 py-1.5 text-xs bg-slate-950 text-slate-100 border border-slate-800 rounded-xl focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+                  Teacher Name
+                </label>
+                <input
+                  type="text"
+                  value={teacherName}
+                  onChange={(e) => setTeacherName(e.target.value)}
+                  className="w-full px-2.5 py-1.5 text-xs bg-slate-950 text-slate-100 border border-slate-800 rounded-xl focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+                />
+              </div>
             </div>
           </div>
 
-          {/* Multi-Format File Upload + eBook/Web Link Import */}
-          <div className="space-y-2.5 pt-2 border-t border-white/[0.08]">
+          {/* Card 2: Multi-Format File Upload + eBook/Web Link Import */}
+          <div className="studio-card rounded-2xl p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-[#F4F4F5]">
+              <span className="text-xs font-semibold text-slate-100">
                 Reference Notes / Textbook Input
               </span>
-              <label className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium text-[#F4F4F5] bg-[#0A0A0B] border border-white/[0.12] rounded-md hover:border-white/30 cursor-pointer">
-                <FileUp className="w-3 h-3 text-[#EAB308]" />
-                {extractingFile ? 'Reading…' : 'Upload Reference File'}
+              <label className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold text-indigo-300 bg-indigo-500/15 border border-indigo-500/30 rounded-lg hover:bg-indigo-500/25 cursor-pointer transition-colors whitespace-nowrap shrink-0">
+                <FileUp className="w-3 h-3" />
+                {extractingFile ? 'Reading…' : 'Upload File'}
                 <input
                   type="file"
                   accept=".pdf,.docx,.txt,.md,.jpg,.jpeg,.png,.webp"
@@ -835,139 +896,173 @@ ${referenceNotes.trim() ? `Reference Material:\n${referenceNotes.slice(0, 6000)}
 
             <div className="flex items-center gap-1.5">
               <div className="relative flex-1">
-                <Globe className="w-3.5 h-3.5 text-[#71717A] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Globe className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="url"
                   value={refUrl}
                   onChange={(e) => setRefUrl(e.target.value)}
-                  placeholder="Import from eBook / Reference Link (https://...)"
-                  className="w-full pl-8 pr-2.5 py-1.5 text-xs bg-[#0A0A0B] text-[#F4F4F5] placeholder:text-[#71717A] border border-white/[0.1] rounded-lg focus:outline-none focus:border-[#EAB308]"
+                  placeholder="Import eBook / Web Link (https://...)"
+                  className="w-full pl-8 pr-2.5 py-1.5 text-xs bg-slate-950 text-slate-100 placeholder:text-slate-400 border border-slate-800 rounded-xl focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
                 />
               </div>
               <button
                 type="button"
                 disabled={fetchingUrl || !refUrl.trim()}
                 onClick={handleFetchUrl}
-                className="px-3 py-1.5 text-xs font-medium text-[#0A0A0B] bg-[#EAB308] hover:bg-yellow-400 rounded-lg disabled:opacity-40 cursor-pointer whitespace-nowrap"
+                className="px-3 py-1.5 text-xs font-semibold text-white bg-[#4F46E5] hover:bg-indigo-500 rounded-xl disabled:opacity-40 cursor-pointer whitespace-nowrap shrink-0 transition-all active:scale-[0.98]"
               >
                 {fetchingUrl ? 'Fetching…' : 'Fetch'}
               </button>
             </div>
+
+            {(extractingFile || fetchingUrl || generatingAi) && (
+              <div className="space-y-1.5 py-1">
+                <div className="h-2 w-full rounded-full skeleton-shimmer" />
+                <div className="h-2 w-3/4 rounded-full skeleton-shimmer" />
+              </div>
+            )}
 
             <textarea
               rows={4}
               value={referenceNotes}
               onChange={(e) => setReferenceNotes(e.target.value)}
               placeholder="Optional: Paste chapter summary or upload .pdf / .docx / .txt / fetch eBook link above…"
-              className="w-full px-3 py-2 text-xs bg-[#0A0A0B] text-[#F4F4F5] placeholder:text-[#71717A] border border-white/[0.1] rounded-lg focus:outline-none focus:border-[#EAB308]"
+              className="w-full px-3 py-2 text-xs bg-slate-950 text-slate-100 placeholder:text-slate-400 border border-slate-800 rounded-xl focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
             />
           </div>
 
-          {engineMode === 'ai' && !hasConfiguredKey && (
-            <p className="text-[11px] text-amber-300 bg-[#EAB308]/10 border border-[#EAB308]/30 rounded-lg px-3 py-2">
-              No AI key set.{' '}
+          {/* Card 3: Actions */}
+          <div className="studio-card rounded-2xl p-4 space-y-2.5">
+            {engineMode === 'ai' && !hasConfiguredKey && (
+              <p className="text-[11px] text-amber-200 bg-amber-950/40 border border-amber-500/30 rounded-xl px-3 py-2">
+                No AI key set.{' '}
+                <button
+                  type="button"
+                  onClick={() => onOpenSettings('ai')}
+                  className="underline font-semibold text-indigo-300 cursor-pointer"
+                >
+                  Open AI Settings
+                </button>{' '}
+                or switch to Zero-Key Mode.
+              </p>
+            )}
+
+            {engineMode === 'instant' ? (
               <button
                 type="button"
-                onClick={() => onOpenSettings('ai')}
-                className="underline font-semibold cursor-pointer"
+                onClick={handleGenerateInstant}
+                className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 shadow-lg shadow-emerald-600/20 rounded-xl transition-all duration-200 ease-out cursor-pointer active:scale-[0.98]"
               >
-                Open AI Settings
-              </button>{' '}
-              or switch to Instant Mode.
-            </p>
-          )}
+                <RefreshCw className="w-3.5 h-3.5" />
+                Generate Visual Lesson Plan (Zero-Key)
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={generatingAi || !chapterTitle.trim()}
+                onClick={handleGenerateAi}
+                className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-semibold text-white bg-[#4F46E5] hover:bg-indigo-500 shadow-lg shadow-indigo-500/25 rounded-xl transition-all duration-200 ease-out disabled:opacity-40 cursor-pointer active:scale-[0.98]"
+              >
+                <Sparkles className={`w-3.5 h-3.5 ${generatingAi ? 'animate-spin' : ''}`} />
+                {generatingAi ? 'Generating AI Lesson Plan…' : 'Generate Lesson Plan with AI'}
+              </button>
+            )}
 
-          {engineMode === 'instant' ? (
             <button
               type="button"
-              onClick={handleGenerateInstant}
-              className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-semibold text-[#0A0A0B] bg-[#EAB308] hover:bg-yellow-400 rounded-lg transition-all duration-300 ease-out cursor-pointer"
+              onClick={() => onGenerateExamFromLesson(plan)}
+              className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-semibold text-slate-100 bg-slate-800/80 border border-slate-700 hover:border-indigo-500/50 hover:text-white rounded-xl transition-all duration-200 ease-out cursor-pointer active:scale-[0.98]"
             >
-              <RefreshCw className="w-3.5 h-3.5" />
-              Generate Visual Lesson Plan (No Key)
+              <ArrowRightCircle className="w-4 h-4 text-indigo-400" />
+              Generate Exam / Worksheet from This Lesson
             </button>
-          ) : (
-            <button
-              type="button"
-              disabled={generatingAi || !chapterTitle.trim()}
-              onClick={handleGenerateAi}
-              className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-semibold text-[#0A0A0B] bg-[#EAB308] hover:bg-yellow-400 rounded-lg transition-all duration-300 ease-out disabled:opacity-40 cursor-pointer"
-            >
-              <Sparkles className={`w-3.5 h-3.5 ${generatingAi ? 'animate-spin' : ''}`} />
-              {generatingAi ? 'Generating AI Lesson Plan…' : 'Generate Lesson Plan with AI'}
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => onGenerateExamFromLesson(plan)}
-            className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-semibold text-[#F4F4F5] bg-[#0A0A0B] border border-white/[0.18] hover:border-[#EAB308] hover:text-[#EAB308] rounded-lg transition-all duration-300 ease-out cursor-pointer"
-          >
-            <ArrowRightCircle className="w-4 h-4" />
-            Generate Exam / Worksheet from This Lesson
-          </button>
+          </div>
         </div>
       </aside>
 
       {/* Right Multi-Page A4 Visual + Text Preview (62%) */}
-      <section className="print-preview-pane flex-1 min-w-0 bg-[#0A0A0B] flex flex-col">
-        <div className="no-print px-4 sm:px-6 py-3 bg-[#141416]/90 backdrop-blur-md border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-3 sticky top-[65px] z-20">
-          <div className="text-xs text-[#A1A1AA] tabular-nums">
-            <span className="font-semibold text-[#F4F4F5]">{plan.periods.length}-Period Visual Lesson Plan</span>
-            <span className="mx-2">·</span>
-            <span>{pages.length} A4 Pages</span>
+      <section className="print-preview-pane flex-1 min-w-0 desk-dot-grid flex flex-col">
+        {/* Paginated A4 Sheets with Floating Glass Action Dock */}
+        <div className="flex-1 overflow-auto studio-scroll px-3 sm:px-6 lg:px-8 pt-4 pb-10 flex flex-col items-center gap-8">
+          <div className="no-print sticky top-3 z-20 w-full max-w-[920px] -mb-2">
+            <div className="bg-slate-900/90 backdrop-blur-xl border border-slate-800 shadow-[0_12px_36px_rgba(2,6,23,0.65)] rounded-2xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2 text-xs text-slate-300">
+                <span className="font-semibold text-slate-100">
+                  {plan.periods.length}-Period Visual Lesson Plan
+                </span>
+                <span className="font-mono text-[10.5px] px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-indigo-300 tabular-nums">
+                  {pages.length} A4 Pages
+                </span>
+              </div>
+
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => onGenerateExamFromLesson(plan)}
+                  title="Convert this lesson plan into an Exam Question Paper"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-100 bg-slate-800/80 border border-slate-700 rounded-xl hover:bg-slate-800 hover:border-indigo-500/40 transition-all duration-200 ease-out cursor-pointer whitespace-nowrap shrink-0 active:scale-[0.98]"
+                >
+                  <ArrowRightCircle className="w-3.5 h-3.5 text-indigo-400" />
+                  Create Exam
+                </button>
+
+                <button
+                  type="button"
+                  disabled={exportingPdf}
+                  onClick={handleDownloadMultiPagePdf}
+                  title="Download Multi-Page A4 PDF"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-xl transition-all duration-200 ease-out disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0 active:scale-[0.98]"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  {exportingPdf ? 'Building PDF…' : 'Download PDF'}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  title="Print A4 Sheets"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#4F46E5] hover:bg-indigo-500 shadow-lg shadow-indigo-500/25 rounded-xl transition-all duration-200 ease-out cursor-pointer whitespace-nowrap shrink-0 active:scale-[0.98]"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  Print A4
+                </button>
+              </div>
+            </div>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
-            <button
-              type="button"
-              onClick={() => onGenerateExamFromLesson(plan)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#F4F4F5] bg-[#0A0A0B] border border-white/[0.14] rounded-lg hover:border-[#EAB308] hover:text-[#EAB308] transition-all duration-300 ease-out cursor-pointer whitespace-nowrap"
-            >
-              <ArrowRightCircle className="w-3.5 h-3.5" />
-              Create Exam from Lesson
-            </button>
-
-            <button
-              type="button"
-              disabled={exportingPdf}
-              onClick={handleDownloadMultiPagePdf}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-[#0A0A0B] bg-[#EAB308] hover:bg-yellow-400 rounded-lg transition-all duration-300 ease-out disabled:opacity-50 cursor-pointer whitespace-nowrap"
-            >
-              <Download className="w-3.5 h-3.5" />
-              {exportingPdf ? 'Building PDF…' : 'Download Multi-Page PDF'}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#F4F4F5] bg-[#0A0A0B] border border-white/[0.14] rounded-lg hover:border-white/30 transition-all duration-300 ease-out cursor-pointer whitespace-nowrap"
-            >
-              <Printer className="w-3.5 h-3.5" />
-              Print A4
-            </button>
-          </div>
-        </div>
-
-        {/* Paginated A4 Sheets (Strict Hex colors inside pages for crisp html2canvas + jsPDF export) */}
-        <div className="flex-1 overflow-auto studio-scroll px-4 sm:px-8 py-8 flex flex-col items-center gap-8">
           {pages.map((page) => (
-            <article
-              key={page.pageIndex}
-              ref={(el) => {
-                pageRefs.current[page.pageIndex] = el;
-              }}
-              className={`a4-sheet ${page.pageIndex > 0 ? 'print-page-break-before' : ''}`}
-              style={{
-                backgroundColor: '#ffffff',
-                color: '#1e293b',
-                padding: '13mm 14mm',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-                fontFamily: 'Inter, Noto Sans Devanagari, sans-serif',
-              }}
-            >
+            <div key={page.pageIndex} className="a4-crop-frame max-w-full">
+              <span
+                aria-hidden="true"
+                className="no-print a4-crop-mark -top-2.5 -left-2.5 border-t-2 border-l-2 rounded-tl-[2px]"
+              />
+              <span
+                aria-hidden="true"
+                className="no-print a4-crop-mark -top-2.5 -right-2.5 border-t-2 border-r-2 rounded-tr-[2px]"
+              />
+              <span
+                aria-hidden="true"
+                className="no-print a4-crop-mark -bottom-2.5 -left-2.5 border-b-2 border-l-2 rounded-bl-[2px]"
+              />
+              <span
+                aria-hidden="true"
+                className="no-print a4-crop-mark -bottom-2.5 -right-2.5 border-b-2 border-r-2 rounded-br-[2px]"
+              />
+              <article
+                ref={(el) => {
+                  pageRefs.current[page.pageIndex] = el;
+                }}
+                className={`a4-sheet ${page.pageIndex > 0 ? 'print-page-break-before' : ''}`}
+                style={{
+                  backgroundColor: '#ffffff',
+                  color: '#1e293b',
+                  padding: '13mm 14mm',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  fontFamily: 'Inter, Noto Sans Devanagari, sans-serif',
+                }}
+              >
               <div>
                 {page.isFirst ? (
                   <>
@@ -1177,7 +1272,8 @@ ${referenceNotes.trim() ? `Reference Material:\n${referenceNotes.slice(0, 6000)}
                   Page {page.pageIndex + 1} of {pages.length}
                 </span>
               </footer>
-            </article>
+              </article>
+            </div>
           ))}
         </div>
       </section>
