@@ -1,4 +1,5 @@
 import type { AISettings } from '../types/exam';
+import { callGeminiDirect, DAILY_UPDATE_SCAN_SCHEMA } from './geminiDirect';
 
 export interface ScannedLectureRow {
   lecture: number;
@@ -143,34 +144,44 @@ export async function scanHandwrittenDailyUpdate(params: {
 }): Promise<ScanHandwrittenResult> {
   const { base64, mimeType, dateFormatted, dayLabel, timetableRows, aiSettings } = params;
 
-  const res = await fetch('/api/ai/scan-daily-update', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      provider: aiSettings.provider,
-      apiKey: aiSettings.apiKey,
-      baseUrl: aiSettings.baseUrl,
-      model:
-        aiSettings.provider === 'gemini'
-          ? aiSettings.model || 'gemini-2.5-flash'
-          : aiSettings.model,
-      dateFormatted,
-      dayLabel,
-      timetableRows,
-      attachment: { mimeType, base64 },
-    }),
+  const scheduleList = timetableRows
+    .map((r) => `Lecture ${r.lecture}: ${r.subject || '—'}`)
+    .join('\n');
+
+  const systemInstruction = `You are an expert Indian school academic assistant transcribing a handwritten "Daily Class Updates" register table into clean structured JSON.
+Read the handwritten rows corresponding to Lectures 1 through 8. Use the provided subject list to align each row accurately. If a cell is empty, crossed out, or has a dash, output '—'. Never output random symbols or unreadable characters; if a word is unclear, infer the closest valid academic/textbook term for that subject.`;
+
+  const prompt = `Read the attached handwritten Daily Class Updates photo (${dayLabel ? `${dayLabel}, ` : ''}${dateFormatted || 'Today'}).
+
+Expected Timetable for Lectures 1 to 8:
+${scheduleList}
+
+Instructions:
+1. Read the handwritten rows corresponding to Lectures 1 through 8.
+2. Use the provided subject list above (Lecture 1–8) to align each row accurately, even if the handwritten column lines are slanted or tight.
+3. For each Lecture 1 to 8, extract:
+   - lecture: integer 1 to 8
+   - topic: handwritten TOPIC text (or "—" if empty, crossed out, or dashed)
+   - classwork: handwritten CLASSWORK / ACTIVITIES text (or "—" if empty, crossed out, or dashed)
+   - practiceWork: handwritten PRACTICE WORK / HW text (or "—" if empty, crossed out, or dashed)
+4. If a cell is empty, crossed out, or has a dash, output '—'. Never output random symbols or unreadable characters; if a word is unclear, infer the closest valid academic/textbook term for that subject.`;
+
+  const parsed = await callGeminiDirect<
+    { rows?: Partial<ScannedLectureRow>[] } | Partial<ScannedLectureRow>[]
+  >(prompt, base64, {
+    systemInstruction,
+    mimeType,
+    responseSchema: DAILY_UPDATE_SCAN_SCHEMA,
+    temperature: 0.1,
+    aiSettings,
   });
 
-  const data = (await res.json()) as {
-    rows?: Partial<ScannedLectureRow>[];
-    error?: string;
-  };
+  const rawRows = Array.isArray(parsed)
+    ? parsed
+    : Array.isArray(parsed?.rows)
+      ? parsed.rows
+      : [];
 
-  if (!res.ok || data.error) {
-    throw new Error(data.error || `Handwriting scan failed (${res.status}).`);
-  }
-
-  const rawRows = Array.isArray(data.rows) ? data.rows : [];
   const normalized: ScannedLectureRow[] = Array.from({ length: 8 }, (_, idx) => {
     const lecture = idx + 1;
     const found = rawRows.find((r) => Number(r.lecture) === lecture) || rawRows[idx];

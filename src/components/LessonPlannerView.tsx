@@ -25,6 +25,7 @@ import type {
   LessonVisualBox,
 } from '../types/lessonPlan';
 import { extractReferenceFile } from '../utils/fileExtractor';
+import { callGeminiDirect } from '../utils/geminiDirect';
 import { buildInstantLessonPlan } from '../utils/lessonPlanGenerator';
 import { fetchReferenceFromUrl } from '../utils/webReferenceFetcher';
 
@@ -521,24 +522,14 @@ Subject: ${subjectLabel}
 Chapter: ${chapterTitle}
 ${referenceNotes.trim() ? `Reference Material:\n${referenceNotes.slice(0, 6000)}` : ''}`;
 
-      const res = await fetch('/api/ai/lesson-plan', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          provider: aiSettings.provider,
-          apiKey: aiSettings.apiKey,
-          baseUrl: aiSettings.baseUrl,
-          model: aiSettings.model,
-          systemInstruction,
-          prompt,
-        }),
+      const data = await callGeminiDirect<{
+        lessonPlan?: Partial<LessonPlanState>;
+      } & Partial<LessonPlanState>>(prompt, null, {
+        systemInstruction,
+        aiSettings,
       });
-      const data = (await res.json()) as { lessonPlan?: Partial<LessonPlanState>; error?: string };
-      if (!res.ok || data.error) {
-        throw new Error(data.error || 'AI Lesson Plan generation failed.');
-      }
 
-      const lp = data.lessonPlan || {};
+      const lp = data.lessonPlan || data || {};
       const fallback = buildInstantLessonPlan({
         schoolName,
         board,

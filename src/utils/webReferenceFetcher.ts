@@ -33,31 +33,7 @@ export async function fetchReferenceFromUrl(rawUrl: string): Promise<{
 
   const normalizedUrl = parsed.toString();
 
-  // 1. Primary path: server-side clean reader proxy (no browser CORS restrictions)
-  try {
-    const res = await fetch('/api/fetch-reference', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url: normalizedUrl }),
-    });
-    const data = (await res.json()) as { text?: string; via?: string; error?: string };
-    if (res.ok && data.text && data.text.trim().length > 40) {
-      return {
-        text: cleanExtractedWebText(data.text).slice(0, 24000),
-        sourceUrl: normalizedUrl,
-        via: data.via || 'server',
-      };
-    }
-    if (!res.ok && data.error && res.status === 400) {
-      throw new Error(data.error);
-    }
-  } catch (err) {
-    if (err instanceof Error && err.message.includes('URL')) {
-      throw err;
-    }
-  }
-
-  // 2. Client fallback via CORS-friendly Jina reader endpoints
+  // Direct client fetch via CORS-friendly Jina reader endpoints (static Vite safe)
   const readerCandidates = [
     `https://r.jina.ai/${normalizedUrl}`,
     `https://jina.ai/${encodeURIComponent(normalizedUrl)}`,

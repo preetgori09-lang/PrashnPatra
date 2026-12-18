@@ -49,6 +49,11 @@ import type {
   SupabaseConfig,
 } from './types/database';
 import { copyFormattedPaperToClipboard } from './utils/exportPaper';
+import {
+  callGeminiDirect,
+  getEnvGeminiKey,
+  QUESTION_LIST_SCHEMA,
+} from './utils/geminiDirect';
 import { lessonPlanToNotesText } from './utils/lessonPlanGenerator';
 import { parseNotesToQuestions, SAMPLE_NOTES } from './utils/notesParser';
 import {
@@ -123,7 +128,7 @@ export default function App() {
   const [supabaseConfig, setSupabaseConfig] = useState<SupabaseConfig>(() =>
     loadJsonStorage(SUPABASE_CONFIG_KEY, DEFAULT_SUPABASE_CONFIG)
   );
-  const [hasServerGeminiKey, setHasServerGeminiKey] = useState(false);
+  const hasServerGeminiKey = Boolean(getEnvGeminiKey());
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<'ai' | 'cloud'>('ai');
@@ -147,16 +152,6 @@ export default function App() {
     },
     []
   );
-
-  // Check optional server-side Gemini availability
-  useEffect(() => {
-    fetch('/api/ai/status')
-      .then((r) => (r.ok ? r.json() : { hasServerGeminiKey: false }))
-      .then((data: { hasServerGeminiKey?: boolean }) => {
-        setHasServerGeminiKey(Boolean(data.hasServerGeminiKey));
-      })
-      .catch(() => setHasServerGeminiKey(false));
-  }, []);
 
   // Hydrate local IndexedDB on mount
   useEffect(() => {
@@ -565,26 +560,16 @@ ${blueprintSummary}
 
 For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_blank, and true_false. For Section D provide detailed long/case_study questions with markingScheme steps.`;
 
-      const res = await fetch('/api/ai/generate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          provider: aiSettings.provider,
-          apiKey: aiSettings.apiKey,
-          baseUrl: aiSettings.baseUrl,
-          model: aiSettings.model,
+      const data = await callGeminiDirect<{ questions?: Partial<ExamQuestion>[] }>(
+        prompt,
+        attachment ? attachment.base64 : null,
+        {
           systemInstruction,
-          prompt,
-          attachment: attachment
-            ? { mimeType: attachment.mimeType, base64: attachment.base64 }
-            : null,
-        }),
-      });
-
-      const data = (await res.json()) as { questions?: Partial<ExamQuestion>[]; error?: string };
-      if (!res.ok || data.error) {
-        throw new Error(data.error || `AI request failed (${res.status}).`);
-      }
+          mimeType: attachment?.mimeType,
+          responseSchema: QUESTION_LIST_SCHEMA,
+          aiSettings,
+        }
+      );
 
       if (!Array.isArray(data.questions) || data.questions.length === 0) {
         throw new Error('The AI returned no questions. Try refining the chapter name or model.');
