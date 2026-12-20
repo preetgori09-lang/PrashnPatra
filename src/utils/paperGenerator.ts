@@ -315,7 +315,15 @@ export function relocalizePaperQuestions(
 }
 
 export function calculateTotalMarks(questions: ExamQuestion[]): number {
-  return questions.reduce((sum, q) => sum + (Number.isFinite(q.marks) ? q.marks : 0), 0);
+  const sectionIds: SectionId[] = ['A', 'B', 'C', 'D'];
+  const sections = sectionIds.map((sec) => ({
+    id: sec,
+    questions: questions.filter((q) => q.section === sec),
+  }));
+  return sections.reduce(
+    (sum, sec) => sum + sec.questions.reduce((qSum, q) => qSum + Number(q.marks || 0), 0),
+    0
+  );
 }
 
 export function createInitialSamplePaper(): ExamPaperState {

@@ -2,14 +2,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ArrowRight, BookOpen, FileUp, Printer, Sparkles } from 'lucide-react';
-import type { EngineMode, InstantSourceTab, WorkspaceMode } from '../types/exam';
+import type { WorkspaceMode } from '../types/exam';
 
 gsap.registerPlugin(ScrollTrigger);
 
 export interface WorkflowActionPayload {
   workspaceMode: WorkspaceMode;
-  engineMode?: EngineMode;
-  instantTab?: InstantSourceTab;
   triggerPrint?: boolean;
 }
 
@@ -29,25 +27,25 @@ interface WorkflowStep {
 const WORKFLOW_STEPS: WorkflowStep[] = [
   {
     num: '01.',
-    title: 'Paste Notes, Upload PDF/DOCX, or Drop an eBook Link',
+    title: 'Upload Multiple PDFs, DOCX, Photos, or eBook Links',
     summary:
-      'Feed raw chapter notes in English, Hindi (with । danda), or Marathi, upload .pdf, .docx, .txt, or textbook page images directly in your browser, or fetch clean chapter text from any public NCERT or eBook URL.',
+      'Attach several textbook chapters or handwritten register pages at once (.pdf, .docx, .txt, .md, .jpg, .png, .webp) — or paste any public NCERT or eBook URL to fetch clean text incrementally.',
     highlights: [
-      'Client-side PDF & DOCX extraction',
-      'Image attachment for Gemini Vision',
-      'One-click eBook & NCERT URL fetch',
+      'Multi-file PDF, DOCX & image extraction',
+      'CORS-safe eBook & NCERT URL fetch',
+      'Removable chips with word/page counts',
     ],
-    ctaLabel: 'Open Reference & Notes Importer',
-    action: { workspaceMode: 'exam', engineMode: 'instant', instantTab: 'notes' },
+    ctaLabel: 'Open Multi-Source Importer',
+    action: { workspaceMode: 'exam' },
   },
   {
     num: '02.',
-    title: 'Auto-Generate Paper or Visual Lesson Plan (With or Without AI)',
+    title: 'Generate with Your Free Gemini 2.5 Flash Key',
     summary:
-      'Run 100% locally with zero API keys using curated CBSE Class 1–12 banks (including Class 11–12 Accountancy & Economics) and the Instant Notes Parser—or plug in Gemini / OpenAI-compatible keys for custom generation.',
+      'Paste a free Google AI Studio key once (stored strictly in your browser) to merge all attached chapters, photos, and links into authentic exam papers, visual lesson plans, or Daily Update sheets.',
     highlights: [
-      'Zero-Key Instant Mode & Curated Bank',
-      'Optional Gemini / OpenAI-Compatible AI',
+      'Direct BYOK Gemini 2.5 Flash calls',
+      'Board-aligned Section A–D rubrics',
       'Visual Lesson Plan with SVG Mind Map',
     ],
     ctaLabel: 'Launch Visual Lesson Planner',
@@ -57,14 +55,14 @@ const WORKFLOW_STEPS: WorkflowStep[] = [
     num: '03.',
     title: 'Edit Inline & Export Crisp Multi-Page A4 PDF',
     summary:
-      'Click any heading, question, journal entry table, or marking scheme step directly on the A4 preview to refine wording. Export break-safe black-and-white A4 PDFs, Word-ready formatting, or multi-page lesson plans.',
+      'Click any heading, question, mark badge, journal entry table, or marking scheme step directly on the A4 preview to refine wording. Export break-safe black-and-white A4 PDFs or Word-ready copies.',
     highlights: [
       'Live inline click-to-edit A4 canvas',
       'Break-safe @media print pagination',
       'One-click Multi-Page PDF & Word copy',
     ],
     ctaLabel: 'Open Live A4 Paper Studio',
-    action: { workspaceMode: 'exam', engineMode: 'instant', instantTab: 'bank' },
+    action: { workspaceMode: 'exam' },
   },
 ];
 
@@ -112,14 +110,14 @@ export const WorkflowStepsSection: React.FC<WorkflowStepsSectionProps> = ({
   return (
     <section
       ref={sectionRef}
-      className="no-print relative py-24 px-5 sm:px-8 lg:px-12 border-b border-white/[0.08] bg-gradient-to-b from-[#0B0F19] via-[#101727] to-[#0B0F19]"
+      className="no-print relative z-10 py-20 px-5 sm:px-8 lg:px-12 border-b border-white/[0.08]"
     >
       <div className="max-w-7xl mx-auto">
         <div className="max-w-2xl mb-12 space-y-3">
-          <p className="text-xs font-medium tracking-wider text-[#EAB308] uppercase">
+          <p className="font-mono text-xs font-medium tracking-wider accent-text uppercase">
             Three-Step Classroom Workflow
           </p>
-          <h2 className="font-display text-3xl sm:text-5xl font-bold tracking-tight text-[#F4F4F5]">
+          <h2 className="font-editorial text-4xl sm:text-5xl font-normal tracking-tight text-slate-50 leading-[1.06]">
             From chapter notes to print desk in three moves.
           </h2>
         </div>
@@ -138,34 +136,35 @@ export const WorkflowStepsSection: React.FC<WorkflowStepsSectionProps> = ({
                 key={step.num}
                 type="button"
                 role="tab"
+                data-spotlight=""
                 aria-selected={active}
                 onClick={() => setActiveIdx(idx)}
-                className={`workflow-step-trigger relative text-left rounded-2xl p-6 border transition-all duration-300 ease-out cursor-pointer overflow-hidden ${
+                className={`workflow-step-trigger spotlight-card relative text-left rounded-2xl p-6 transition-all duration-300 ease-out cursor-pointer overflow-hidden hover:-translate-y-0.5 active:scale-[0.98] ${
                   active
-                    ? 'bg-[#121826] border-[#EAB308]/75 -translate-y-1 shadow-[0_18px_40px_-20px_rgba(234,179,8,0.28)]'
-                    : 'bg-[#0B0F19]/80 border-white/[0.08] hover:border-white/20 hover:-translate-y-0.5'
+                    ? 'border-indigo-500/60 -translate-y-1 shadow-[0_18px_40px_-20px_rgba(79,70,229,0.45)]'
+                    : ''
                 }`}
               >
                 {/* Shared-style active top rule */}
                 <span
                   aria-hidden="true"
-                  className={`absolute inset-x-0 top-0 h-[2px] transition-opacity duration-300 ${
-                    active ? 'bg-[#EAB308] opacity-100' : 'bg-white/10 opacity-0'
+                  className={`absolute inset-x-0 top-0 h-[2px] transition-opacity duration-300 z-10 ${
+                    active ? 'bg-[#6366F1] opacity-100' : 'bg-white/10 opacity-0'
                   }`}
                 />
-                <div className="flex items-center justify-between mb-3">
+                <div className="relative z-10 flex items-center justify-between mb-3">
                   <span
-                    className={`font-display text-2xl font-bold tabular-nums transition-colors ${
-                      active ? 'text-[#EAB308]' : 'text-[#71717A]'
+                    className={`font-mono text-xl font-semibold tabular-nums transition-colors ${
+                      active ? 'text-indigo-300' : 'text-slate-500'
                     }`}
                   >
                     {step.num}
                   </span>
-                  <span className="text-[11px] font-medium text-[#71717A]">
+                  <span className="text-[11px] font-medium text-slate-400">
                     {active ? 'Selected' : 'Inspect step'}
                   </span>
                 </div>
-                <h3 className="font-display text-base sm:text-lg font-bold text-[#F4F4F5] leading-snug">
+                <h3 className="relative z-10 font-display text-base sm:text-lg font-bold text-slate-100 leading-snug">
                   {step.title}
                 </h3>
               </button>
@@ -176,20 +175,21 @@ export const WorkflowStepsSection: React.FC<WorkflowStepsSectionProps> = ({
         {/* Active Step Blueprint Detail Strip */}
         <div
           key={activeStep.num}
-          className="rounded-2xl bg-[#121826] border border-white/[0.08] p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6 transition-all duration-300 ease-out"
+          data-spotlight=""
+          className="spotlight-card rounded-2xl p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6 transition-all duration-300 ease-out animate-modal-in"
         >
-          <div className="space-y-4 max-w-3xl">
-            <div className="flex items-center gap-3 text-xs text-[#A1A1AA]">
-              <span className="font-display font-bold text-[#EAB308] tabular-nums">
+          <div className="relative z-10 space-y-4 max-w-3xl">
+            <div className="flex items-center gap-3 text-xs text-slate-400">
+              <span className="font-mono font-bold text-indigo-300 tabular-nums">
                 Step {activeStep.num}
               </span>
               <span aria-hidden="true">·</span>
               <span>Interactive Studio Blueprint</span>
             </div>
-            <p className="text-sm sm:text-base text-[#F4F4F5]/90 leading-relaxed">
+            <p className="text-sm sm:text-base text-slate-200 leading-relaxed">
               {activeStep.summary}
             </p>
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[#A1A1AA] pt-1">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-400 pt-1">
               {activeStep.highlights.map((h, i) => (
                 <React.Fragment key={h}>
                   {i > 0 && <span aria-hidden="true">·</span>}
@@ -199,11 +199,11 @@ export const WorkflowStepsSection: React.FC<WorkflowStepsSectionProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <div className="relative z-10 flex flex-wrap items-center gap-3 shrink-0">
             <button
               type="button"
               onClick={() => onLaunchWorkflowStep(activeStep.action)}
-              className="inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-[#EAB308] text-[#0A0A0B] font-semibold text-xs sm:text-sm hover:bg-yellow-400 transition-all duration-200 cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-2 px-5 py-3 rounded-xl accent-btn-primary text-white font-semibold text-xs sm:text-sm hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer whitespace-nowrap"
             >
               {activeIdx === 0 ? (
                 <FileUp className="w-4 h-4" />
@@ -219,13 +219,11 @@ export const WorkflowStepsSection: React.FC<WorkflowStepsSectionProps> = ({
             {activeIdx === 1 && (
               <button
                 type="button"
-                onClick={() =>
-                  onLaunchWorkflowStep({ workspaceMode: 'exam', engineMode: 'ai' })
-                }
-                className="inline-flex items-center gap-1.5 px-4 py-3 rounded-lg border border-white/[0.14] text-[#F4F4F5] text-xs sm:text-sm font-medium hover:border-white/30 hover:bg-white/[0.04] transition-all duration-200 cursor-pointer whitespace-nowrap"
+                onClick={() => onLaunchWorkflowStep({ workspaceMode: 'exam' })}
+                className="inline-flex items-center gap-1.5 px-4 py-3 rounded-xl border border-white/[0.12] bg-[#070A11]/50 text-slate-100 text-xs sm:text-sm font-medium hover:border-indigo-400/50 hover:bg-white/[0.04] transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer whitespace-nowrap"
               >
-                <Sparkles className="w-3.5 h-3.5 text-[#EAB308]" />
-                <span>Try Optional AI Mode</span>
+                <Sparkles className="w-3.5 h-3.5 accent-text" />
+                <span>Open Exam Studio</span>
               </button>
             )}
           </div>

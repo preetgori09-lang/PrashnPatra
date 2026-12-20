@@ -1,5 +1,7 @@
 import * as pdfjsLib from 'pdfjs-dist';
 import mammoth from 'mammoth';
+import type { ReferenceSourceItem } from '../types/exam';
+import { validateReferenceFile } from './fileGuardrails';
 
 // Configure pdf.js worker cleanly to matching CDN .mjs worker version (prevents CORS / Vite worker bundling errors)
 const PDFJS_VERSION = pdfjsLib.version || '5.4.149';
@@ -8,13 +10,29 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdn.jsdelivr.net/npm/pdfjs-dis
 export interface ExtractedReferenceResult {
   kind: 'text' | 'image';
   fileName: string;
-  extractedText?: string;
+  wordCount?: number;
   pageCount?: number;
+  sizeBytes?: number;
+  extractedText?: string;
   attachment?: {
     name: string;
     mimeType: string;
     base64: string;
   };
+}
+
+export function createStableId(prefix = 'id'): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `${prefix}-${crypto.randomUUID()}`;
+  }
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+export function countWords(text?: string): number {
+  if (!text) return 0;
+  const trimmed = text.trim();
+  if (!trimmed) return 0;
+  return trimmed.split(/\s+/).filter(Boolean).length;
 }
 
 function readFileAsBase64(file: File): Promise<string> {
@@ -63,10 +81,11 @@ async function extractPdfText(file: File): Promise<{ text: string; pageCount: nu
 }
 
 export async function extractReferenceFile(file: File): Promise<ExtractedReferenceResult> {
+  validateReferenceFile(file);
   const lower = file.name.toLowerCase();
   const mime = (file.type || '').toLowerCase();
 
-  // Image files (.jpg, .jpeg, .png, .webp) -> pass as attachment for Gemini Vision in AI Mode
+  // Image files (.jpg, .jpeg, .png, .webp) -> pass as attachment for Gemini Vision
   if (
     mime.startsWith('image/') ||
     lower.endsWith('.jpg') ||
@@ -74,13 +93,11 @@ export async function extractReferenceFile(file: File): Promise<ExtractedReferen
     lower.endsWith('.png') ||
     lower.endsWith('.webp')
   ) {
-    if (file.size > 10 * 1024 * 1024) {
-      throw new Error('Image file is larger than 10 MB. Please upload a smaller textbook page image.');
-    }
     const base64 = await readFileAsBase64(file);
     return {
       kind: 'image',
       fileName: file.name,
+      sizeBytes: file.size,
       attachment: {
         name: file.name,
         mimeType: mime || 'image/jpeg',
@@ -89,14 +106,16 @@ export async function extractReferenceFile(file: File): Promise<ExtractedReferen
     };
   }
 
-  // Plain text (.txt)
-  if (mime === 'text/plain' || lower.endsWith('.txt') || lower.endsWith('.md')) {
+  // Plain text (.txt / .md)
+  if (mime === 'text/plain' || mime === 'text/markdown' || lower.endsWith('.txt') || lower.endsWith('.md')) {
     const raw = await file.text();
     const cleaned = raw.trim();
-    if (!cleaned) throw new Error('The uploaded text file appears to be empty.');
+    if (!cleaned) throw new Error(`"${file.name}" appears to be empty.`);
     return {
       kind: 'text',
       fileName: file.name,
+      sizeBytes: file.size,
+      wordCount: countWords(cleaned),
       extractedText: cleaned,
     };
   }
@@ -110,11 +129,13 @@ export async function extractReferenceFile(file: File): Promise<ExtractedReferen
     const res = await mammoth.extractRawText({ arrayBuffer });
     const cleaned = (res.value || '').replace(/\r?\n{3,}/g, '\n\n').trim();
     if (!cleaned) {
-      throw new Error('Could not extract readable text from this .docx file.');
+      throw new Error(`Could not extract readable text from "${file.name}".`);
     }
     return {
       kind: 'text',
       fileName: file.name,
+      sizeBytes: file.size,
+      wordCount: countWords(cleaned),
       extractedText: cleaned,
     };
   }
@@ -122,12 +143,15 @@ export async function extractReferenceFile(file: File): Promise<ExtractedReferen
   // PDF document (.pdf)
   if (lower.endsWith('.pdf') || mime === 'application/pdf') {
     const { text, pageCount } = await extractPdfText(file);
-    if (text.trim().length > 30) {
+    const cleaned = text.trim();
+    if (cleaned.length > 30) {
       const base64 = await readFileAsBase64(file);
       return {
         kind: 'text',
         fileName: file.name,
-        extractedText: text,
+        sizeBytes: file.size,
+        wordCount: countWords(cleaned),
+        extractedText: cleaned,
         pageCount,
         attachment:
           file.size <= 10 * 1024 * 1024
@@ -135,11 +159,12 @@ export async function extractReferenceFile(file: File): Promise<ExtractedReferen
             : undefined,
       };
     }
-    // Scanned PDF with no embedded text layer -> still attach for AI Mode if under 10MB
+    // Scanned PDF with no embedded text layer -> attach for Gemini Vision / Document reading
     const base64 = await readFileAsBase64(file);
     return {
       kind: 'image',
       fileName: file.name,
+      sizeBytes: file.size,
       pageCount,
       attachment: {
         name: file.name,
@@ -149,5 +174,52 @@ export async function extractReferenceFile(file: File): Promise<ExtractedReferen
     };
   }
 
-  throw new Error('Unsupported file format. Please upload .pdf, .docx, .txt, .jpg, .png, or .webp.');
+  throw new Error('Unsupported file format. Please upload .pdf, .docx, .txt, .md, .jpg, .png, or .webp.');
+}
+
+export function extractedResultToSourceItem(res: ExtractedReferenceResult): ReferenceSourceItem {
+  return {
+    id: createStableId('ref'),
+    kind: res.kind === 'image' ? 'file_image' : 'file_text',
+    name: res.fileName,
+    wordCount: res.wordCount ?? countWords(res.extractedText),
+    pageCount: res.pageCount,
+    sizeBytes: res.sizeBytes,
+    extractedText: res.extractedText,
+    attachment: res.attachment,
+  };
+}
+
+export function mergeReferenceSources(
+  sources: ReferenceSourceItem[],
+  manualText = '',
+  maxChars = 28000
+): {
+  combinedText: string;
+  attachments: Array<{ name: string; mimeType: string; base64: string }>;
+  totalWords: number;
+} {
+  const textParts: string[] = [];
+  const attachments: Array<{ name: string; mimeType: string; base64: string }> = [];
+
+  for (const src of sources) {
+    if (src.extractedText && src.extractedText.trim()) {
+      const label = src.kind === 'url' ? `Web Link: ${src.name}` : `File: ${src.name}`;
+      textParts.push(`--- ${label} ---\n${src.extractedText.trim()}`);
+    }
+    if (src.attachment && src.attachment.base64) {
+      attachments.push(src.attachment);
+    }
+  }
+
+  if (manualText && manualText.trim()) {
+    textParts.push(`--- Additional Teacher Notes ---\n${manualText.trim()}`);
+  }
+
+  const combinedText = textParts.join('\n\n').slice(0, maxChars);
+  return {
+    combinedText,
+    attachments,
+    totalWords: countWords(combinedText),
+  };
 }

@@ -62,18 +62,19 @@ export const TimetableEditorModal: React.FC<TimetableEditorModalProps> = ({
 
   return (
     <div
-      className="no-print fixed inset-0 z-50 bg-[#020617]/75 backdrop-blur-md flex items-center justify-center p-4"
+      className="no-print fixed inset-0 z-50 bg-[#04060B]/80 backdrop-blur-md flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Timetable Editor"
     >
       <form
         onSubmit={handleSave}
-        className="w-full max-w-4xl max-h-[90vh] flex flex-col rounded-2xl bg-[#0F172A] border border-slate-800 shadow-[0_25px_60px_rgba(2,6,23,0.85)] overflow-hidden text-slate-100 animate-modal-in"
+        data-spotlight=""
+        className="spotlight-card w-full max-w-4xl max-h-[90vh] flex flex-col rounded-2xl shadow-[0_25px_70px_-15px_rgba(0,0,0,0.85)] overflow-hidden text-slate-100 animate-modal-in"
       >
-        <div className="px-6 py-4 border-b border-slate-800 bg-slate-950/60 flex items-center justify-between gap-4">
+        <div className="relative z-10 px-6 py-4 border-b border-white/[0.08] bg-[#070A11]/60 flex items-center justify-between gap-4">
           <div>
-            <h3 className="font-display text-lg font-bold text-slate-100">
+            <h3 className="font-editorial text-2xl font-normal text-slate-50 leading-tight">
               Class VII ROSE Weekly Timetable Editor
             </h3>
             <p className="text-xs text-slate-400 mt-0.5">
@@ -83,18 +84,18 @@ export const TimetableEditorModal: React.FC<TimetableEditorModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer transition-colors"
+            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/[0.06] cursor-pointer transition-colors"
             aria-label="Close timetable editor"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-auto studio-scroll p-5">
-          <div className="overflow-x-auto rounded-xl border border-slate-800">
+        <div className="relative z-10 flex-1 overflow-auto studio-scroll p-5">
+          <div className="overflow-x-auto rounded-xl border border-white/[0.08]">
             <table className="w-full border-collapse text-xs tabular-nums min-w-[680px]">
               <thead>
-                <tr className="bg-slate-950/80 text-slate-400">
+                <tr className="bg-[#070A11]/80 text-slate-400">
                   <th className="border-b border-r border-slate-800 px-3 py-2.5 text-left font-semibold">
                     Day
                   </th>

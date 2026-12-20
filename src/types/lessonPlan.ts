@@ -33,6 +33,8 @@ export interface ConceptBranch {
 }
 
 export interface LessonPlanState {
+  id: string;
+  updatedAt?: string;
   schoolName: string;
   board: BoardType;
   classLevel: number;

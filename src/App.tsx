@@ -1,15 +1,39 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { BookOpen, CalendarDays, Database, FileText, Menu, Printer, Settings, UserCheck, X } from 'lucide-react';
+import {
+  BookOpen,
+  CalendarDays,
+  Database,
+  Eye,
+  EyeOff,
+  FileText,
+  Lock,
+  Menu,
+  Printer,
+  Settings,
+  ShieldAlert,
+  UserCheck,
+  X,
+} from 'lucide-react';
 import { A4PaperPreview } from './components/A4PaperPreview';
-import { CardsCascadeSection, type ShowcasePresetId } from './components/CardsCascadeSection';
 import { DailyUpdateView } from './components/DailyUpdateView';
 import { FloatingSpotifyPlayer } from './components/FloatingSpotifyPlayer';
-import { BentoFeatures, HeroSection } from './components/LandingSections';
+import { GeminiKeySetupModal } from './components/GeminiKeySetupModal';
 import { LessonPlannerView } from './components/LessonPlannerView';
 import { OfficialArchiveModal } from './components/OfficialArchiveModal';
+import { PrivacyGuaranteeModal } from './components/PrivacyGuaranteeModal';
 import { SettingsModal, type SettingsModalTab } from './components/SettingsModal';
+import { SpringPillTabs } from './components/SpringPillTabs';
+import { StaffroomWalkIn } from './components/StaffroomWalkIn';
 import { TeacherStudio, type StudioTab } from './components/TeacherStudio';
-import { WorkflowStepsSection, type WorkflowActionPayload } from './components/WorkflowStepsSection';
+import {
+  ACCENT_THEMES,
+  applyAccentTheme,
+  loadSavedAccentTheme,
+  saveAccentTheme,
+  type AccentThemeId,
+} from './utils/accentTheme';
+import { createStableId } from './utils/fileExtractor';
+import { validateBackupJsonFile } from './utils/fileGuardrails';
 import { getBoardBlueprintPresets } from './data/boards';
 import { BLUEPRINT_PRESETS, PAPER_STRINGS } from './data/localization';
 import {
@@ -24,7 +48,6 @@ import {
   questionToBankRecord,
   upsertManyQuestions,
   upsertSavedPaper,
-  upsertSavedQuestion,
 } from './db/indexedDb';
 import {
   pushSinglePaperToSupabase,
@@ -33,13 +56,12 @@ import {
 } from './db/supabaseSync';
 import type {
   AISettings,
-  EngineMode,
   ExamPaperState,
   ExamQuestion,
-  InstantSourceTab,
   PaperLanguage,
   PreviewTab,
   QuestionTableData,
+  ReferenceSourceItem,
   SecondaryLanguage,
   SectionId,
   WorkspaceMode,
@@ -55,10 +77,11 @@ import { copyFormattedPaperToClipboard, downloadFormattedPaperDoc } from './util
 import {
   callGeminiDirect,
   getEnvGeminiKey,
+  hasConfiguredGeminiKey,
+  isMissingGeminiKeyError,
   QUESTION_LIST_SCHEMA,
 } from './utils/geminiDirect';
 import { lessonPlanToNotesText } from './utils/lessonPlanGenerator';
-import { parseNotesToQuestions, SAMPLE_NOTES } from './utils/notesParser';
 import {
   createInitialSamplePaper,
   generatePaperFromBank,
@@ -70,6 +93,7 @@ import {
   SPOTIFY_SETTINGS_STORAGE_KEY,
   type SpotifySettings,
 } from './utils/spotifySearch';
+import { installSpotlightTracker } from './utils/spotlightTracker';
 
 const AI_SETTINGS_KEY = 'prashnapatra_ai_settings_v1';
 const SUPABASE_CONFIG_KEY = 'prashnapatra_supabase_config_v1';
@@ -120,13 +144,16 @@ function sanitizeTableData(raw: unknown): QuestionTableData | undefined {
 export default function App() {
   const [paper, setPaper] = useState<ExamPaperState>(() => createInitialSamplePaper());
   const [activePaperId, setActivePaperId] = useState<string>(() => {
-    return localStorage.getItem(ACTIVE_PAPER_ID_KEY) || 'paper-initial-sample';
+    try {
+      return localStorage.getItem(ACTIVE_PAPER_ID_KEY) || createStableId('paper');
+    } catch {
+      return createStableId('paper');
+    }
   });
   const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>('exam');
-  const [referenceText, setReferenceText] = useState<string>(SAMPLE_NOTES.en.text);
+  const [referenceText, setReferenceText] = useState<string>('');
+  const [referenceSources, setReferenceSources] = useState<ReferenceSourceItem[]>([]);
   const [studioTab, setStudioTab] = useState<StudioTab>('builder');
-  const [engineMode, setEngineMode] = useState<EngineMode>('instant');
-  const [instantTab, setInstantTab] = useState<InstantSourceTab>('bank');
   const [previewTab, setPreviewTab] = useState<PreviewTab>('paper');
   const [printCombinedMode, setPrintCombinedMode] = useState(false);
 
@@ -143,7 +170,12 @@ export default function App() {
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsModalTab>('ai');
+  const [geminiSetupOpen, setGeminiSetupOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
+  const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
+  const [privacyBlur, setPrivacyBlur] = useState(false);
+  const [confidentialMode, setConfidentialMode] = useState(false);
+  const [accentTheme, setAccentTheme] = useState<AccentThemeId>(() => loadSavedAccentTheme());
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [aiGenerating, setAiGenerating] = useState(false);
@@ -153,6 +185,11 @@ export default function App() {
   const [savedQuestions, setSavedQuestions] = useState<SavedQuestionRecord[]>([]);
   const [dbHydrated, setDbHydrated] = useState(false);
 
+  const lastSavedPaperJsonRef = useRef<string>('');
+  const autoSaveTimerRef = useRef<number | null>(null);
+  const supabaseConfigRef = useRef<SupabaseConfig>(supabaseConfig);
+  supabaseConfigRef.current = supabaseConfig;
+
   const [toast, setToast] = useState<{ msg: string; tone?: 'neutral' | 'success' | 'error' } | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
@@ -160,10 +197,80 @@ export default function App() {
     (msg: string, tone: 'neutral' | 'success' | 'error' = 'neutral') => {
       setToast({ msg, tone });
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-      toastTimerRef.current = window.setTimeout(() => setToast(null), 2800);
+      toastTimerRef.current = window.setTimeout(() => setToast(null), 3000);
     },
     []
   );
+
+  // Apply & persist live accent color CSS custom properties
+  useEffect(() => {
+    applyAccentTheme(accentTheme);
+    saveAccentTheme(accentTheme);
+  }, [accentTheme]);
+
+  // Global Alt+H keyboard shortcut for Staffroom Privacy Blur
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key.toLowerCase() === 'h' || e.code === 'KeyH')) {
+        e.preventDefault();
+        setPrivacyBlur((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  // Confidential Exam Mode: wipe active paper from memory & clear pointer on tab close
+  useEffect(() => {
+    if (!confidentialMode) return;
+
+    const wipeConfidentialMemory = () => {
+      try {
+        localStorage.removeItem(ACTIVE_PAPER_ID_KEY);
+      } catch {
+        // Ignore storage errors
+      }
+      if (autoSaveTimerRef.current) {
+        window.clearTimeout(autoSaveTimerRef.current);
+        autoSaveTimerRef.current = null;
+      }
+      setPaper(createInitialSamplePaper());
+      setReferenceText('');
+      setReferenceSources([]);
+    };
+
+    window.addEventListener('beforeunload', wipeConfidentialMemory);
+    window.addEventListener('pagehide', wipeConfidentialMemory);
+    return () => {
+      window.removeEventListener('beforeunload', wipeConfidentialMemory);
+      window.removeEventListener('pagehide', wipeConfidentialMemory);
+    };
+  }, [confidentialMode]);
+
+  const handleToggleConfidentialMode = useCallback(
+    (enabled: boolean) => {
+      setConfidentialMode(enabled);
+      if (enabled) {
+        try {
+          localStorage.removeItem(ACTIVE_PAPER_ID_KEY);
+        } catch {
+          // Ignore storage errors
+        }
+        showToast(
+          '🛡️ Confidential Exam Mode ON — auto-save disabled; paper wipes on tab close.',
+          'neutral'
+        );
+      } else {
+        showToast('Confidential Exam Mode OFF — auto-save restored.', 'success');
+      }
+    },
+    [showToast]
+  );
+
+  // Install delegated GPU-accelerated mouse-tracking spotlight border tracker
+  useEffect(() => {
+    return installSpotlightTracker();
+  }, []);
 
   // Hydrate local IndexedDB on mount
   useEffect(() => {
@@ -181,14 +288,17 @@ export default function App() {
           const storedId = localStorage.getItem(ACTIVE_PAPER_ID_KEY);
           const match = papers.find((p) => p.id === storedId) || papers[0];
           if (match?.paper) {
-            setPaper(match.paper);
+            const cloned = JSON.parse(JSON.stringify(match.paper)) as ExamPaperState;
+            lastSavedPaperJsonRef.current = JSON.stringify(cloned);
+            setPaper(cloned);
             setActivePaperId(match.id);
           }
           setSavedQuestions(questions);
         } else {
           // Seed initial sample paper & questions into IndexedDB on first launch
           const initial = createInitialSamplePaper();
-          const initialRecord = examPaperToSavedRecord('paper-initial-sample', initial);
+          const initialId = createStableId('paper');
+          const initialRecord = examPaperToSavedRecord(initialId, initial);
           await upsertSavedPaper(initialRecord);
           const bankRecords = initial.questions.map((q) =>
             questionToBankRecord(q, {
@@ -204,6 +314,9 @@ export default function App() {
             getAllSavedQuestions(),
           ]);
           if (active) {
+            lastSavedPaperJsonRef.current = JSON.stringify(initial);
+            setPaper(initial);
+            setActivePaperId(initialId);
             setSavedPapers(seededPapers);
             setSavedQuestions(seededQs);
           }
@@ -220,28 +333,48 @@ export default function App() {
     };
   }, []);
 
-  // Persist active paper & ID safely to localStorage + debounced IndexedDB auto-save
+  // Persist active paper & ID safely to localStorage + dirty-checked debounced IndexedDB auto-save
   useEffect(() => {
-    if (!dbHydrated) return;
-    localStorage.setItem(ACTIVE_PAPER_ID_KEY, activePaperId);
+    if (!dbHydrated || confidentialMode) return;
+    try {
+      localStorage.setItem(ACTIVE_PAPER_ID_KEY, activePaperId);
+    } catch {
+      // Ignore storage quota errors
+    }
 
-    const timer = window.setTimeout(async () => {
+    const serialized = JSON.stringify(paper);
+    if (serialized === lastSavedPaperJsonRef.current) return;
+
+    const snapshotId = activePaperId;
+    const snapshotPaper = JSON.parse(serialized) as ExamPaperState;
+
+    if (autoSaveTimerRef.current) window.clearTimeout(autoSaveTimerRef.current);
+    autoSaveTimerRef.current = window.setTimeout(async () => {
+      autoSaveTimerRef.current = null;
+      if (confidentialMode) return;
       try {
-        const record = examPaperToSavedRecord(activePaperId, paper);
+        const record = examPaperToSavedRecord(snapshotId, snapshotPaper);
         await upsertSavedPaper(record);
+        lastSavedPaperJsonRef.current = serialized;
         const allPapers = await getAllSavedPapers();
         setSavedPapers(allPapers);
 
-        if (supabaseConfig.enabled && supabaseConfig.autoSync && supabaseConfig.url && supabaseConfig.anonKey) {
-          pushSinglePaperToSupabase(supabaseConfig, record).catch(() => {});
+        const cloudCfg = supabaseConfigRef.current;
+        if (cloudCfg.enabled && cloudCfg.autoSync && cloudCfg.url && cloudCfg.anonKey) {
+          pushSinglePaperToSupabase(cloudCfg, record).catch(() => {});
         }
       } catch {
         // Silent fallback if browser quota is reached
       }
-    }, 650);
+    }, 700);
 
-    return () => window.clearTimeout(timer);
-  }, [paper, activePaperId, dbHydrated, supabaseConfig]);
+    return () => {
+      if (autoSaveTimerRef.current) {
+        window.clearTimeout(autoSaveTimerRef.current);
+        autoSaveTimerRef.current = null;
+      }
+    };
+  }, [paper, activePaperId, dbHydrated, confidentialMode]);
 
   // Persist settings to localStorage
   const handleSaveAiSettings = (next: AISettings) => {
@@ -259,9 +392,10 @@ export default function App() {
     localStorage.setItem(SUPABASE_CONFIG_KEY, JSON.stringify(next));
   };
 
-  // Auto-save newly generated or edited questions into My Question Bank
+  // Auto-save newly generated or edited questions into My Question Bank (skipped in Confidential Exam Mode)
   const persistQuestionsToBank = useCallback(
     async (qs: ExamQuestion[], stateSnapshot: ExamPaperState) => {
+      if (confidentialMode) return;
       try {
         const records = qs.map((q) =>
           questionToBankRecord(q, {
@@ -288,7 +422,7 @@ export default function App() {
         // Ignore storage errors silently
       }
     },
-    [supabaseConfig]
+    [supabaseConfig, confidentialMode]
   );
 
   // Clean up combined print mode after print dialog closes
@@ -372,37 +506,36 @@ export default function App() {
       boardPresets.find((p) => p.id === presetId) ||
       BLUEPRINT_PRESETS.find((p) => p.id === presetId);
     if (!preset) return;
-    setPaper((prev) => {
-      const nextBlueprint: ExamPaperState['blueprint'] = {
-        A: { id: 'A', ...preset.sections.A },
-        B: { id: 'B', ...preset.sections.B },
-        C: { id: 'C', ...preset.sections.C },
-        D: { id: 'D', ...preset.sections.D },
-      };
-      const strings = PAPER_STRINGS[prev.language === 'bilingual' ? 'en' : prev.language];
-      const questions = generatePaperFromBank({
-        subject: prev.header.subject,
-        classLevel: prev.header.classLevel,
-        language: prev.language,
-        secondaryLanguage: prev.secondaryLanguage,
-        blueprint: nextBlueprint,
-        shuffle: true,
-        selectedChapters: prev.selectedChapters,
-        pyqMode: Boolean(prev.pyqMode),
-      });
-      const nextState: ExamPaperState = {
-        ...prev,
-        header: {
-          ...prev.header,
-          timeAllowed: preset.time,
-          examTitle: strings.examTitlePresets[preset.examTitleKey],
-        },
-        blueprint: nextBlueprint,
-        questions,
-      };
-      persistQuestionsToBank(questions, nextState);
-      return nextState;
+
+    const nextBlueprint: ExamPaperState['blueprint'] = {
+      A: { id: 'A', ...preset.sections.A },
+      B: { id: 'B', ...preset.sections.B },
+      C: { id: 'C', ...preset.sections.C },
+      D: { id: 'D', ...preset.sections.D },
+    };
+    const strings = PAPER_STRINGS[paper.language === 'bilingual' ? 'en' : paper.language];
+    const questions = generatePaperFromBank({
+      subject: paper.header.subject,
+      classLevel: paper.header.classLevel,
+      language: paper.language,
+      secondaryLanguage: paper.secondaryLanguage,
+      blueprint: nextBlueprint,
+      shuffle: true,
+      selectedChapters: paper.selectedChapters,
+      pyqMode: Boolean(paper.pyqMode),
     });
+    const nextState: ExamPaperState = {
+      ...paper,
+      header: {
+        ...paper.header,
+        timeAllowed: preset.time,
+        examTitle: strings.examTitlePresets[preset.examTitleKey],
+      },
+      blueprint: nextBlueprint,
+      questions,
+    };
+    setPaper(nextState);
+    void persistQuestionsToBank(questions, nextState);
     showToast(`Applied ${preset.label} blueprint`, 'success');
   };
 
@@ -414,10 +547,8 @@ export default function App() {
       const updatedSec = { ...prev.blueprint[sec], ...patch };
       const nextBlueprint = { ...prev.blueprint, [sec]: updatedSec };
 
-      // Live auto-sync questions and Maximum Marks header sum whenever count, marks, or enabled changes
-      let nextQuestions = prev.questions.map((q) =>
-        q.section === sec ? { ...q, marks: updatedSec.marksPerQuestion } : q
-      );
+      // Preserve each existing question's own mark value so manual inline mark edits are never overwritten
+      let nextQuestions = [...prev.questions];
 
       if (!updatedSec.enabled || updatedSec.count <= 0) {
         nextQuestions = nextQuestions.filter((q) => q.section !== sec);
@@ -477,66 +608,42 @@ export default function App() {
     });
   };
 
-  const handleShuffleFromBank = () => {
-    const nextQuestions = generatePaperFromBank({
-      subject: paper.header.subject,
-      classLevel: paper.header.classLevel,
-      language: paper.language,
-      secondaryLanguage: paper.secondaryLanguage,
-      blueprint: paper.blueprint,
-      shuffle: true,
-      selectedChapters: paper.selectedChapters,
-      pyqMode: Boolean(paper.pyqMode),
-    });
-    const nextState: ExamPaperState = { ...paper, questions: nextQuestions };
-    setPaper(nextState);
-    persistQuestionsToBank(nextQuestions, nextState);
-    showToast(`Generated ${nextQuestions.length} fresh questions from bank`, 'success');
+  const handleAddReferenceSources = (items: ReferenceSourceItem[]) => {
+    if (items.length === 0) return;
+    setReferenceSources((prev) => [...prev, ...items]);
   };
 
-  const handleGenerateFromNotes = (notesText: string) => {
-    const { questions, sentenceCount, termCount } = parseNotesToQuestions({
-      notesText,
-      paperLanguage: paper.language,
-      blueprint: paper.blueprint,
-    });
-    if (questions.length === 0) {
-      showToast('Paste at least one complete sentence (22+ characters) to parse.', 'error');
-      return;
-    }
-    const nextState: ExamPaperState = { ...paper, questions };
-    setPaper(nextState);
-    persistQuestionsToBank(questions, nextState);
-    showToast(
-      `Synthesized ${questions.length} questions from ${sentenceCount} sentences (${termCount} key terms)`,
-      'success'
-    );
+  const handleRemoveReferenceSource = (id: string) => {
+    setReferenceSources((prev) => prev.filter((item) => item.id !== id));
+  };
+
+  const handleClearReferenceSources = () => {
+    setReferenceSources([]);
   };
 
   const handleAddManualQuestion = (q: Omit<ExamQuestion, 'id'>) => {
     const created: ExamQuestion = {
       ...q,
-      id: `man-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      id: createStableId('man'),
     };
     const nextState: ExamPaperState = {
       ...paper,
       questions: [...paper.questions, created],
     };
     setPaper(nextState);
-    persistQuestionsToBank([created], nextState);
+    void persistQuestionsToBank([created], nextState);
     showToast(`Added question to Section ${created.section} & saved to My Bank`, 'success');
   };
 
   const handleUpdateQuestion = (id: string, patch: Partial<ExamQuestion>) => {
-    setPaper((prev) => {
-      const nextQuestions = prev.questions.map((q) => (q.id === id ? { ...q, ...patch } : q));
-      const updatedQ = nextQuestions.find((q) => q.id === id);
-      const nextState = { ...prev, questions: nextQuestions };
-      if (updatedQ && (patch.text || patch.answer || patch.options || patch.orText)) {
-        persistQuestionsToBank([updatedQ], nextState);
-      }
-      return nextState;
-    });
+    const target = paper.questions.find((q) => q.id === id);
+    const nextQuestions = paper.questions.map((q) => (q.id === id ? { ...q, ...patch } : q));
+    const nextState: ExamPaperState = { ...paper, questions: nextQuestions };
+    setPaper(nextState);
+    if (target && (patch.text || patch.answer || patch.options || patch.orText || patch.marks !== undefined)) {
+      const updatedQ: ExamQuestion = { ...target, ...patch };
+      void persistQuestionsToBank([updatedQ], nextState);
+    }
   };
 
   const handleRegenerateQuestion = (id: string) => {
@@ -588,66 +695,80 @@ export default function App() {
     }));
   };
 
-  // AI Power Mode Generation
+  // BYOK Gemini 2.5 Flash Generation (merges multi-file attachments & extracted text)
   const handleGenerateWithAI = async ({
     chapterName,
     instructions,
     referenceText: refNotes,
-    attachment,
+    attachments,
+    paperOverride,
   }: {
     chapterName: string;
     instructions: string;
     referenceText?: string;
-    attachment: { name: string; mimeType: string; base64: string } | null;
+    attachments: Array<{ name: string; mimeType: string; base64: string }>;
+    paperOverride?: ExamPaperState;
   }) => {
+    if (!hasConfiguredGeminiKey(aiSettings)) {
+      setGeminiSetupOpen(true);
+      setAiError(null);
+      return;
+    }
+
+    const basePaper = paperOverride || paper;
     setAiError(null);
     setAiGenerating(true);
     try {
       const langDesc =
-        paper.language === 'hi'
+        basePaper.language === 'hi'
           ? 'Hindi (Devanagari script, use (अ)/(ब)/(क)/(ड) answer markers)'
-          : paper.language === 'mr'
+          : basePaper.language === 'mr'
             ? 'Marathi (Devanagari script, use (अ)/(ब)/(क)/(ड) answer markers)'
-            : paper.language === 'bilingual'
-              ? `Bilingual English (in text/options/answer) AND ${paper.secondaryLanguage === 'hi' ? 'Hindi' : 'Marathi'} translation (in textSecondary/optionsSecondary/answerSecondary)`
+            : basePaper.language === 'bilingual'
+              ? `Bilingual English (in text/options/answer) AND ${basePaper.secondaryLanguage === 'hi' ? 'Hindi' : 'Marathi'} translation (in textSecondary/optionsSecondary/answerSecondary)`
               : 'English';
 
       const blueprintSummary = (['A', 'B', 'C', 'D'] as SectionId[])
-        .filter((s) => paper.blueprint[s].enabled && paper.blueprint[s].count > 0)
+        .filter((s) => basePaper.blueprint[s].enabled && basePaper.blueprint[s].count > 0)
         .map((s) => {
-          const bp = paper.blueprint[s];
+          const bp = basePaper.blueprint[s];
           const orNote = s === 'D' && bp.includeOrChoice ? ' (include internal choice in orText & orAnswer)' : '';
           return `Section ${s}: exactly ${bp.count} questions × ${bp.marksPerQuestion} marks each${orNote}`;
         })
         .join('\n');
 
       const isCommerceSenior =
-        paper.header.subject === 'accountancy' || paper.header.subject === 'economics';
+        basePaper.header.subject === 'accountancy' || basePaper.header.subject === 'economics';
 
       const commerceGuidance = isCommerceSenior
-        ? `\nCBSE Class 11–12 ${paper.header.subject.toUpperCase()} Guidance:
+        ? `\nCBSE Class 11–12 ${basePaper.header.subject.toUpperCase()} Guidance:
 - Follow the CBSE (NCERT) board pattern: include Assertion–Reason questions (use kind: "assertion_reason" with 4 options "(a) Both Assertion (A) and Reason (R) are true and R is the correct explanation of A", etc.) alongside MCQs in Section A, 3-mark short/numerical questions in Section B, 4-mark Case-Based / source-based questions (kind: "case_study") in Section C, and 6-mark long / comprehensive numericals with internal OR choice in Section D.
 - Whenever a question or answer involves Accountancy Journal Entries, Ledger T-Accounts, Balance Sheets, Trial Balances, or Economics schedules / comparison tables, populate structured "tableData" (for question data) and/or "answerTableData" (for the solution table) as { caption, headers, rows }.`
         : '';
 
-      const trimmedRef = refNotes?.trim() ? refNotes.trim().slice(0, 14000) : '';
+      const trimmedRef = refNotes?.trim() ? refNotes.trim().slice(0, 18000) : '';
 
       const systemInstruction = `You are a senior Indian school teacher and CBSE/ICSE/Maharashtra State Board paper setter. Return ONLY valid JSON with a top-level "questions" array. Every question must match the exact requested language, class level, board style, and section marks blueprint. Provide accurate answers and concise step-by-step markingScheme arrays for teachers.`;
 
-      const selectedChapterList = paper.selectedChapters?.length
-        ? paper.selectedChapters.join('; ')
+      const selectedChapterList = basePaper.selectedChapters?.length
+        ? basePaper.selectedChapters.join('; ')
         : '';
 
+      const attachmentNote =
+        attachments.length > 0
+          ? `Use ALL ${attachments.length} attached textbook page(s)/document(s) (${attachments.map((a) => a.name).join(', ')}) as primary source material.`
+          : '';
+
       const prompt = `Create a complete school exam paper:
-Board: ${paper.header.board === 'Custom' ? paper.header.customBoardName || 'Indian School Board' : paper.header.board}
-Class: ${paper.header.classLevel}
-Subject: ${paper.header.subject}
+Board: ${basePaper.header.board === 'Custom' ? basePaper.header.customBoardName || 'Indian School Board' : basePaper.header.board}
+Class: ${basePaper.header.classLevel}
+Subject: ${basePaper.header.subject}
 Chapter / Topic: ${chapterName}
 ${selectedChapterList ? `Checked Syllabus Chapters: ${selectedChapterList}` : ''}
-${paper.pyqMode ? 'PYQ Focus: Weight questions toward high-frequency past 10-year board exam & official specimen patterns, and tag items with ["PYQ Pattern"] or ["Competency Based"].' : ''}
+${basePaper.pyqMode ? 'PYQ Focus: Weight questions toward high-frequency past 10-year board exam & official specimen patterns, and tag items with ["PYQ Pattern"] or ["Competency Based"].' : ''}
 Language: ${langDesc}
 ${instructions ? `Additional Teacher Notes: ${instructions}` : ''}
-${attachment ? `Use the attached textbook page/document (${attachment.name}) as primary source material.` : ''}
+${attachmentNote}
 ${trimmedRef ? `\nReference Chapter / eBook Material:\n"""\n${trimmedRef}\n"""\nBase questions directly on this material while matching the blueprint.` : ''}
 ${commerceGuidance}
 
@@ -658,17 +779,17 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
 
       const data = await callGeminiDirect<{ questions?: Partial<ExamQuestion>[] }>(
         prompt,
-        attachment ? attachment.base64 : null,
+        null,
         {
           systemInstruction,
-          mimeType: attachment?.mimeType,
+          attachments,
           responseSchema: QUESTION_LIST_SCHEMA,
           aiSettings,
         }
       );
 
       if (!Array.isArray(data.questions) || data.questions.length === 0) {
-        throw new Error('The AI returned no questions. Try refining the chapter name or model.');
+        throw new Error('Gemini returned no questions. Try refining the chapter name or attached sources.');
       }
 
       const formatted: ExamQuestion[] = data.questions.map((raw, idx) => {
@@ -676,11 +797,15 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
           raw.section === 'A' || raw.section === 'B' || raw.section === 'C' || raw.section === 'D'
             ? raw.section
             : 'A';
+        const parsedMarks = Number(raw.marks);
         return {
-          id: `ai-${Date.now()}-${idx}`,
+          id: `${createStableId('ai')}-${idx}`,
           section: sec,
           kind: raw.kind || (sec === 'A' ? 'mcq' : sec === 'D' ? 'long' : 'short'),
-          marks: Number(raw.marks) || paper.blueprint[sec].marksPerQuestion,
+          marks:
+            Number.isFinite(parsedMarks) && parsedMarks > 0
+              ? parsedMarks
+              : basePaper.blueprint[sec].marksPerQuestion,
           text: String(raw.text || 'Question text'),
           textSecondary: raw.textSecondary ? String(raw.textSecondary) : undefined,
           options: Array.isArray(raw.options) && raw.options.length > 0 ? raw.options.map(String) : undefined,
@@ -702,24 +827,29 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
           tags:
             Array.isArray(raw.tags) && raw.tags.length > 0
               ? raw.tags.map(String)
-              : paper.pyqMode
+              : basePaper.pyqMode
               ? ['PYQ Pattern']
               : undefined,
           sourceTag: 'ai',
-          subject: paper.header.subject,
+          subject: basePaper.header.subject,
         };
       });
 
       const nextState: ExamPaperState = {
-        ...paper,
+        ...basePaper,
         chapterFocus: chapterName,
         questions: formatted,
       };
       setPaper(nextState);
-      persistQuestionsToBank(formatted, nextState);
-      showToast(`Generated ${formatted.length} AI questions & saved to My Bank`, 'success');
+      void persistQuestionsToBank(formatted, nextState);
+      showToast(`Generated ${formatted.length} Gemini questions & saved to My Bank`, 'success');
     } catch (err) {
-      setAiError(err instanceof Error ? err.message : 'Unable to generate questions with AI.');
+      if (isMissingGeminiKeyError(err)) {
+        setGeminiSetupOpen(true);
+        setAiError(null);
+        return;
+      }
+      setAiError(err instanceof Error ? err.message : 'Unable to generate questions with Gemini.');
     } finally {
       setAiGenerating(false);
     }
@@ -729,24 +859,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
   const handleGenerateExamFromLesson = (plan: LessonPlanState) => {
     const lessonNotes = lessonPlanToNotesText(plan);
     setReferenceText(lessonNotes);
-
-    const parsed = parseNotesToQuestions({
-      notesText: lessonNotes,
-      paperLanguage: paper.language,
-      blueprint: paper.blueprint,
-    });
-
-    const nextQuestions =
-      parsed.questions.length >= 3
-        ? parsed.questions
-        : generatePaperFromBank({
-            subject: plan.subject,
-            classLevel: plan.classLevel,
-            language: paper.language,
-            secondaryLanguage: paper.secondaryLanguage,
-            blueprint: paper.blueprint,
-            shuffle: true,
-          });
+    setReferenceSources([]);
 
     const nextState: ExamPaperState = {
       ...paper,
@@ -758,36 +871,104 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
         classLevel: plan.classLevel,
         subject: plan.subject,
       },
-      questions: nextQuestions,
     };
 
     setPaper(nextState);
-    persistQuestionsToBank(nextQuestions, nextState);
     setWorkspaceMode('exam');
     setStudioTab('builder');
-    setEngineMode('instant');
-    setInstantTab('notes');
-    showToast(
-      `Loaded "${plan.chapterTitle}" & generated ${nextQuestions.length} worksheet questions`,
-      'success'
-    );
+
+    if (hasConfiguredGeminiKey(aiSettings)) {
+      showToast(`Generating exam worksheet from "${plan.chapterTitle}" via Gemini 2.5 Flash…`, 'neutral');
+      void handleGenerateWithAI({
+        chapterName: plan.chapterTitle,
+        instructions: 'Create a balanced assessment directly testing the learning objectives and concepts in this lesson plan.',
+        referenceText: lessonNotes,
+        attachments: [],
+        paperOverride: nextState,
+      });
+    } else {
+      showToast(`Loaded "${plan.chapterTitle}" notes into Exam Studio. Add a free Gemini key to generate.`, 'neutral');
+      setGeminiSetupOpen(true);
+    }
   };
 
-  // Saved Papers Library actions
-  const handleSaveCurrentPaperSnapshot = async () => {
-    const newId = `paper-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    const record = examPaperToSavedRecord(newId, paper);
-    await upsertSavedPaper(record);
-    const list = await getAllSavedPapers();
-    setSavedPapers(list);
-    setActivePaperId(newId);
-    showToast('Saved new snapshot to Saved Papers', 'success');
+  // Saved Papers Library actions — updates the exact active record cleanly without duplicating or clobbering others
+  const handleSaveCurrentPaper = async () => {
+    if (confidentialMode) {
+      showToast(
+        'Confidential Exam Mode is ON — turn it off to save papers to browser storage.',
+        'neutral'
+      );
+      return;
+    }
+    if (autoSaveTimerRef.current) {
+      window.clearTimeout(autoSaveTimerRef.current);
+      autoSaveTimerRef.current = null;
+    }
+    try {
+      const targetId = activePaperId || createStableId('paper');
+      const snapshot = JSON.parse(JSON.stringify(paper)) as ExamPaperState;
+      const record = examPaperToSavedRecord(targetId, snapshot);
+      await upsertSavedPaper(record);
+      lastSavedPaperJsonRef.current = JSON.stringify(snapshot);
+      if (targetId !== activePaperId) {
+        setActivePaperId(targetId);
+      }
+      try {
+        localStorage.setItem(ACTIVE_PAPER_ID_KEY, targetId);
+      } catch {
+        // Ignore quota errors
+      }
+      const list = await getAllSavedPapers();
+      setSavedPapers(list);
+      showToast('Saved!', 'success');
+    } catch {
+      showToast('Could not save paper to browser storage.', 'error');
+    }
+  };
+
+  const handleCreateNewPaper = () => {
+    if (autoSaveTimerRef.current) {
+      window.clearTimeout(autoSaveTimerRef.current);
+      autoSaveTimerRef.current = null;
+    }
+    const freshId = createStableId('paper');
+    const freshPaper = createInitialSamplePaper();
+    lastSavedPaperJsonRef.current = JSON.stringify(freshPaper);
+    setActivePaperId(freshId);
+    setPaper(freshPaper);
+    setReferenceText('');
+    setReferenceSources([]);
+    setAiError(null);
+    setStudioTab('builder');
+    if (!confidentialMode) {
+      try {
+        localStorage.setItem(ACTIVE_PAPER_ID_KEY, freshId);
+      } catch {
+        // Ignore quota errors
+      }
+    }
+    showToast('Started a new paper draft', 'success');
   };
 
   const handleLoadPaper = (record: SavedPaperRecord) => {
-    setPaper(JSON.parse(JSON.stringify(record.paper)) as ExamPaperState);
+    if (autoSaveTimerRef.current) {
+      window.clearTimeout(autoSaveTimerRef.current);
+      autoSaveTimerRef.current = null;
+    }
+    const cloned = JSON.parse(JSON.stringify(record.paper)) as ExamPaperState;
+    lastSavedPaperJsonRef.current = JSON.stringify(cloned);
+    setPaper(cloned);
     setActivePaperId(record.id);
+    setAiError(null);
     setStudioTab('builder');
+    if (!confidentialMode) {
+      try {
+        localStorage.setItem(ACTIVE_PAPER_ID_KEY, record.id);
+      } catch {
+        // Ignore quota errors
+      }
+    }
     showToast(`Loaded "${record.title}"`, 'success');
   };
 
@@ -799,12 +980,22 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
   };
 
   const handleDeletePaper = async (id: string) => {
+    if (autoSaveTimerRef.current) {
+      window.clearTimeout(autoSaveTimerRef.current);
+      autoSaveTimerRef.current = null;
+    }
     await deleteSavedPaper(id);
     const list = await getAllSavedPapers();
     setSavedPapers(list);
-    if (id === activePaperId && list.length > 0) {
-      setActivePaperId(list[0].id);
-      setPaper(list[0].paper);
+    if (id === activePaperId) {
+      if (list.length > 0) {
+        const cloned = JSON.parse(JSON.stringify(list[0].paper)) as ExamPaperState;
+        lastSavedPaperJsonRef.current = JSON.stringify(cloned);
+        setActivePaperId(list[0].id);
+        setPaper(cloned);
+      } else {
+        handleCreateNewPaper();
+      }
     }
     showToast('Deleted paper from Saved Papers');
   };
@@ -867,6 +1058,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
 
   const handleImportBackup = async (file: File) => {
     try {
+      validateBackupJsonFile(file);
       const text = await file.text();
       const parsed = JSON.parse(text) as DatabaseBackupPayload;
       const { papersImported, questionsImported } = await importDatabasePayload(parsed);
@@ -880,8 +1072,13 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
         `Restored ${papersImported} papers and ${questionsImported} questions`,
         'success'
       );
-    } catch {
-      showToast('Invalid backup .json file. Please choose a valid PrashnaPatra export.', 'error');
+    } catch (err) {
+      showToast(
+        err instanceof Error
+          ? err.message
+          : 'Invalid backup .json file. Please choose a valid PrashnaPatra export.',
+        'error'
+      );
     }
   };
 
@@ -940,106 +1137,61 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
     if (tab) setStudioTab(tab);
     setMobileMenuOpen(false);
     window.setTimeout(() => {
-      const el = document.getElementById('studio');
+      const el = document.getElementById('studio-top') || document.getElementById('studio');
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 30);
   };
 
-  const handleLaunchShowcasePreset = (presetId: ShowcasePresetId) => {
-    if (presetId === 'lesson_plan') {
-      scrollToStudio('builder', 'lesson');
-      showToast('Opened Visual Multi-Page Lesson Planner', 'success');
-      return;
-    }
-
-    if (presetId === 'accountancy') {
-      const preset = BLUEPRINT_PRESETS.find((p) => p.id === 'cbse_11_12_80');
-      if (preset) {
-        const nextBlueprint: ExamPaperState['blueprint'] = {
-          A: { id: 'A', ...preset.sections.A },
-          B: { id: 'B', ...preset.sections.B },
-          C: { id: 'C', ...preset.sections.C },
-          D: { id: 'D', ...preset.sections.D },
-        };
-        const questions = generatePaperFromBank({
-          subject: 'accountancy',
-          classLevel: 12,
-          language: 'en',
-          secondaryLanguage: paper.secondaryLanguage,
-          blueprint: nextBlueprint,
-          shuffle: true,
-        });
-        const nextState: ExamPaperState = {
-          ...paper,
-          language: 'en',
-          chapterFocus: 'Partnership, Goodwill & Financial Statements',
-          header: {
-            ...paper.header,
-            board: 'CBSE',
-            classLevel: 12,
-            subject: 'accountancy',
-            timeAllowed: preset.time,
-            examTitle: PAPER_STRINGS.en.examTitlePresets[preset.examTitleKey],
-          },
-          blueprint: nextBlueprint,
-          questions,
-        };
-        setPaper(nextState);
-        persistQuestionsToBank(questions, nextState);
-      }
-      setEngineMode('instant');
-      setInstantTab('bank');
-      setPreviewTab('paper');
-      scrollToStudio('builder', 'exam');
-      showToast('Loaded CBSE Class 12 Accountancy (80 Marks) preset', 'success');
-      return;
-    }
-
-    if (presetId === 'multilingual') {
-      setPaper((prev) => ({
-        ...prev,
-        language: 'bilingual',
-        questions: relocalizePaperQuestions(
-          prev.questions,
-          'bilingual',
-          prev.secondaryLanguage,
-          prev.blueprint
-        ),
-      }));
-      setEngineMode('instant');
-      setPreviewTab('paper');
-      scrollToStudio('builder', 'exam');
-      showToast('Switched paper to Bilingual Devanagari + English', 'success');
-      return;
-    }
-
-    if (presetId === 'marking_scheme') {
-      setPreviewTab('answerKey');
-      scrollToStudio('builder', 'exam');
-      showToast("Opened Teacher's Marking Scheme & Answer Key", 'success');
-    }
-  };
-
-  const handleLaunchWorkflowStep = (action: WorkflowActionPayload) => {
-    if (action.engineMode) setEngineMode(action.engineMode);
-    if (action.instantTab) setInstantTab(action.instantTab);
-    scrollToStudio('builder', action.workspaceMode);
+  const handleReplayStaffroomIntro = () => {
+    setMobileMenuOpen(false);
+    window.dispatchEvent(new Event('prashnapatra:scroll-intro'));
   };
 
   return (
-    <div className="print-root min-h-screen flex flex-col bg-[#090D16] text-slate-100">
-      {/* Sticky Frosted-Glass Command Bar */}
-      <header className="no-print sticky top-0 z-40 h-[64px] px-4 sm:px-6 lg:px-10 bg-[#090D16]/85 backdrop-blur-xl border-b border-slate-800/90 shadow-[0_4px_24px_rgba(2,6,23,0.5)]">
-        <div className="max-w-[1600px] mx-auto h-full flex items-center justify-between gap-4">
+    <div className="print-root relative min-h-screen flex flex-col bg-[#070A11] text-slate-100">
+      {/* Subtle Ambient Light Veils + Ultra-Fine Noise Grain behind workspace (no-print) */}
+      <div
+        aria-hidden="true"
+        className="no-print fixed inset-0 pointer-events-none overflow-hidden z-0"
+      >
+        <div
+          className="light-veil-indigo absolute -top-40 -left-24 w-[780px] h-[580px] rounded-full blur-3xl opacity-35 transition-colors duration-300"
+          style={{
+            background:
+              'radial-gradient(circle at 40% 40%, var(--accent-veil) 0%, var(--accent-soft) 48%, transparent 74%)',
+          }}
+        />
+        <div
+          className="light-veil-emerald absolute -bottom-44 -right-24 w-[740px] h-[560px] rounded-full blur-3xl opacity-35"
+          style={{
+            background:
+              'radial-gradient(circle at 55% 50%, rgba(15, 118, 110, 0.2) 0%, rgba(30, 58, 138, 0.14) 50%, transparent 74%)',
+          }}
+        />
+        <div className="film-grain-overlay absolute inset-0 opacity-[0.03]" />
+      </div>
+
+      {/* Scroll-Driven "Harlow & Sons" Staffroom Walk-In Hero & Bone-Paper Overview (no-print) */}
+      <StaffroomWalkIn
+        onLaunchStudio={(mode = 'exam') => scrollToStudio('builder', mode)}
+        studioAnchorId="studio-top"
+      />
+
+      {/* Sticky Frosted-Glass Command Bar (leads directly into main PrashnPatra Workspace) */}
+      <header id="studio-top" className="no-print sticky top-0 z-40 h-[64px] px-4 sm:px-6 lg:px-10 bg-[#070A11]/85 backdrop-blur-xl border-b border-white/[0.08] shadow-[0_4px_28px_rgba(0,0,0,0.55)]">
+        <div className="max-w-[1600px] mx-auto h-full flex items-center justify-between gap-3">
           {/* Zone 1: Custom Geometric PrashnPatra Monogram + Wordmark */}
           <a
-            href="#overview"
-            onClick={() => setMobileMenuOpen(false)}
-            className="inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 group"
+            href="#studio-top"
+            onClick={(e) => {
+              e.preventDefault();
+              handleReplayStaffroomIntro();
+            }}
+            className="inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 group transition-transform duration-200 hover:-translate-y-0.5 active:scale-[0.98]"
           >
             <span
               aria-hidden="true"
-              className="w-8 h-8 rounded-xl bg-indigo-600/20 border border-indigo-500/35 text-indigo-300 flex items-center justify-center shadow-sm group-hover:bg-[#4F46E5] group-hover:text-white transition-colors duration-200"
+              className="w-8 h-8 rounded-xl accent-badge border flex items-center justify-center shadow-sm transition-colors duration-300"
             >
               <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none">
                 <path
@@ -1067,91 +1219,148 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
             </span>
           </a>
 
-          {/* Zone 2: Pill-Segmented Workspace Tabs */}
-          <nav
-            className="hidden md:flex items-center gap-1 p-1 rounded-full bg-slate-900/90 border border-slate-800"
-            role="tablist"
-            aria-label="Primary workspace navigation"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={workspaceMode === 'exam'}
-              onClick={() => scrollToStudio('builder', 'exam')}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-full transition-all duration-200 ease-out active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer ${
-                workspaceMode === 'exam'
-                  ? 'bg-[#4F46E5] text-white shadow-sm shadow-indigo-500/25'
-                  : 'text-slate-400 hover:text-slate-100'
-              }`}
-            >
-              <span aria-hidden="true">📝</span>
-              Exam Studio
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={workspaceMode === 'lesson'}
-              onClick={() => scrollToStudio('builder', 'lesson')}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-full transition-all duration-200 ease-out active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer ${
-                workspaceMode === 'lesson'
-                  ? 'bg-[#4F46E5] text-white shadow-sm shadow-indigo-500/25'
-                  : 'text-slate-400 hover:text-slate-100'
-              }`}
-            >
-              <span aria-hidden="true">📅</span>
-              Visual Lesson Planner
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={workspaceMode === 'daily_update'}
-              onClick={() => scrollToStudio('builder', 'daily_update')}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-full transition-all duration-200 ease-out active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer ${
-                workspaceMode === 'daily_update'
-                  ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-500/25'
-                  : 'text-slate-400 hover:text-slate-100'
-              }`}
-            >
-              <span aria-hidden="true">📊</span>
-              Daily Update
-            </button>
-          </nav>
+          {/* Zone 2: Liquid Spring-Physics Workspace Tabs */}
+          <div className="hidden md:flex">
+            <SpringPillTabs<WorkspaceMode>
+              ariaLabel="Primary workspace navigation"
+              value={workspaceMode}
+              onChange={(mode) => scrollToStudio('builder', mode)}
+              className="rounded-full"
+              tabClassName="px-3.5 py-1.5 text-xs rounded-full"
+              items={[
+                {
+                  id: 'exam',
+                  label: (
+                    <>
+                      <span aria-hidden="true">📝</span>
+                      <span>Exam Studio</span>
+                    </>
+                  ),
+                },
+                {
+                  id: 'lesson',
+                  label: (
+                    <>
+                      <span aria-hidden="true">📅</span>
+                      <span>Visual Lesson Planner</span>
+                    </>
+                  ),
+                },
+                {
+                  id: 'daily_update',
+                  pillClassName: 'bg-[#059669] shadow-sm shadow-emerald-500/30',
+                  label: (
+                    <>
+                      <span aria-hidden="true">📊</span>
+                      <span>Daily Update</span>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          </div>
 
-          {/* Zone 3: Teacher Profile Pill + Question Bank & Settings Icons */}
-          <div className="flex items-center gap-2 shrink-0">
+          {/* Zone 3: Accent Color Dots + Staffroom Privacy Blur + 100% Private Badge + Settings */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {/* Compact 6-Dot Live Accent Color Switcher */}
+            <div
+              className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-[#0D121F]/90 border border-white/[0.08]"
+              role="group"
+              aria-label="Accent color theme"
+            >
+              {ACCENT_THEMES.map((preset) => {
+                const isSelected = accentTheme === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => {
+                      setAccentTheme(preset.id);
+                      showToast(`Accent theme: ${preset.label}`, 'neutral');
+                    }}
+                    aria-label={`${preset.label} accent color`}
+                    aria-pressed={isSelected}
+                    title={`${preset.label} (${preset.primary})`}
+                    style={{ backgroundColor: preset.primary }}
+                    className={`w-3.5 h-3.5 rounded-full transition-all duration-300 cursor-pointer ${
+                      isSelected
+                        ? 'ring-2 ring-white ring-offset-2 ring-offset-[#070A11] scale-110'
+                        : 'opacity-80 hover:opacity-100 hover:scale-110'
+                    }`}
+                  />
+                );
+              })}
+            </div>
+
+            {/* 1-Click Staffroom Privacy Blur Button (Alt+H) */}
             <button
               type="button"
+              onClick={() => setPrivacyBlur((prev) => !prev)}
+              aria-pressed={privacyBlur}
+              title="Staffroom Privacy Blur — hide preview pane when students walk by (Alt+H)"
+              className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-semibold border transition-all duration-300 hover:-translate-y-0.5 active:scale-[0.98] whitespace-nowrap cursor-pointer ${
+                privacyBlur
+                  ? 'accent-btn-primary text-white border-white/25'
+                  : 'bg-[#0D121F]/90 border-white/[0.08] text-slate-200 hover:text-white hover:border-white/20'
+              }`}
+            >
+              {privacyBlur ? (
+                <EyeOff className="w-3.5 h-3.5" />
+              ) : (
+                <Eye className="w-3.5 h-3.5" />
+              )}
+              <span className="hidden sm:inline">
+                {privacyBlur ? '👁️ Blur ON' : '👁️ Privacy Blur'}
+              </span>
+            </button>
+
+            {/* 100% Private & Local Trust Badge */}
+            <button
+              type="button"
+              onClick={() => setPrivacyModalOpen(true)}
+              title="Teacher Privacy & Data Guarantee — 100% Local in Your Browser"
+              className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/20 transition-colors duration-200 whitespace-nowrap cursor-pointer"
+            >
+              <Lock className="w-3 h-3" />
+              <span>🔒 100% Private &amp; Local</span>
+            </button>
+
+            <button
+              type="button"
+              data-spotlight=""
               onClick={() => scrollToStudio('questions', 'exam')}
               title={`Question Bank (${savedQuestions.length} saved)`}
               aria-label="Open Question Bank"
-              className="hidden sm:inline-flex items-center justify-center w-9 h-9 rounded-full text-slate-300 hover:text-indigo-300 hover:bg-slate-800 border border-slate-800 bg-slate-900/90 transition-all duration-200 active:scale-[0.98] cursor-pointer"
+              className="spotlight-card hidden sm:inline-flex items-center justify-center w-9 h-9 rounded-full text-slate-300 hover:text-white transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
             >
-              <Database className="w-4 h-4" />
+              <Database className="w-4 h-4 relative z-10" />
             </button>
 
             <button
               type="button"
+              data-spotlight=""
               onClick={() => {
                 setSettingsTab('ai');
                 setSettingsOpen(true);
               }}
               title="Settings, AI Keys & Cloud Sync"
               aria-label="Open Settings"
-              className="hidden sm:inline-flex items-center justify-center w-9 h-9 rounded-full text-slate-300 hover:text-white hover:bg-slate-800 border border-slate-800 bg-slate-900/90 transition-all duration-200 active:scale-[0.98] cursor-pointer"
+              className="spotlight-card hidden sm:inline-flex items-center justify-center w-9 h-9 rounded-full text-slate-300 hover:text-white transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
             >
-              <Settings className="w-4 h-4" />
+              <Settings className="w-4 h-4 relative z-10" />
             </button>
 
             <button
               type="button"
+              data-spotlight=""
               onClick={() => scrollToStudio('papers', 'exam')}
-              className="hidden lg:inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full bg-slate-900/90 border border-slate-800 hover:border-indigo-500/40 shadow-xs transition-all duration-200 active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer"
+              className="spotlight-card hidden 2xl:inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full shadow-xs transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer"
               title="Saved Papers & Teacher Desk"
             >
-              <span className="w-6 h-6 rounded-full bg-[#4F46E5] text-white text-[11px] font-bold flex items-center justify-center">
+              <span className="relative z-10 w-6 h-6 rounded-full accent-pill text-white text-[11px] font-bold flex items-center justify-center transition-colors duration-300">
                 <UserCheck className="w-3.5 h-3.5" />
               </span>
-              <span className="text-xs font-semibold text-slate-100">
+              <span className="relative z-10 text-xs font-semibold text-slate-100">
                 Teacher Desk
               </span>
             </button>
@@ -1159,7 +1368,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
             <button
               type="button"
               onClick={() => setMobileMenuOpen((o) => !o)}
-              className="md:hidden p-2 rounded-xl text-slate-100 border border-slate-800 bg-slate-900 hover:bg-slate-800 transition-colors cursor-pointer"
+              className="md:hidden p-2 rounded-xl text-slate-100 border border-white/[0.08] bg-[#0D121F]/90 hover:bg-white/[0.06] transition-all duration-200 active:scale-[0.98] cursor-pointer"
               aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
               aria-expanded={mobileMenuOpen}
             >
@@ -1172,7 +1381,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
       {/* Mobile Drawer Menu */}
       {mobileMenuOpen && (
         <div
-          className="no-print md:hidden fixed inset-x-0 top-[64px] z-30 bg-[#0F172A]/95 backdrop-blur-xl border-b border-slate-800 px-5 py-4 space-y-2 shadow-2xl animate-modal-in"
+          className="no-print md:hidden fixed inset-x-0 top-[64px] z-30 bg-[#0F172A]/95 backdrop-blur-xl border-b border-slate-800 px-5 py-4 space-y-2.5 shadow-2xl animate-modal-in"
           role="dialog"
           aria-label="Mobile navigation"
         >
@@ -1181,7 +1390,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
             onClick={() => scrollToStudio('builder', 'exam')}
             className={`flex items-center justify-between w-full text-left px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
               workspaceMode === 'exam'
-                ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'
+                ? 'accent-badge border'
                 : 'text-slate-200 hover:bg-slate-800/80'
             }`}
           >
@@ -1192,7 +1401,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
             onClick={() => scrollToStudio('builder', 'lesson')}
             className={`flex items-center justify-between w-full text-left px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
               workspaceMode === 'lesson'
-                ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'
+                ? 'accent-badge border'
                 : 'text-slate-200 hover:bg-slate-800/80'
             }`}
           >
@@ -1209,13 +1418,46 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
           >
             <span>📊 Daily Update</span>
           </button>
+
+          {/* Mobile Accent Picker + Privacy Notice */}
+          <div className="pt-2 border-t border-slate-800 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              {ACCENT_THEMES.map((preset) => {
+                const isSelected = accentTheme === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => setAccentTheme(preset.id)}
+                    aria-label={`${preset.label} accent`}
+                    style={{ backgroundColor: preset.primary }}
+                    className={`w-4 h-4 rounded-full transition-all duration-300 cursor-pointer ${
+                      isSelected ? 'ring-2 ring-white ring-offset-2 ring-offset-[#0F172A] scale-110' : 'opacity-80'
+                    }`}
+                  />
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setPrivacyModalOpen(true);
+              }}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/10 border border-emerald-500/30 text-emerald-300"
+            >
+              <Lock className="w-3 h-3" />
+              <span>100% Private</span>
+            </button>
+          </div>
+
           <div className="pt-2 border-t border-slate-800 grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={() => scrollToStudio('questions', 'exam')}
               className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-semibold text-slate-200 bg-slate-800/90 border border-slate-700 rounded-xl"
             >
-              <Database className="w-3.5 h-3.5 text-indigo-400" />
+              <Database className="w-3.5 h-3.5 accent-text" />
               Question Bank
             </button>
             <button
@@ -1237,7 +1479,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
               setMobileMenuOpen(false);
               handlePrintSingle();
             }}
-            className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-white bg-[#4F46E5] hover:bg-indigo-500 rounded-xl shadow-lg shadow-indigo-500/25"
+            className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-white accent-btn-primary rounded-xl"
           >
             <Printer className="w-3.5 h-3.5" />
             Print / PDF
@@ -1245,147 +1487,120 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
         </div>
       )}
 
-      {/* All Landing Motion Sections strictly excluded from @media print */}
-      <div className="no-print">
-        {/* 1. Cinematic Hero with Ambient Light Veils & Kinetic Typography */}
-        <HeroSection
-          onJumpToStudio={() => scrollToStudio('builder')}
-          onJumpToLibrary={() => scrollToStudio('papers')}
-          onSelectLanguageAndOpen={(lang) => {
-            handleLanguageChange(lang);
-            scrollToStudio('builder');
-          }}
-          onSelectAccountancyPreset={() => handleLaunchShowcasePreset('accountancy')}
-          onJumpToLessonPlanner={() => scrollToStudio('builder', 'lesson')}
-          engineMode={engineMode}
-          onToggleEngineMode={(mode) => {
-            setEngineMode(mode);
-            scrollToStudio('builder', 'exam');
-          }}
-          savedPaperCount={savedPapers.length}
-          savedQuestionCount={savedQuestions.length}
-        />
-
-        {/* 2. Scroll-Driven 3D A4 Paper Cards Cascade */}
-        <CardsCascadeSection onSelectPreset={handleLaunchShowcasePreset} />
-
-        {/* 3. Interactive Numeral Steps & Blueprint Tabs Workflow Strip */}
-        <WorkflowStepsSection onLaunchWorkflowStep={handleLaunchWorkflowStep} />
-
-        {/* 4. 3-Column Bento Grid Capabilities */}
-        <BentoFeatures
-          onJumpToStudio={() => scrollToStudio('builder')}
-          onJumpToLessonPlanner={() => scrollToStudio('builder', 'lesson')}
-          onOpenSettings={(tab) => {
-            setSettingsTab(tab);
-            setSettingsOpen(true);
-          }}
-        />
-
-        {/* Seamless Midnight-Blue Editorial Transition Veil */}
-        <div
-          aria-hidden="true"
-          className="h-20 bg-gradient-to-b from-[#0B0F19] to-[#090D16]"
-        />
-      </div>
-
-      {/* Interactive Split-Screen Studio on Midnight Navy Canvas (#090D16) */}
+      {/* Interactive Split-Screen Studio on Architectural Obsidian Canvas (#070A11) */}
       <section
         id="studio"
-        className="print-workspace pt-8 pb-16 px-4 sm:px-6 lg:px-8 bg-[#090D16] text-slate-100"
+        className="print-workspace relative z-10 pt-8 pb-16 px-4 sm:px-6 lg:px-8 text-slate-100"
       >
         <div className="no-print max-w-[1600px] mx-auto mb-6 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           <div className="space-y-1.5">
-            <div className="flex items-center gap-2 text-xs font-medium text-indigo-400">
-              <span>Editorial Workspace</span>
-              <span aria-hidden="true" className="text-slate-600">·</span>
-              <span className="font-mono text-[11px] text-slate-400">
-                {workspaceMode === 'exam'
-                  ? `Class ${paper.header.classLevel} · ${paper.header.board}`
-                  : workspaceMode === 'lesson'
-                    ? 'Multi-Page A4 Lesson Architecture'
-                    : 'Class VII ROSE (2026–27) · Sheet Export'}
-              </span>
+            <div className="mask-reveal-wrap">
+              <div
+                key={`kicker-${workspaceMode}`}
+                className="mask-reveal-line flex items-center gap-2 text-xs font-medium accent-text"
+              >
+                <span>Editorial Workspace</span>
+                <span aria-hidden="true" className="text-slate-600">·</span>
+                <span className="font-mono text-[11px] text-slate-400 tabular-nums">
+                  {workspaceMode === 'exam'
+                    ? `Class ${paper.header.classLevel} · ${paper.header.board}`
+                    : workspaceMode === 'lesson'
+                      ? 'Multi-Page A4 Lesson Architecture'
+                      : 'Class VII ROSE (2026–27) · Sheet Export'}
+                </span>
+              </div>
             </div>
             <div className="flex flex-wrap items-center gap-4">
-              <h2 className="font-editorial text-3xl sm:text-4xl font-bold tracking-tight text-slate-100">
-                {workspaceMode === 'exam'
-                  ? 'Exam Studio'
-                  : workspaceMode === 'lesson'
-                    ? 'Visual Lesson Planner'
-                    : 'Daily Class Update'}
-              </h2>
-              <div
-                className="inline-flex flex-wrap items-center p-1 bg-slate-900/90 border border-slate-800 rounded-full shadow-xs"
-                role="tablist"
-                aria-label="Workspace mode"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={workspaceMode === 'exam'}
-                  onClick={() => setWorkspaceMode('exam')}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-full transition-all duration-200 ease-out active:scale-[0.98] cursor-pointer whitespace-nowrap ${
-                    workspaceMode === 'exam'
-                      ? 'bg-[#4F46E5] text-white shadow-sm shadow-indigo-500/25'
-                      : 'text-slate-400 hover:text-slate-100'
-                  }`}
+              <div className="mask-reveal-wrap">
+                <h2
+                  key={`heading-${workspaceMode}`}
+                  className="mask-reveal-line font-editorial text-4xl sm:text-5xl font-normal tracking-tight text-slate-50 leading-none"
                 >
-                  <FileText className="w-3.5 h-3.5" />
-                  Exam Studio
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={workspaceMode === 'lesson'}
-                  onClick={() => setWorkspaceMode('lesson')}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-full transition-all duration-200 ease-out active:scale-[0.98] cursor-pointer whitespace-nowrap ${
-                    workspaceMode === 'lesson'
-                      ? 'bg-[#4F46E5] text-white shadow-sm shadow-indigo-500/25'
-                      : 'text-slate-400 hover:text-slate-100'
-                  }`}
-                >
-                  <BookOpen className="w-3.5 h-3.5" />
-                  Lesson Planner
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={workspaceMode === 'daily_update'}
-                  onClick={() => setWorkspaceMode('daily_update')}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-full transition-all duration-200 ease-out active:scale-[0.98] cursor-pointer whitespace-nowrap ${
-                    workspaceMode === 'daily_update'
-                      ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-500/25'
-                      : 'text-slate-400 hover:text-slate-100'
-                  }`}
-                >
-                  <CalendarDays className="w-3.5 h-3.5" />
-                  Daily Update
-                </button>
+                  {workspaceMode === 'exam'
+                    ? 'Exam Studio'
+                    : workspaceMode === 'lesson'
+                      ? 'Visual Lesson Planner'
+                      : 'Daily Class Update'}
+                </h2>
               </div>
+
+              <SpringPillTabs<WorkspaceMode>
+                ariaLabel="Workspace mode"
+                value={workspaceMode}
+                onChange={setWorkspaceMode}
+                className="rounded-full shadow-xs"
+                tabClassName="px-3.5 py-1.5 text-xs rounded-full"
+                items={[
+                  {
+                    id: 'exam',
+                    label: (
+                      <>
+                        <FileText className="w-3.5 h-3.5" />
+                        <span>Exam Studio</span>
+                      </>
+                    ),
+                  },
+                  {
+                    id: 'lesson',
+                    label: (
+                      <>
+                        <BookOpen className="w-3.5 h-3.5" />
+                        <span>Lesson Planner</span>
+                      </>
+                    ),
+                  },
+                  {
+                    id: 'daily_update',
+                    pillClassName: 'bg-[#059669] shadow-sm shadow-emerald-500/30',
+                    label: (
+                      <>
+                        <CalendarDays className="w-3.5 h-3.5" />
+                        <span>Daily Update</span>
+                      </>
+                    ),
+                  },
+                ]}
+              />
             </div>
           </div>
 
-          <div className="flex items-center gap-3 text-xs text-slate-400">
+          <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400">
+            {workspaceMode === 'exam' && confidentialMode && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-950/50 border border-amber-500/40 text-amber-200 font-semibold">
+                <ShieldAlert className="w-3.5 h-3.5 text-amber-400" />
+                Confidential Zero-Save Active
+              </span>
+            )}
             <button
               type="button"
+              data-spotlight=""
+              onClick={handleReplayStaffroomIntro}
+              title="Replay the Staffroom Walk-In Intro"
+              className="spotlight-card inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[#D2A65A] hover:text-white shadow-xs transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer whitespace-nowrap"
+            >
+              <span className="relative z-10">↑ Staffroom Intro</span>
+            </button>
+            <button
+              type="button"
+              data-spotlight=""
               onClick={() => {
                 setSettingsTab('ai');
                 setSettingsOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900/90 border border-slate-800 text-slate-300 hover:text-white hover:border-indigo-500/40 shadow-xs transition-all duration-200 active:scale-[0.98] cursor-pointer"
+              className="spotlight-card inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-slate-300 hover:text-white shadow-xs transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
             >
-              AI Settings
+              <span className="relative z-10">AI Settings</span>
             </button>
             <button
               type="button"
+              data-spotlight=""
               onClick={() => {
                 setSettingsTab('cloud');
                 setSettingsOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900/90 border border-slate-800 text-slate-300 hover:text-white hover:border-indigo-500/40 shadow-xs transition-all duration-200 active:scale-[0.98] cursor-pointer"
+              className="spotlight-card inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-slate-300 hover:text-white shadow-xs transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
             >
-              Backup &amp; Cloud Sync
+              <span className="relative z-10">Backup &amp; Cloud Sync</span>
             </button>
           </div>
         </div>
@@ -1398,7 +1613,10 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
               setSettingsTab(t);
               setSettingsOpen(true);
             }}
+            onRequireGeminiKey={() => setGeminiSetupOpen(true)}
             onShowToast={showToast}
+            privacyBlur={privacyBlur}
+            onTogglePrivacyBlur={() => setPrivacyBlur((v) => !v)}
           />
         ) : workspaceMode === 'lesson' ? (
           <LessonPlannerView
@@ -1412,18 +1630,17 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
               setSettingsTab(t);
               setSettingsOpen(true);
             }}
+            onRequireGeminiKey={() => setGeminiSetupOpen(true)}
             onGenerateExamFromLesson={handleGenerateExamFromLesson}
             onShowToast={showToast}
+            privacyBlur={privacyBlur}
+            onTogglePrivacyBlur={() => setPrivacyBlur((v) => !v)}
           />
         ) : (
-          <main className="print-workspace max-w-[1600px] mx-auto rounded-2xl overflow-hidden border border-slate-800 shadow-[0_20px_50px_rgba(2,6,23,0.65)] flex flex-col lg:flex-row bg-[#0F172A]">
+          <main className="print-workspace max-w-[1600px] mx-auto rounded-2xl overflow-hidden border border-white/[0.08] shadow-[0_25px_70px_-15px_rgba(0,0,0,0.75)] flex flex-col lg:flex-row bg-[#0D121F]/85 backdrop-blur-xl">
             <TeacherStudio
               studioTab={studioTab}
               onStudioTabChange={setStudioTab}
-              engineMode={engineMode}
-              onEngineModeChange={setEngineMode}
-              instantTab={instantTab}
-              onInstantTabChange={setInstantTab}
               paper={paper}
               onLanguageChange={handleLanguageChange}
               onSecondaryLanguageChange={handleSecondaryLanguageChange}
@@ -1436,10 +1653,12 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
               onOpenArchiveHub={() => setArchiveOpen(true)}
               onApplyPreset={handleApplyPreset}
               onUpdateSectionBlueprint={handleUpdateSectionBlueprint}
-              onShuffleFromBank={handleShuffleFromBank}
               referenceText={referenceText}
               onReferenceTextChange={setReferenceText}
-              onGenerateFromNotes={handleGenerateFromNotes}
+              referenceSources={referenceSources}
+              onAddReferenceSources={handleAddReferenceSources}
+              onRemoveReferenceSource={handleRemoveReferenceSource}
+              onClearReferenceSources={handleClearReferenceSources}
               onAddManualQuestion={handleAddManualQuestion}
               onGenerateWithAI={handleGenerateWithAI}
               onShowToast={showToast}
@@ -1451,10 +1670,12 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
                 setSettingsTab(t);
                 setSettingsOpen(true);
               }}
+              onRequireGeminiKey={() => setGeminiSetupOpen(true)}
               savedPapers={savedPapers}
               savedQuestions={savedQuestions}
               activePaperId={activePaperId}
-              onSaveCurrentPaper={handleSaveCurrentPaperSnapshot}
+              onSaveCurrentPaper={handleSaveCurrentPaper}
+              onCreateNewPaper={handleCreateNewPaper}
               onLoadPaper={handleLoadPaper}
               onDuplicatePaper={handleDuplicatePaper}
               onDeletePaper={handleDeletePaper}
@@ -1462,6 +1683,9 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
               onDeleteSavedQuestion={handleDeleteSavedQuestion}
               onExportBackup={handleExportBackup}
               onImportBackup={handleImportBackup}
+              confidentialMode={confidentialMode}
+              onToggleConfidentialMode={handleToggleConfidentialMode}
+              onOpenPrivacyModal={() => setPrivacyModalOpen(true)}
             />
 
             <A4PaperPreview
@@ -1475,24 +1699,34 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
               onDeleteQuestion={handleDeleteQuestion}
               onCopyFormatted={handleCopyFormatted}
               onDownloadDoc={handleDownloadDoc}
-              onSaveToBank={handleSaveCurrentPaperSnapshot}
+              onSaveToBank={handleSaveCurrentPaper}
               onPrintSingle={handlePrintSingle}
               onPrintCombined={handlePrintCombined}
               printCombinedMode={printCombinedMode}
               isGenerating={aiGenerating}
+              privacyBlur={privacyBlur}
+              onTogglePrivacyBlur={() => setPrivacyBlur((v) => !v)}
             />
           </main>
         )}
       </section>
 
-      {/* Quiet Midnight Editorial Footer */}
-      <footer className="no-print border-t border-slate-800 bg-[#090D16] py-8 px-5 sm:px-8 lg:px-12 mt-auto">
+      {/* Quiet Obsidian Editorial Footer */}
+      <footer className="no-print relative z-10 border-t border-white/[0.08] bg-[#070A11]/90 py-8 px-5 sm:px-8 lg:px-12 mt-auto">
         <div className="max-w-[1600px] mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-slate-400">
-          <div className="font-display font-bold text-sm text-slate-100">
-            PrashnPatra
+          <div className="flex items-center gap-3">
+            <span className="font-display font-bold text-sm text-slate-100">PrashnPatra</span>
+            <button
+              type="button"
+              onClick={() => setPrivacyModalOpen(true)}
+              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 hover:bg-emerald-500/20 transition-colors cursor-pointer"
+            >
+              <Lock className="w-3 h-3" />
+              <span>🔒 100% Private &amp; Local</span>
+            </button>
           </div>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-            <span>Zero-Key Instant Engine</span>
+            <span>BYOK Gemini 2.5 Flash</span>
             <span aria-hidden="true">·</span>
             <span>English, हिंदी &amp; मराठी</span>
             <span aria-hidden="true">·</span>
@@ -1501,7 +1735,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
         </div>
       </footer>
 
-      {/* Settings Drawer/Modal (Optional AI + Spotify + Supabase Cloud Sync + Backup) */}
+      {/* Settings Drawer/Modal (BYOK AI + Spotify + Supabase Cloud Sync + Backup) */}
       <SettingsModal
         open={settingsOpen}
         initialTab={settingsTab}
@@ -1518,6 +1752,27 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
         onImportBackup={handleImportBackup}
         savedPaperCount={savedPapers.length}
         savedQuestionCount={savedQuestions.length}
+        confidentialMode={confidentialMode}
+        onToggleConfidentialMode={handleToggleConfidentialMode}
+      />
+
+      {/* 1-Min Free Gemini API Key Setup Modal */}
+      <GeminiKeySetupModal
+        open={geminiSetupOpen}
+        onClose={() => setGeminiSetupOpen(false)}
+        aiSettings={aiSettings}
+        onSaveAiSettings={handleSaveAiSettings}
+        onOpenFullSettings={() => {
+          setSettingsTab('ai');
+          setSettingsOpen(true);
+        }}
+        onSavedAndReady={() => showToast('Gemini 2.5 Flash key saved locally — ready to generate!', 'success')}
+      />
+
+      {/* Teacher Privacy & Data Guarantee Modal */}
+      <PrivacyGuaranteeModal
+        open={privacyModalOpen}
+        onClose={() => setPrivacyModalOpen(false)}
       />
 
       {/* Official Board Books & Past Papers Hub Modal */}

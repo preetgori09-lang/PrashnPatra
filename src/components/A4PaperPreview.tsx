@@ -27,6 +27,9 @@ import type {
   SectionId,
 } from '../types/exam';
 import { calculateTotalMarks } from '../utils/paperGenerator';
+import { sanitizePlainText, sanitizeRichHtml } from '../utils/sanitizeHtml';
+import { PrivacyBlurOverlay } from './PrivacyBlurOverlay';
+import { SpringPillTabs } from './SpringPillTabs';
 
 const QuestionTable: React.FC<{ table: QuestionTableData; compact?: boolean }> = ({
   table,
@@ -34,9 +37,10 @@ const QuestionTable: React.FC<{ table: QuestionTableData; compact?: boolean }> =
 }) => (
   <div className="exam-table-row my-2.5 overflow-x-auto">
     {table.caption && (
-      <div className="text-[11.5px] font-bold paper-sans text-center text-[#1E293B] mb-1">
-        {table.caption}
-      </div>
+      <div
+        className="text-[11.5px] font-bold paper-sans text-center text-[#1E293B] mb-1"
+        dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(table.caption) }}
+      />
     )}
     <table className="w-full border-collapse border border-slate-700 text-[11.5px] paper-sans tabular-nums">
       <thead>
@@ -47,9 +51,8 @@ const QuestionTable: React.FC<{ table: QuestionTableData; compact?: boolean }> =
               className={`border border-slate-700 font-semibold text-left text-[#1E293B] ${
                 compact ? 'px-2 py-1' : 'px-2.5 py-1.5'
               } ${/(₹|amount|debit|credit|cr\.|dr\.|value|mc|tc|tfc|tvc|cr)/i.test(header) ? 'text-right' : ''}`}
-            >
-              {header}
-            </th>
+              dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(header) }}
+            />
           ))}
         </tr>
       </thead>
@@ -67,9 +70,8 @@ const QuestionTable: React.FC<{ table: QuestionTableData; compact?: boolean }> =
                   className={`border border-slate-700 align-top whitespace-pre-line text-[#1E293B] ${
                     compact ? 'px-2 py-1' : 'px-2.5 py-1.5'
                   } ${isNumericCol ? 'text-right' : 'text-left'}`}
-                >
-                  {cell}
-                </td>
+                  dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(cell) }}
+                />
               );
             })}
           </tr>
@@ -95,6 +97,8 @@ interface A4PaperPreviewProps {
   onPrintCombined: () => void;
   printCombinedMode: boolean;
   isGenerating?: boolean;
+  privacyBlur?: boolean;
+  onTogglePrivacyBlur?: () => void;
 }
 
 interface EditableInlineProps {
@@ -113,15 +117,17 @@ const EditableInline: React.FC<EditableInlineProps> = ({
   placeholder = 'Click to edit',
 }) => {
   const Tag = as;
+  const sanitizedMarkup = React.useMemo(() => sanitizeRichHtml(value), [value]);
   return (
     <Tag
       contentEditable
       suppressContentEditableWarning
       spellCheck={false}
       onBlur={(e) => {
-        const next = (e.currentTarget.textContent || '').trim();
-        if (next !== value.trim()) {
-          onSave(next || placeholder);
+        const cleanText = sanitizePlainText(e.currentTarget.textContent || '');
+        const cleanPrev = sanitizePlainText(value);
+        if (cleanText !== cleanPrev) {
+          onSave(cleanText || placeholder);
         }
       }}
       onKeyDown={(e) => {
@@ -132,9 +138,8 @@ const EditableInline: React.FC<EditableInlineProps> = ({
       }}
       className={`exam-inline-editable ${className}`}
       title="Click to edit directly"
-    >
-      {value}
-    </Tag>
+      dangerouslySetInnerHTML={{ __html: sanitizedMarkup }}
+    />
   );
 };
 
@@ -154,6 +159,8 @@ export const A4PaperPreview: React.FC<A4PaperPreviewProps> = ({
   onPrintCombined,
   printCombinedMode,
   isGenerating = false,
+  privacyBlur = false,
+  onTogglePrivacyBlur,
 }) => {
   const [zoom, setZoom] = useState(100);
   const [copied, setCopied] = useState(false);
@@ -215,7 +222,7 @@ export const A4PaperPreview: React.FC<A4PaperPreviewProps> = ({
     return (
       <article
         key={sheetKey}
-        className={`a4-sheet paper-serif ${isDevanagari ? 'devanagari-text' : ''} ${extraClass}`}
+        className={`a4-sheet sheet-scale-in paper-serif ${isDevanagari ? 'devanagari-text' : ''} ${extraClass}`}
       >
         <div className="a4-content-pad p-8 sm:p-10 md:p-[14mm]">
           {/* Header Block */}
@@ -594,8 +601,8 @@ export const A4PaperPreview: React.FC<A4PaperPreviewProps> = ({
                           <EditableInline
                             value={String(q.marks)}
                             onSave={(val) => {
-                              const parsed = parseInt(val, 10);
-                              if (!Number.isNaN(parsed) && parsed > 0 && parsed <= 50) {
+                              const parsed = Number(val.trim());
+                              if (Number.isFinite(parsed) && parsed > 0 && parsed <= 100) {
                                 onUpdateQuestion(q.id, { marks: parsed });
                               }
                             }}
@@ -655,48 +662,53 @@ export const A4PaperPreview: React.FC<A4PaperPreviewProps> = ({
   };
 
   return (
-    <section className="print-preview-pane flex-1 min-w-0 desk-dot-grid flex flex-col">
+    <section className="print-preview-pane relative flex-1 min-w-0 desk-dot-grid flex flex-col">
+      <PrivacyBlurOverlay
+        active={privacyBlur}
+        onResume={() => onTogglePrivacyBlur?.()}
+      />
       {/* Live Physical A4 Desk Viewport */}
-      <div className="flex-1 overflow-auto studio-scroll px-3 sm:px-6 lg:px-8 pt-4 pb-10 flex flex-col items-center">
-        {/* Floating Glass Action Dock */}
+      <div
+        className={`flex-1 overflow-auto studio-scroll px-3 sm:px-6 lg:px-8 pt-4 pb-10 flex flex-col items-center transition-all duration-200 ${
+          privacyBlur ? 'blur-xl select-none pointer-events-none' : ''
+        }`}
+      >
+        {/* Floating Frosted-Glass Action Dock */}
         <div className="no-print sticky top-3 z-20 w-full max-w-[920px] mb-4">
-          <div className="bg-slate-900/90 backdrop-blur-xl border border-slate-800 shadow-[0_12px_36px_rgba(2,6,23,0.65)] rounded-2xl px-2.5 py-2 flex flex-wrap items-center justify-between gap-2">
-            {/* Student Copy / Teacher Answer Key Segmented Toggle */}
-            <div className="flex items-center gap-1 p-1 bg-slate-950/90 border border-slate-800 rounded-xl">
-              <button
-                type="button"
-                onClick={() => onPreviewTabChange('paper')}
-                title="Preview Student Question Paper"
-                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all duration-200 ease-out whitespace-nowrap shrink-0 cursor-pointer active:scale-[0.98] ${
-                  previewTab === 'paper'
-                    ? 'bg-[#4F46E5] text-white shadow-sm shadow-indigo-500/25'
-                    : 'text-slate-400 hover:text-slate-100'
-                }`}
-              >
-                Student Copy
-              </button>
-              <button
-                type="button"
-                onClick={() => onPreviewTabChange('answerKey')}
-                title="Preview Teacher Answer Key & Marking Scheme"
-                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all duration-200 ease-out whitespace-nowrap shrink-0 cursor-pointer active:scale-[0.98] ${
-                  previewTab === 'answerKey'
-                    ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-500/25'
-                    : 'text-slate-400 hover:text-slate-100'
-                }`}
-              >
-                Teacher Answer Key
-              </button>
-            </div>
+          <div
+            data-spotlight=""
+            className="spotlight-card shadow-[0_14px_40px_rgba(0,0,0,0.7)] rounded-2xl px-2.5 py-2 flex flex-wrap items-center justify-between gap-2"
+          >
+            {/* Student Copy / Teacher Answer Key Spring Toggle */}
+            <SpringPillTabs<PreviewTab>
+              ariaLabel="Paper copy mode"
+              value={previewTab}
+              onChange={onPreviewTabChange}
+              className="rounded-xl relative z-10"
+              tabClassName="px-3 py-1.5 text-xs rounded-lg"
+              items={[
+                {
+                  id: 'paper',
+                  label: 'Student Copy',
+                  title: 'Preview Student Question Paper',
+                },
+                {
+                  id: 'answerKey',
+                  label: 'Teacher Answer Key',
+                  title: 'Preview Teacher Answer Key & Marking Scheme',
+                  pillClassName: 'bg-[#059669] shadow-sm shadow-emerald-500/30',
+                },
+              ]}
+            />
 
             {/* Right Dock Actions */}
-            <div className="flex items-center gap-1.5 flex-wrap">
+            <div className="relative z-10 flex items-center gap-1.5 flex-wrap">
               {/* Zoom Pill */}
-              <div className="hidden sm:inline-flex items-center gap-0.5 px-1 py-0.5 bg-slate-800/80 border border-slate-700 rounded-xl text-xs text-slate-300 mr-0.5">
+              <div className="hidden sm:inline-flex items-center gap-0.5 px-1 py-0.5 bg-[#070A11]/85 border border-white/[0.08] rounded-xl text-xs text-slate-300 mr-0.5">
                 <button
                   type="button"
                   onClick={() => setZoom((z) => Math.max(75, z - 10))}
-                  className="p-1 rounded-lg hover:bg-slate-700 hover:text-white transition-colors cursor-pointer active:scale-[0.98]"
+                  className="p-1 rounded-lg hover:bg-white/[0.08] hover:text-white transition-all duration-200 cursor-pointer active:scale-[0.98]"
                   aria-label="Zoom out"
                   title="Zoom out"
                 >
@@ -708,7 +720,7 @@ export const A4PaperPreview: React.FC<A4PaperPreviewProps> = ({
                 <button
                   type="button"
                   onClick={() => setZoom((z) => Math.min(120, z + 10))}
-                  className="p-1 rounded-lg hover:bg-slate-700 hover:text-white transition-colors cursor-pointer active:scale-[0.98]"
+                  className="p-1 rounded-lg hover:bg-white/[0.08] hover:text-white transition-all duration-200 cursor-pointer active:scale-[0.98]"
                   aria-label="Zoom in"
                   title="Zoom in"
                 >
@@ -720,11 +732,11 @@ export const A4PaperPreview: React.FC<A4PaperPreviewProps> = ({
                 <button
                   type="button"
                   onClick={onSaveToBank}
-                  title="Save this paper snapshot to Question Bank"
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-100 bg-slate-800/80 border border-slate-700 rounded-xl hover:bg-slate-800 hover:border-indigo-500/40 transition-all duration-200 ease-out whitespace-nowrap shrink-0 cursor-pointer active:scale-[0.98]"
+                  title="Save this paper cleanly to your local library"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-100 bg-[#070A11]/85 border border-white/[0.08] rounded-xl hover:bg-white/[0.06] hover:border-indigo-400/50 transition-all duration-200 ease-out whitespace-nowrap shrink-0 cursor-pointer hover:-translate-y-0.5 active:scale-[0.98]"
                 >
                   <BookmarkPlus className="w-3.5 h-3.5 text-indigo-400" />
-                  <span className="hidden md:inline">Save to Bank</span>
+                  <span className="hidden md:inline">Save Paper</span>
                 </button>
               )}
 
@@ -733,7 +745,7 @@ export const A4PaperPreview: React.FC<A4PaperPreviewProps> = ({
                   type="button"
                   onClick={onDownloadDoc}
                   title="Export formatted Word-compatible .DOC file"
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-100 bg-slate-800/80 border border-slate-700 rounded-xl hover:bg-slate-800 hover:border-indigo-500/40 transition-all duration-200 ease-out whitespace-nowrap shrink-0 cursor-pointer active:scale-[0.98]"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-100 bg-[#070A11]/85 border border-white/[0.08] rounded-xl hover:bg-white/[0.06] hover:border-indigo-400/50 transition-all duration-200 ease-out whitespace-nowrap shrink-0 cursor-pointer hover:-translate-y-0.5 active:scale-[0.98]"
                 >
                   <FileText className="w-3.5 h-3.5 text-indigo-400" />
                   <span className="hidden sm:inline">Export .DOC</span>
@@ -744,7 +756,7 @@ export const A4PaperPreview: React.FC<A4PaperPreviewProps> = ({
                 type="button"
                 onClick={handleCopy}
                 title="Copy formatted HTML & text for Google Docs / Word"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-100 bg-slate-800/80 border border-slate-700 rounded-xl hover:bg-slate-800 hover:border-indigo-500/40 transition-all duration-200 ease-out whitespace-nowrap shrink-0 cursor-pointer active:scale-[0.98]"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-100 bg-[#070A11]/85 border border-white/[0.08] rounded-xl hover:bg-white/[0.06] hover:border-indigo-400/50 transition-all duration-200 ease-out whitespace-nowrap shrink-0 cursor-pointer hover:-translate-y-0.5 active:scale-[0.98]"
               >
                 {copied ? (
                   <Check className="w-3.5 h-3.5 text-emerald-400" />
@@ -757,7 +769,7 @@ export const A4PaperPreview: React.FC<A4PaperPreviewProps> = ({
               <button
                 type="button"
                 onClick={onPrintCombined}
-                className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-100 bg-slate-800/80 border border-slate-700 rounded-xl hover:bg-slate-800 hover:border-emerald-500/40 transition-all duration-200 ease-out whitespace-nowrap shrink-0 cursor-pointer active:scale-[0.98]"
+                className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-100 bg-[#070A11]/85 border border-white/[0.08] rounded-xl hover:bg-white/[0.06] hover:border-emerald-400/50 transition-all duration-200 ease-out whitespace-nowrap shrink-0 cursor-pointer hover:-translate-y-0.5 active:scale-[0.98]"
                 title="Download / Print Question Paper + Answer Key PDF"
               >
                 <Printer className="w-3.5 h-3.5 text-emerald-400" />
@@ -768,7 +780,7 @@ export const A4PaperPreview: React.FC<A4PaperPreviewProps> = ({
                 type="button"
                 onClick={onPrintSingle}
                 title="Print A4 or Save as PDF"
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#4F46E5] hover:bg-indigo-500 shadow-lg shadow-indigo-500/25 rounded-xl transition-all duration-200 ease-out whitespace-nowrap shrink-0 cursor-pointer active:scale-[0.98]"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white accent-btn-primary rounded-xl whitespace-nowrap shrink-0 cursor-pointer hover:-translate-y-0.5 active:scale-[0.98]"
               >
                 <Printer className="w-3.5 h-3.5" />
                 Print A4
@@ -781,14 +793,14 @@ export const A4PaperPreview: React.FC<A4PaperPreviewProps> = ({
         <div className="no-print text-[11px] text-slate-400 mb-3.5 self-center flex items-center gap-2 flex-wrap justify-center">
           <span>Click any text directly on the A4 sheet to edit</span>
           <span className="text-slate-600">·</span>
-          <span className="font-mono text-[10.5px] px-2 py-0.5 rounded-md bg-slate-900/90 border border-slate-800 text-slate-200 tabular-nums">
+          <span className="font-mono text-[10.5px] px-2 py-0.5 rounded-md bg-[#0D121F]/90 border border-white/[0.08] text-slate-200 tabular-nums">
             {questions.length} Qs · {totalMarks} Marks
           </span>
         </div>
 
         {/* AI Generation Shimmer Banner */}
         {isGenerating && (
-          <div className="no-print w-full max-w-[210mm] mb-4 studio-card rounded-xl p-3 space-y-2 animate-modal-in">
+          <div data-spotlight="" className="no-print w-full max-w-[210mm] mb-4 studio-card rounded-xl p-3 space-y-2 animate-modal-in">
             <div className="flex items-center justify-between text-xs font-medium text-indigo-300">
               <span>Composing board-aligned paper &amp; marking scheme…</span>
               <span className="font-mono text-[10px]">AI Engine</span>

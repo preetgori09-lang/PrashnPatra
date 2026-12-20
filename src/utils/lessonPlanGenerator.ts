@@ -286,7 +286,15 @@ function buildSubjectPeriods(params: {
   return periods;
 }
 
-export function buildInstantLessonPlan(params: {
+function newLessonPlanId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `lesson-${crypto.randomUUID()}`;
+  }
+  return `lesson-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+export function createStarterLessonPlan(params: {
+  id?: string;
   schoolName: string;
   board: BoardType;
   classLevel: number;
@@ -298,6 +306,7 @@ export function buildInstantLessonPlan(params: {
   referenceNotes?: string;
 }): LessonPlanState {
   const {
+    id,
     schoolName,
     board,
     classLevel,
@@ -314,6 +323,8 @@ export function buildInstantLessonPlan(params: {
   const clampedPeriods = Math.max(2, Math.min(6, periodCount));
 
   return {
+    id: id || newLessonPlanId(),
+    updatedAt: new Date().toISOString(),
     schoolName: schoolName || 'Vidya Mandir Public School',
     board,
     classLevel,

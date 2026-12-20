@@ -1,6 +1,33 @@
 import type { AISettings } from '../types/exam';
 
 export const AI_SETTINGS_STORAGE_KEY = 'prashnapatra_ai_settings_v1';
+export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+export const GEMINI_KEY_SETUP_URL = 'https://aistudio.google.com/app/apikey';
+
+export interface GeminiAttachment {
+  name?: string;
+  mimeType: string;
+  base64: string;
+}
+
+export class MissingGeminiKeyError extends Error {
+  readonly code = 'MISSING_API_KEY';
+
+  constructor(
+    message = 'Please add your free Google Gemini API key in Settings (1-min setup) to generate with AI.'
+  ) {
+    super(message);
+    this.name = 'MissingGeminiKeyError';
+  }
+}
+
+export function isMissingGeminiKeyError(err: unknown): boolean {
+  if (err instanceof MissingGeminiKeyError) return true;
+  if (err && typeof err === 'object' && 'code' in err && (err as { code?: string }).code === 'MISSING_API_KEY') {
+    return true;
+  }
+  return false;
+}
 
 const TABLE_SCHEMA = {
   type: 'object',
@@ -75,6 +102,7 @@ export const DAILY_UPDATE_SCAN_SCHEMA = {
 export interface GeminiDirectOptions {
   systemInstruction?: string;
   mimeType?: string;
+  attachments?: GeminiAttachment[];
   responseSchema?: Record<string, unknown>;
   temperature?: number;
   aiSettings?: AISettings;
@@ -85,7 +113,7 @@ function readStoredAiSettings(): AISettings {
     provider: 'gemini',
     apiKey: '',
     baseUrl: 'https://openrouter.ai/api/v1',
-    model: 'gemini-2.5-flash',
+    model: DEFAULT_GEMINI_MODEL,
   };
   try {
     const raw = localStorage.getItem(AI_SETTINGS_STORAGE_KEY);
@@ -106,10 +134,14 @@ export function getConfiguredApiKey(aiSettings?: AISettings): string {
   const settings = aiSettings ?? readStoredAiSettings();
   const userKey = (settings.apiKey || '').trim();
   if (userKey) return userKey;
-  if (settings.provider === 'gemini') {
+  if ((settings.provider || 'gemini') === 'gemini') {
     return getEnvGeminiKey();
   }
   return '';
+}
+
+export function hasConfiguredGeminiKey(aiSettings?: AISettings): boolean {
+  return Boolean(getConfiguredApiKey(aiSettings));
 }
 
 function extractJsonBlock(raw: string): string {
@@ -152,7 +184,15 @@ function extractErrorMessage(rawText: string, status: number, providerLabel: str
       typeof parsed.error === 'string'
         ? parsed.error
         : parsed.error?.message || parsed.message;
-    if (msg) return `${providerLabel} (${status}): ${msg}`;
+    if (msg) {
+      if (status === 400 && /api key/i.test(msg)) {
+        return 'Invalid Gemini API key. Please check your key in Settings and try again.';
+      }
+      if (status === 429) {
+        return 'Gemini rate limit reached. Wait a moment and try again.';
+      }
+      return `${providerLabel} (${status}): ${msg}`;
+    }
   } catch {
     // Non-JSON error body (e.g. HTML/text)
   }
@@ -180,8 +220,8 @@ function stripBase64DataUrl(
 }
 
 /**
- * Sends AI requests directly from the browser to Gemini (or user's OpenAI-compatible provider),
- * reading the API key from localStorage Settings or VITE_GEMINI_API_KEY without any /api/ backend routes.
+ * Sends BYOK requests directly from the browser to Google Gemini 2.5 Flash
+ * (or user's OpenAI-compatible provider), supporting multiple images/PDFs.
  */
 export async function callGeminiDirect<T = unknown>(
   prompt: string,
@@ -191,17 +231,35 @@ export async function callGeminiDirect<T = unknown>(
   const settings = options.aiSettings ?? readStoredAiSettings();
   const provider = settings.provider || 'gemini';
 
+  // Normalize single imageBase64 + multi-attachment array cleanly
+  const allAttachments: GeminiAttachment[] = [];
+  if (Array.isArray(options.attachments)) {
+    for (const att of options.attachments) {
+      if (att && att.base64 && att.base64.trim()) {
+        allAttachments.push(att);
+      }
+    }
+  }
+  if (imageBase64 && imageBase64.trim()) {
+    allAttachments.push({
+      mimeType: options.mimeType || 'image/jpeg',
+      base64: imageBase64,
+    });
+  }
+
   if (provider === 'openai') {
     const apiKey = (settings.apiKey || '').trim();
     if (!apiKey) {
-      throw new Error('Please enter an API key in AI Settings for your OpenAI-compatible provider.');
+      throw new MissingGeminiKeyError(
+        'Please enter your API key in Settings (or switch to Google Gemini for a free 1-min key).'
+      );
     }
     const baseUrl = (settings.baseUrl || 'https://api.openai.com/v1').trim().replace(/\/+$/, '');
     const model = (settings.model || 'gpt-4o-mini').trim();
 
     const userContent: Array<Record<string, unknown>> = [{ type: 'text', text: prompt }];
-    if (imageBase64 && imageBase64.trim()) {
-      const { cleanBase64, mimeType } = stripBase64DataUrl(imageBase64, options.mimeType);
+    for (const att of allAttachments) {
+      const { cleanBase64, mimeType } = stripBase64DataUrl(att.base64, att.mimeType);
       if (mimeType.startsWith('image/')) {
         userContent.push({
           type: 'image_url',
@@ -241,19 +299,17 @@ export async function callGeminiDirect<T = unknown>(
     return parseJsonSafely<T>(extractJsonBlock(content), 'AI JSON output');
   }
 
-  // Direct Google Gemini REST API call
+  // Direct Google Gemini REST API call (pure BYOK)
   const apiKey = getConfiguredApiKey(settings);
   if (!apiKey) {
-    throw new Error(
-      'No Gemini API key configured. Open AI Settings to paste your free Google AI Studio key, or use Instant Mode (no key required).'
-    );
+    throw new MissingGeminiKeyError();
   }
 
-  const chosenModel = (settings.model || '').trim() || 'gemini-2.5-flash';
+  const chosenModel = (settings.model || '').trim() || DEFAULT_GEMINI_MODEL;
   const parts: Array<Record<string, unknown>> = [];
 
-  if (imageBase64 && imageBase64.trim()) {
-    const { cleanBase64, mimeType } = stripBase64DataUrl(imageBase64, options.mimeType);
+  for (const att of allAttachments) {
+    const { cleanBase64, mimeType } = stripBase64DataUrl(att.base64, att.mimeType);
     parts.push({
       inline_data: {
         mime_type: mimeType,

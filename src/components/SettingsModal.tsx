@@ -16,6 +16,7 @@ import type { AISettings, AIProvider } from '../types/exam';
 import type { SupabaseConfig } from '../types/database';
 import type { SpotifySettings } from '../utils/spotifySearch';
 import { SUPABASE_SQL_SCHEMA, testSupabaseConnection } from '../db/supabaseSync';
+import { SpringPillTabs } from './SpringPillTabs';
 
 export type SettingsModalTab = 'ai' | 'cloud' | 'spotify';
 
@@ -35,6 +36,8 @@ interface SettingsModalProps {
   onImportBackup: (file: File) => void;
   savedPaperCount: number;
   savedQuestionCount: number;
+  confidentialMode?: boolean;
+  onToggleConfidentialMode?: (enabled: boolean) => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -53,6 +56,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onImportBackup,
   savedPaperCount,
   savedQuestionCount,
+  confidentialMode = false,
+  onToggleConfidentialMode,
 }) => {
   const [tab, setTab] = useState<SettingsModalTab>(initialTab);
   const [testingCloud, setTestingCloud] = useState(false);
@@ -133,74 +138,73 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#020617]/75 backdrop-blur-md p-4 no-print"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#04060B]/80 backdrop-blur-md p-4 no-print"
       role="dialog"
       aria-modal="true"
       aria-labelledby="settings-modal-title"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl bg-[#0F172A] text-slate-100 rounded-2xl shadow-[0_25px_60px_rgba(2,6,23,0.85)] border border-slate-800 overflow-hidden flex flex-col max-h-[90vh] animate-modal-in"
+        data-spotlight=""
+        className="spotlight-card w-full max-w-xl text-slate-100 rounded-2xl shadow-[0_25px_70px_-15px_rgba(0,0,0,0.85)] overflow-hidden flex flex-col max-h-[90vh] animate-modal-in"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-950/60">
+        <div className="relative z-10 flex items-center justify-between px-6 py-4 border-b border-white/[0.08] bg-[#070A11]/60">
           <div>
-            <h2 id="settings-modal-title" className="font-display text-base font-bold text-slate-100">
-              Settings &amp; Optional Sync
+            <h2 id="settings-modal-title" className="font-editorial text-2xl font-normal text-slate-50 leading-tight">
+              Settings &amp; Local Backup
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
-              Saved locally in your browser. Zero API key or cloud setup required.
+              Saved 100% locally in your browser. Bring your own free Gemini API key.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
             aria-label="Close settings"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="px-6 pt-4">
-          <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-950 border border-slate-800 rounded-xl">
-            <button
-              type="button"
-              onClick={() => setTab('ai')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all duration-200 ease-out whitespace-nowrap cursor-pointer active:scale-[0.98] ${
-                tab === 'ai'
-                  ? 'bg-[#4F46E5] text-white shadow-sm shadow-indigo-500/25'
-                  : 'text-slate-400 hover:text-slate-100'
-              }`}
-            >
-              <KeyRound className="w-3.5 h-3.5" />
-              AI Settings (Optional)
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab('spotify')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all duration-200 ease-out whitespace-nowrap cursor-pointer active:scale-[0.98] ${
-                tab === 'spotify'
-                  ? 'bg-[#4F46E5] text-white shadow-sm shadow-indigo-500/25'
-                  : 'text-slate-400 hover:text-slate-100'
-              }`}
-            >
-              <Music className="w-3.5 h-3.5" />
-              Focus Player (Spotify)
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab('cloud')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all duration-200 ease-out whitespace-nowrap cursor-pointer active:scale-[0.98] ${
-                tab === 'cloud'
-                  ? 'bg-[#4F46E5] text-white shadow-sm shadow-indigo-500/25'
-                  : 'text-slate-400 hover:text-slate-100'
-              }`}
-            >
-              <Cloud className="w-3.5 h-3.5" />
-              Backup &amp; Cloud Sync
-            </button>
-          </div>
+        <div className="relative z-10 px-6 pt-4">
+          <SpringPillTabs<SettingsModalTab>
+            ariaLabel="Settings section"
+            value={tab}
+            onChange={setTab}
+            className="rounded-xl"
+            tabClassName="px-3 py-1.5 text-xs rounded-lg"
+            items={[
+              {
+                id: 'ai',
+                label: (
+                  <>
+                    <KeyRound className="w-3.5 h-3.5" />
+                    <span>Gemini API Key</span>
+                  </>
+                ),
+              },
+              {
+                id: 'spotify',
+                label: (
+                  <>
+                    <Music className="w-3.5 h-3.5" />
+                    <span>Focus Player (Spotify)</span>
+                  </>
+                ),
+              },
+              {
+                id: 'cloud',
+                label: (
+                  <>
+                    <Cloud className="w-3.5 h-3.5" />
+                    <span>Backup &amp; Cloud Sync</span>
+                  </>
+                ),
+              },
+            ]}
+          />
         </div>
 
         <div className="px-6 py-5 overflow-y-auto studio-scroll space-y-5 flex-1">
@@ -209,16 +213,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <div className="text-xs text-slate-300 bg-slate-950/80 border border-slate-800 rounded-xl px-3.5 py-2.5 flex items-start justify-between gap-3">
                 <span>
                   {hasServerGeminiKey
-                    ? 'AI generation is ready out of the box here. Optionally enter your own key below to use a custom provider or model.'
-                    : 'Get a free API key from Google AI Studio if you want AI generation from chapter names, PDFs, or images.'}
+                    ? 'A Gemini API key is configured. Enter your own key below anytime to override it.'
+                    : 'Get a free Google Gemini API key (1-min setup) to power Exam Studio, Visual Lesson Planner, and Daily Update Photo Scanner.'}
                 </span>
                 <a
-                  href="https://aistudio.google.com/apikey"
+                  href="https://aistudio.google.com/app/apikey"
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-indigo-400 hover:text-indigo-300 hover:underline font-semibold whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1 accent-text hover:underline font-semibold whitespace-nowrap shrink-0"
                 >
-                  AI Studio
+                  Get Free Key
                   <ExternalLink className="w-3 h-3" />
                 </a>
               </div>
@@ -309,7 +313,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   className="w-full px-3 py-2 text-sm font-mono bg-slate-950 text-slate-100 placeholder:text-slate-400 border border-slate-800 rounded-xl focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
                 />
                 <p className="text-[11px] text-slate-400 mt-1">
-                  Default for Gemini: gemini-2.5-flash. Instant Zero-Key Mode works without any key.
+                  Default model: <code className="font-mono text-slate-200">gemini-2.5-flash</code> — calls Google Gemini directly from your browser.
                 </p>
               </div>
             </>
@@ -385,6 +389,35 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </>
           ) : (
             <>
+              {onToggleConfidentialMode && (
+                <div className="pb-4 border-b border-slate-800">
+                  <div className="flex items-center justify-between gap-4 p-3 rounded-xl bg-[#070A11]/80 border border-white/[0.08]">
+                    <div>
+                      <div className="text-xs font-semibold text-slate-100">
+                        🛡️ Confidential Exam Mode (Zero-Save)
+                      </div>
+                      <p className="text-[11px] text-slate-400 mt-0.5">
+                        Disables IndexedDB/localStorage auto-save for the active paper and auto-wipes it when the tab closes.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={confidentialMode}
+                      onClick={() => onToggleConfidentialMode(!confidentialMode)}
+                      className={`relative inline-flex h-5 w-9 shrink-0 rounded-full p-0.5 transition-colors duration-200 cursor-pointer ${
+                        confidentialMode ? 'bg-amber-500' : 'bg-slate-700'
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-4 w-4 rounded-full bg-white shadow-xs transition-transform duration-200 ${
+                          confidentialMode ? 'translate-x-4' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                </div>
+              )}
               <div className="space-y-2.5 pb-4 border-b border-slate-800">
                 <div className="flex items-center gap-2 text-sm font-semibold text-slate-100">
                   <Database className="w-4 h-4 text-indigo-400" />
@@ -549,7 +582,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-xs font-semibold text-white bg-[#4F46E5] hover:bg-indigo-500 shadow-lg shadow-indigo-500/25 rounded-xl transition-all duration-200 ease-out cursor-pointer active:scale-[0.98]"
+            className="px-4 py-2 text-xs font-semibold text-white accent-btn-primary rounded-xl cursor-pointer active:scale-[0.98]"
           >
             Done
           </button>

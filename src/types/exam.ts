@@ -1,9 +1,23 @@
 export type PaperLanguage = 'en' | 'hi' | 'mr' | 'bilingual';
 export type SecondaryLanguage = 'hi' | 'mr';
-export type EngineMode = 'instant' | 'ai';
-export type InstantSourceTab = 'bank' | 'notes' | 'manual';
 export type PreviewTab = 'paper' | 'answerKey';
 export type WorkspaceMode = 'exam' | 'lesson' | 'daily_update';
+
+export interface ReferenceSourceItem {
+  id: string;
+  kind: 'file_text' | 'file_image' | 'url';
+  name: string;
+  wordCount?: number;
+  pageCount?: number;
+  sizeBytes?: number;
+  extractedText?: string;
+  attachment?: {
+    name: string;
+    mimeType: string;
+    base64: string;
+  };
+  sourceUrl?: string;
+}
 
 export type BoardType =
   | 'CBSE'

@@ -24,6 +24,7 @@ import {
   type SpotifyEmbedTarget,
   type SpotifySettings,
 } from '../utils/spotifySearch';
+import { SpringPillTabs } from './SpringPillTabs';
 
 interface FloatingSpotifyPlayerProps {
   spotifySettings: SpotifySettings;
@@ -206,11 +207,14 @@ export const FloatingSpotifyPlayer: React.FC<FloatingSpotifyPlayerProps> = ({
 
       {/* Minimized Floating Dock Pill */}
       {isMinimized && (
-        <div className="flex items-center gap-2 pl-2.5 pr-1.5 py-1.5 rounded-full bg-slate-950/90 backdrop-blur-xl border border-white/10 shadow-[0_12px_32px_rgba(15,23,42,0.28)] text-xs text-slate-100 max-w-[310px] transition-all duration-200 ease-out animate-modal-in">
+        <div
+          data-spotlight=""
+          className="spotlight-card flex items-center gap-2 pl-2.5 pr-1.5 py-1.5 rounded-full shadow-[0_14px_34px_rgba(0,0,0,0.65)] text-xs text-slate-100 max-w-[310px] transition-all duration-200 ease-out animate-modal-in"
+        >
           <button
             type="button"
             onClick={() => setIsMinimized(false)}
-            className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer group"
+            className="relative z-10 flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer group"
             title="Open Focus Music Player & Search"
           >
             <span className="w-6 h-6 rounded-full bg-[#1DB954]/20 border border-[#1DB954]/45 flex items-center justify-center shrink-0">
@@ -226,7 +230,7 @@ export const FloatingSpotifyPlayer: React.FC<FloatingSpotifyPlayerProps> = ({
               type="button"
               onClick={handleToggleAudioPlay}
               aria-label={isAudioPlaying ? 'Pause music' : 'Play music'}
-              className="w-6 h-6 rounded-full bg-[#4F46E5] text-white flex items-center justify-center shrink-0 cursor-pointer hover:bg-[#4338CA] transition-all active:scale-[0.95]"
+              className="relative z-10 w-6 h-6 rounded-full accent-btn-primary text-white flex items-center justify-center shrink-0 cursor-pointer active:scale-[0.95]"
             >
               {isAudioPlaying ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
             </button>
@@ -236,7 +240,7 @@ export const FloatingSpotifyPlayer: React.FC<FloatingSpotifyPlayerProps> = ({
             type="button"
             onClick={() => setIsMinimized(false)}
             aria-label="Expand Focus Player"
-            className="w-6 h-6 rounded-full text-slate-400 hover:text-white hover:bg-white/10 flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+            className="relative z-10 w-6 h-6 rounded-full text-slate-400 hover:text-white hover:bg-white/10 flex items-center justify-center shrink-0 cursor-pointer transition-colors"
           >
             <ChevronUp className="w-3.5 h-3.5" />
           </button>
@@ -246,14 +250,15 @@ export const FloatingSpotifyPlayer: React.FC<FloatingSpotifyPlayerProps> = ({
       {/* Main Widget Panel — stays mounted off-screen when minimized so Spotify iframe never stops */}
       <div
         aria-hidden={isMinimized}
+        data-spotlight={isMinimized ? undefined : ''}
         className={
           isMinimized
             ? 'fixed -left-[9999px] bottom-0 w-[350px] opacity-0 pointer-events-none'
-            : 'w-[340px] sm:w-[375px] max-w-[calc(100vw-2rem)] bg-slate-950/90 backdrop-blur-xl border border-white/10 rounded-2xl shadow-[0_24px_48px_rgba(15,23,42,0.45)] overflow-hidden flex flex-col animate-modal-in'
+            : 'spotlight-card w-[340px] sm:w-[375px] max-w-[calc(100vw-2rem)] rounded-2xl shadow-[0_25px_70px_-15px_rgba(0,0,0,0.8)] overflow-hidden flex flex-col animate-modal-in'
         }
       >
         {/* Widget Header */}
-        <div className="px-3.5 py-2.5 border-b border-white/10 flex items-center justify-between gap-2 bg-slate-900/60">
+        <div className="relative z-10 px-3.5 py-2.5 border-b border-white/[0.08] flex items-center justify-between gap-2 bg-[#070A11]/60">
           <div className="flex items-center gap-2 min-w-0">
             <span className="w-6 h-6 rounded-lg bg-[#1DB954]/20 border border-[#1DB954]/40 flex items-center justify-center shrink-0">
               <Music className="w-3.5 h-3.5 text-[#1DB954]" />
@@ -424,32 +429,19 @@ export const FloatingSpotifyPlayer: React.FC<FloatingSpotifyPlayerProps> = ({
           </div>
 
           {/* Filter Pills */}
-          <div className="flex items-center gap-1.5">
-            {(
-              [
-                { id: 'all', label: 'All' },
-                { id: 'track', label: 'Tracks' },
-                { id: 'playlist', label: 'Playlists' },
-                { id: 'album', label: 'Albums' },
-              ] as const
-            ).map((pill) => {
-              const active = filterType === pill.id;
-              return (
-                <button
-                  key={pill.id}
-                  type="button"
-                  onClick={() => setFilterType(pill.id)}
-                  className={`px-2.5 py-1 text-[10.5px] font-medium rounded-lg transition-all duration-200 cursor-pointer active:scale-[0.98] ${
-                    active
-                      ? 'bg-[#4F46E5] text-white'
-                      : 'bg-slate-900/70 text-slate-400 border border-white/10 hover:text-white'
-                  }`}
-                >
-                  {pill.label}
-                </button>
-              );
-            })}
-          </div>
+          <SpringPillTabs<MusicSearchFilter>
+            ariaLabel="Music search category"
+            value={filterType}
+            onChange={setFilterType}
+            className="rounded-xl"
+            tabClassName="px-2.5 py-1 text-[10.5px] rounded-lg"
+            items={[
+              { id: 'all', label: 'All' },
+              { id: 'track', label: 'Tracks' },
+              { id: 'playlist', label: 'Playlists' },
+              { id: 'album', label: 'Albums' },
+            ]}
+          />
 
           {/* Search Feedback & Scrollable Results */}
           {searching && (

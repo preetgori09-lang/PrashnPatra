@@ -1,13 +1,17 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowRightCircle,
   BookOpen,
   Download,
+  ExternalLink,
   FileUp,
   Globe,
+  KeyRound,
+  Plus,
   Printer,
-  RefreshCw,
+  Save,
   Sparkles,
+  Trash2,
 } from 'lucide-react';
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
@@ -18,10 +22,15 @@ import {
   inferStreamForSubject,
 } from '../data/boards';
 import { SUBJECT_LIST } from '../data/localization';
+import {
+  deleteSavedLessonPlan,
+  getAllSavedLessonPlans,
+  upsertSavedLessonPlan,
+} from '../db/indexedDb';
 import type {
   AISettings,
   BoardType,
-  EngineMode,
+  ReferenceSourceItem,
   SubjectKey,
 } from '../types/exam';
 import type {
@@ -30,10 +39,24 @@ import type {
   LessonPlanState,
   LessonVisualBox,
 } from '../types/lessonPlan';
-import { extractReferenceFile } from '../utils/fileExtractor';
-import { callGeminiDirect } from '../utils/geminiDirect';
-import { buildInstantLessonPlan } from '../utils/lessonPlanGenerator';
+import {
+  createStableId,
+  extractedResultToSourceItem,
+  extractReferenceFile,
+  mergeReferenceSources,
+} from '../utils/fileExtractor';
+import { validateReferenceFile } from '../utils/fileGuardrails';
+import {
+  callGeminiDirect,
+  GEMINI_KEY_SETUP_URL,
+  isMissingGeminiKeyError,
+} from '../utils/geminiDirect';
+import { createStarterLessonPlan } from '../utils/lessonPlanGenerator';
 import { fetchReferenceFromUrl } from '../utils/webReferenceFetcher';
+import { PrivacyBlurOverlay } from './PrivacyBlurOverlay';
+import { ReferenceSourceChips } from './ReferenceSourceChips';
+
+const ACTIVE_LESSON_ID_KEY = 'prashnapatra_active_lesson_id_v1';
 
 interface LessonPlannerViewProps {
   initialSchoolName: string;
@@ -43,8 +66,11 @@ interface LessonPlannerViewProps {
   aiSettings: AISettings;
   hasServerGeminiKey: boolean;
   onOpenSettings: (tab?: 'ai' | 'cloud' | 'spotify') => void;
+  onRequireGeminiKey: () => void;
   onGenerateExamFromLesson: (plan: LessonPlanState) => void;
   onShowToast: (msg: string, tone?: 'neutral' | 'success' | 'error') => void;
+  privacyBlur?: boolean;
+  onTogglePrivacyBlur?: () => void;
 }
 
 const ConceptMindMapSvg: React.FC<{
@@ -426,10 +452,12 @@ export const LessonPlannerView: React.FC<LessonPlannerViewProps> = ({
   aiSettings,
   hasServerGeminiKey,
   onOpenSettings,
+  onRequireGeminiKey,
   onGenerateExamFromLesson,
   onShowToast,
+  privacyBlur = false,
+  onTogglePrivacyBlur,
 }) => {
-  const [engineMode, setEngineMode] = useState<EngineMode>('instant');
   const [schoolName, setSchoolName] = useState(initialSchoolName);
   const [board, setBoard] = useState<BoardType>(initialBoard);
   const [classLevel, setClassLevel] = useState<number>(initialClassLevel);
@@ -445,14 +473,17 @@ export const LessonPlannerView: React.FC<LessonPlannerViewProps> = ({
   const [periodDuration, setPeriodDuration] = useState<number>(40);
   const [teacherName, setTeacherName] = useState('Ms. Ananya Sharma');
   const [referenceNotes, setReferenceNotes] = useState('');
+  const [referenceSources, setReferenceSources] = useState<ReferenceSourceItem[]>([]);
   const [refUrl, setRefUrl] = useState('');
   const [fetchingUrl, setFetchingUrl] = useState(false);
   const [extractingFile, setExtractingFile] = useState(false);
   const [generatingAi, setGeneratingAi] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
+  const [savedPlans, setSavedPlans] = useState<LessonPlanState[]>([]);
+  const [lessonDbHydrated, setLessonDbHydrated] = useState(false);
 
   const [plan, setPlan] = useState<LessonPlanState>(() =>
-    buildInstantLessonPlan({
+    createStarterLessonPlan({
       schoolName: initialSchoolName,
       board: initialBoard,
       classLevel: initialClassLevel,
@@ -471,6 +502,159 @@ export const LessonPlannerView: React.FC<LessonPlannerViewProps> = ({
   );
 
   const pageRefs = useRef<Array<HTMLElement | null>>([]);
+  const lastSavedJsonRef = useRef<string>('');
+  const autoSaveTimerRef = useRef<number | null>(null);
+
+  const syncFormFromPlan = (p: LessonPlanState) => {
+    setSchoolName(p.schoolName);
+    setBoard(p.board);
+    setClassLevel(p.classLevel);
+    setSubject(p.subject);
+    setChapterTitle(p.chapterTitle);
+    setPeriodCount(p.periods.length || 4);
+    setPeriodDuration(p.periodDuration || 40);
+    setTeacherName(p.teacherName || 'Subject Teacher');
+    setReferenceNotes(p.referenceNotes || '');
+  };
+
+  // Hydrate saved lesson plans from IndexedDB once on mount
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const list = await getAllSavedLessonPlans();
+        if (!active) return;
+        setSavedPlans(list);
+        const storedId = localStorage.getItem(ACTIVE_LESSON_ID_KEY);
+        const match = storedId ? list.find((lp) => lp.id === storedId) : list[0];
+        if (match && match.id) {
+          lastSavedJsonRef.current = JSON.stringify(match);
+          setPlan(match);
+          syncFormFromPlan(match);
+        }
+      } catch {
+        // Safe in-memory fallback if IndexedDB is blocked
+      } finally {
+        if (active) setLessonDbHydrated(true);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Safe debounced auto-save for the exact active plan ID (never overwrites other saved plans)
+  useEffect(() => {
+    if (!lessonDbHydrated || !plan.id) return;
+    const serialized = JSON.stringify(plan);
+    if (serialized === lastSavedJsonRef.current) return;
+
+    if (autoSaveTimerRef.current) {
+      window.clearTimeout(autoSaveTimerRef.current);
+    }
+
+    const snapshotPlan = plan;
+    const snapshotSerialized = serialized;
+    autoSaveTimerRef.current = window.setTimeout(async () => {
+      try {
+        await upsertSavedLessonPlan(snapshotPlan);
+        lastSavedJsonRef.current = snapshotSerialized;
+        localStorage.setItem(ACTIVE_LESSON_ID_KEY, snapshotPlan.id);
+        const updated = await getAllSavedLessonPlans();
+        setSavedPlans(updated);
+      } catch {
+        // Silent quota fallback
+      }
+    }, 800);
+
+    return () => {
+      if (autoSaveTimerRef.current) {
+        window.clearTimeout(autoSaveTimerRef.current);
+      }
+    };
+  }, [plan, lessonDbHydrated]);
+
+  const handleSaveCurrentPlan = async () => {
+    if (autoSaveTimerRef.current) {
+      window.clearTimeout(autoSaveTimerRef.current);
+      autoSaveTimerRef.current = null;
+    }
+    try {
+      const toSave: LessonPlanState = {
+        ...plan,
+        schoolName,
+        board,
+        classLevel,
+        subject,
+        chapterTitle: chapterTitle.trim() || plan.chapterTitle,
+        teacherName,
+        periodDuration,
+        referenceNotes,
+        updatedAt: new Date().toISOString(),
+      };
+      const saved = await upsertSavedLessonPlan(toSave);
+      lastSavedJsonRef.current = JSON.stringify(saved);
+      localStorage.setItem(ACTIVE_LESSON_ID_KEY, saved.id);
+      setPlan(saved);
+      const list = await getAllSavedLessonPlans();
+      setSavedPlans(list);
+      onShowToast('Saved!', 'success');
+    } catch {
+      onShowToast('Could not save lesson plan to browser storage.', 'error');
+    }
+  };
+
+  const handleCreateNewPlan = () => {
+    if (autoSaveTimerRef.current) {
+      window.clearTimeout(autoSaveTimerRef.current);
+      autoSaveTimerRef.current = null;
+    }
+    const fresh = createStarterLessonPlan({
+      schoolName,
+      board,
+      classLevel,
+      subject,
+      chapterTitle: chapterTitle.trim() || 'New Chapter Lesson Plan',
+      periodCount,
+      duration: periodDuration,
+      teacherName,
+      referenceNotes: '',
+    });
+    lastSavedJsonRef.current = '';
+    setReferenceSources([]);
+    setReferenceNotes('');
+    setPlan(fresh);
+    localStorage.setItem(ACTIVE_LESSON_ID_KEY, fresh.id);
+    onShowToast('Created new lesson plan draft', 'success');
+  };
+
+  const handleLoadPlan = (selected: LessonPlanState) => {
+    if (autoSaveTimerRef.current) {
+      window.clearTimeout(autoSaveTimerRef.current);
+      autoSaveTimerRef.current = null;
+    }
+    lastSavedJsonRef.current = JSON.stringify(selected);
+    setPlan(selected);
+    syncFormFromPlan(selected);
+    localStorage.setItem(ACTIVE_LESSON_ID_KEY, selected.id);
+    onShowToast(`Loaded "${selected.chapterTitle}"`, 'success');
+  };
+
+  const handleDeletePlan = async (id: string) => {
+    try {
+      await deleteSavedLessonPlan(id);
+      const list = await getAllSavedLessonPlans();
+      setSavedPlans(list);
+      if (id === plan.id && list.length > 0) {
+        handleLoadPlan(list[0]);
+      } else if (id === plan.id) {
+        handleCreateNewPlan();
+      }
+      onShowToast('Deleted saved lesson plan');
+    } catch {
+      onShowToast('Could not delete lesson plan.', 'error');
+    }
+  };
 
   // Chunk periods across clean A4 pages:
   // Page 1: Header + Horizontal Timeline + SVG Mind Map + Period 1
@@ -496,78 +680,87 @@ export const LessonPlannerView: React.FC<LessonPlannerViewProps> = ({
     }
   }
 
-  const handleGenerateInstant = () => {
-    const next = buildInstantLessonPlan({
-      schoolName,
-      board,
-      classLevel,
-      subject,
-      chapterTitle,
-      periodCount,
-      duration: periodDuration,
-      teacherName,
-      referenceNotes,
-    });
-    setPlan(next);
-    onShowToast(`Generated ${next.periods.length}-period Visual Lesson Plan`, 'success');
-  };
-
   const handleGenerateAi = async () => {
-    if (!chapterTitle.trim()) return;
+    if (!hasConfiguredKey) {
+      onRequireGeminiKey();
+      return;
+    }
+    if (!chapterTitle.trim()) {
+      onShowToast('Please enter a Chapter / Unit Title first.', 'error');
+      return;
+    }
+
     setGeneratingAi(true);
     try {
       const subjectLabel = SUBJECT_LIST.find((s) => s.key === subject)?.label || subject;
+      const { combinedText, attachments } = mergeReferenceSources(
+        referenceSources,
+        referenceNotes,
+        22000
+      );
+
       const systemInstruction = `You are a senior Indian school curriculum designer. Return ONLY valid JSON with keys: "learningObjectives" (array of 3 strings), "teachingAids" (array of 3 strings), "differentiationNote" (string), "keyConcepts" (array of exactly 4 objects { "title": string, "subNodes": [string, string] }), and "periods" (array of ${periodCount} objects { "periodNumber": number, "title": string, "durationMinutes": number, "method": string, "objectives": [string], "teacherActivities": [string], "studentActivities": [string], "visualBox": { "kind": "blackboard"|"formula"|"t_account"|"schedule", "title": string, "lines": [string], "leftLabel": string, "rightLabel": string, "leftRows": [string], "rightRows": [string], "tableHeaders": [string], "tableRows": [[string]] }, "assessmentCheck": string, "homework": string }). For Accountancy use t_account or schedule visualBox; for Economics use formula or schedule visualBox.`;
 
-      const prompt = `Build a ${periodCount}-period (${periodDuration} min each) Lesson Plan for:
+      const prompt = `Build a ${periodCount}-period (${periodDuration} min each) Visual Lesson Plan for:
 Board: ${board}
 Class: ${classLevel}
 Subject: ${subjectLabel}
-Chapter: ${chapterTitle}
-${referenceNotes.trim() ? `Reference Material:\n${referenceNotes.slice(0, 6000)}` : ''}`;
+Chapter: ${chapterTitle.trim()}
+${attachments.length > 0 ? `Use ALL ${attachments.length} attached textbook page(s)/document(s) as primary reference material.` : ''}
+${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
 
-      const data = await callGeminiDirect<{
-        lessonPlan?: Partial<LessonPlanState>;
-      } & Partial<LessonPlanState>>(prompt, null, {
+      const data = await callGeminiDirect<
+        { lessonPlan?: Partial<LessonPlanState> } & Partial<LessonPlanState>
+      >(prompt, null, {
         systemInstruction,
+        attachments,
         aiSettings,
       });
 
       const lp = data.lessonPlan || data || {};
-      const fallback = buildInstantLessonPlan({
-        schoolName,
+      if (!Array.isArray(lp.periods) || lp.periods.length === 0) {
+        throw new Error('Gemini did not return period plans. Please try again with a clearer chapter title.');
+      }
+
+      const nextPlan: LessonPlanState = {
+        ...plan,
+        id: plan.id || createStableId('lesson'),
+        updatedAt: new Date().toISOString(),
+        schoolName: schoolName.trim() || plan.schoolName,
         board,
         classLevel,
         subject,
-        chapterTitle,
-        periodCount,
-        duration: periodDuration,
-        teacherName,
-        referenceNotes,
-      });
-
-      setPlan({
-        ...fallback,
+        chapterTitle: chapterTitle.trim(),
+        teacherName: teacherName.trim() || plan.teacherName,
+        periodDuration,
+        referenceNotes: combinedText || referenceNotes,
         learningObjectives:
           Array.isArray(lp.learningObjectives) && lp.learningObjectives.length > 0
-            ? lp.learningObjectives
-            : fallback.learningObjectives,
+            ? lp.learningObjectives.map(String)
+            : plan.learningObjectives,
         teachingAids:
           Array.isArray(lp.teachingAids) && lp.teachingAids.length > 0
-            ? lp.teachingAids
-            : fallback.teachingAids,
-        differentiationNote: lp.differentiationNote || fallback.differentiationNote,
+            ? lp.teachingAids.map(String)
+            : plan.teachingAids,
+        differentiationNote: lp.differentiationNote
+          ? String(lp.differentiationNote)
+          : plan.differentiationNote,
         keyConcepts:
           Array.isArray(lp.keyConcepts) && lp.keyConcepts.length > 0
             ? lp.keyConcepts
-            : fallback.keyConcepts,
-        periods:
-          Array.isArray(lp.periods) && lp.periods.length > 0 ? lp.periods : fallback.periods,
-      });
-      onShowToast('Generated AI Lesson Plan', 'success');
+            : plan.keyConcepts,
+        periods: lp.periods,
+      };
+
+      setPlan(nextPlan);
+      onShowToast(`Generated ${nextPlan.periods.length}-period Visual Lesson Plan`, 'success');
     } catch (err) {
+      if (isMissingGeminiKeyError(err)) {
+        onRequireGeminiKey();
+        return;
+      }
       onShowToast(
-        err instanceof Error ? err.message : 'Unable to generate AI lesson plan.',
+        err instanceof Error ? err.message : 'Unable to generate lesson plan with Gemini AI.',
         'error'
       );
     } finally {
@@ -575,32 +768,60 @@ ${referenceNotes.trim() ? `Reference Material:\n${referenceNotes.slice(0, 6000)}
     }
   };
 
-  const handleFileUpload = async (file: File) => {
+  const handleFilesUpload = async (fileList: FileList | File[]) => {
+    const files = Array.from(fileList || []);
+    if (files.length === 0) return;
+
     setExtractingFile(true);
+    const added: ReferenceSourceItem[] = [];
+    const errors: string[] = [];
+
     try {
-      const res = await extractReferenceFile(file);
-      if (res.extractedText) {
-        setReferenceNotes(res.extractedText.slice(0, 18000));
-        onShowToast(`Extracted text from ${res.fileName}`, 'success');
-      } else {
+      for (const file of files) {
+        try {
+          validateReferenceFile(file);
+          const res = await extractReferenceFile(file);
+          added.push(extractedResultToSourceItem(res));
+        } catch (err) {
+          errors.push(err instanceof Error ? err.message : `Failed to read "${file.name}".`);
+        }
+      }
+
+      if (added.length > 0) {
+        setReferenceSources((prev) => [...prev, ...added]);
+        const newWords = added.reduce((s, item) => s + (item.wordCount || 0), 0);
         onShowToast(
-          `Attached ${res.fileName} (image/scanned PDF). Paste key points or use AI Mode.`,
-          'neutral'
+          `Added ${added.length} file${added.length > 1 ? 's' : ''}${
+            newWords > 0 ? ` (${newWords.toLocaleString()} words)` : ''
+          }`,
+          'success'
         );
       }
-    } catch (err) {
-      onShowToast(err instanceof Error ? err.message : 'File extraction failed.', 'error');
+
+      if (errors.length > 0) {
+        onShowToast(errors[0], 'error');
+      }
     } finally {
       setExtractingFile(false);
     }
   };
 
   const handleFetchUrl = async () => {
+    if (!refUrl.trim()) return;
     setFetchingUrl(true);
     try {
       const result = await fetchReferenceFromUrl(refUrl);
-      setReferenceNotes(result.text);
-      onShowToast('Fetched clean chapter text from link', 'success');
+      const item: ReferenceSourceItem = {
+        id: createStableId('url'),
+        kind: 'url',
+        name: result.label,
+        wordCount: result.wordCount,
+        extractedText: result.text,
+        sourceUrl: result.sourceUrl,
+      };
+      setReferenceSources((prev) => [...prev, item]);
+      setRefUrl('');
+      onShowToast(`Added link ${result.label} (${result.wordCount.toLocaleString()} words)`, 'success');
     } catch (err) {
       onShowToast(err instanceof Error ? err.message : 'Failed to fetch link.', 'error');
     } finally {
@@ -658,12 +879,12 @@ ${referenceNotes.trim() ? `Reference Material:\n${referenceNotes.slice(0, 6000)}
   const hasConfiguredKey = Boolean(aiSettings.apiKey.trim()) || hasServerGeminiKey;
 
   return (
-    <main className="print-workspace max-w-[1600px] mx-auto rounded-2xl overflow-hidden border border-slate-800 shadow-[0_20px_50px_rgba(2,6,23,0.65)] flex flex-col lg:flex-row bg-[#0F172A]">
+    <main className="print-workspace max-w-[1600px] mx-auto rounded-2xl overflow-hidden border border-white/[0.08] shadow-[0_25px_70px_-15px_rgba(0,0,0,0.75)] flex flex-col lg:flex-row bg-[#0D121F]/85 backdrop-blur-xl">
       {/* Left Control Studio (38%) */}
-      <aside className="no-print w-full lg:w-[38%] lg:min-w-[370px] lg:max-w-[520px] bg-[#0B1120] border-b lg:border-b-0 lg:border-r border-slate-800 flex flex-col">
-        <div className="px-5 py-4 bg-slate-900/80 backdrop-blur-md border-b border-slate-800 flex items-center justify-between gap-3">
+      <aside className="no-print w-full lg:w-[38%] lg:min-w-[370px] lg:max-w-[520px] bg-[#070A11]/60 border-b lg:border-b-0 lg:border-r border-white/[0.08] flex flex-col">
+        <div className="px-5 py-4 bg-[#0D121F]/80 backdrop-blur-xl border-b border-white/[0.08] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <span className="w-7 h-7 rounded-lg bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center shrink-0">
+            <span className="w-7 h-7 rounded-lg bg-indigo-500/15 border border-indigo-400/30 flex items-center justify-center shrink-0">
               <BookOpen className="w-3.5 h-3.5 text-indigo-400" />
             </span>
             <div>
@@ -673,35 +894,31 @@ ${referenceNotes.trim() ? `Reference Material:\n${referenceNotes.slice(0, 6000)}
               <p className="text-[10.5px] text-slate-400">Visual mind map &amp; pacing sheets</p>
             </div>
           </div>
-          <div className="inline-flex items-center gap-1 p-1 bg-slate-950 border border-slate-800 rounded-xl">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
-              onClick={() => setEngineMode('instant')}
-              className={`px-2.5 py-1 text-[11px] font-semibold rounded-lg transition-all duration-200 ease-out cursor-pointer whitespace-nowrap shrink-0 active:scale-[0.98] ${
-                engineMode === 'instant'
-                  ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-500/25'
-                  : 'text-slate-400 hover:text-slate-100'
-              }`}
+              onClick={handleSaveCurrentPlan}
+              title="Save this lesson plan locally in IndexedDB"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-white accent-btn-primary rounded-lg cursor-pointer active:scale-[0.98]"
             >
-              Zero-Key
+              <Save className="w-3 h-3" />
+              Save
             </button>
             <button
               type="button"
-              onClick={() => setEngineMode('ai')}
-              className={`px-2.5 py-1 text-[11px] font-semibold rounded-lg transition-all duration-200 ease-out cursor-pointer whitespace-nowrap shrink-0 active:scale-[0.98] ${
-                engineMode === 'ai'
-                  ? 'bg-[#4F46E5] text-white shadow-sm shadow-indigo-500/25'
-                  : 'text-slate-400 hover:text-slate-100'
-              }`}
+              onClick={handleCreateNewPlan}
+              title="Create a new lesson plan draft with a fresh ID"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-slate-200 bg-slate-800 border border-slate-700 hover:bg-slate-700/80 rounded-lg cursor-pointer active:scale-[0.98]"
             >
-              AI Power
+              <Plus className="w-3 h-3" />
+              New
             </button>
           </div>
         </div>
 
         <div className="p-4 sm:p-5 space-y-4 overflow-y-auto studio-scroll">
           {/* Card 1: Chapter & Curriculum */}
-          <div className="studio-card rounded-2xl p-4 space-y-3.5">
+          <div data-spotlight="" className="studio-card rounded-2xl p-4 space-y-3.5">
             <div>
               <label className="block text-[11px] font-semibold text-slate-400 mb-1.5">
                 Chapter / Unit Title
@@ -711,7 +928,7 @@ ${referenceNotes.trim() ? `Reference Material:\n${referenceNotes.slice(0, 6000)}
                 value={chapterTitle}
                 onChange={(e) => setChapterTitle(e.target.value)}
                 placeholder="e.g., Accounting for Partnership, Money & Banking"
-                className="w-full px-3 py-2 text-xs bg-slate-950 text-slate-100 placeholder:text-slate-400 border border-slate-800 rounded-xl focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all"
+                className="w-full px-3 py-2 text-xs bg-[#070A11]/90 text-slate-100 placeholder:text-slate-500 border border-white/[0.08] rounded-xl focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all"
               />
               {(() => {
                 const curr = getCurriculumForSelection(board, classLevel, subject);
@@ -872,22 +1089,24 @@ ${referenceNotes.trim() ? `Reference Material:\n${referenceNotes.slice(0, 6000)}
             </div>
           </div>
 
-          {/* Card 2: Multi-Format File Upload + eBook/Web Link Import */}
-          <div className="studio-card rounded-2xl p-4 space-y-3">
+          {/* Card 2: Multi-Format File Upload + Multi-Link eBook Import */}
+          <div data-spotlight="" className="studio-card rounded-2xl p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold text-slate-100">
-                Reference Notes / Textbook Input
+                Reference Notes / Chapters (Multi)
               </span>
-              <label className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold text-indigo-300 bg-indigo-500/15 border border-indigo-500/30 rounded-lg hover:bg-indigo-500/25 cursor-pointer transition-colors whitespace-nowrap shrink-0">
+              <label className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold accent-badge border rounded-lg hover:opacity-90 cursor-pointer transition-opacity whitespace-nowrap shrink-0">
                 <FileUp className="w-3 h-3" />
-                {extractingFile ? 'Reading…' : 'Upload File'}
+                {extractingFile ? 'Reading…' : 'Upload Files'}
                 <input
                   type="file"
+                  multiple
                   accept=".pdf,.docx,.txt,.md,.jpg,.jpeg,.png,.webp"
                   className="hidden"
                   onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) handleFileUpload(f);
+                    if (e.target.files && e.target.files.length > 0) {
+                      handleFilesUpload(e.target.files);
+                    }
                     e.target.value = '';
                   }}
                 />
@@ -898,20 +1117,27 @@ ${referenceNotes.trim() ? `Reference Material:\n${referenceNotes.slice(0, 6000)}
               <div className="relative flex-1">
                 <Globe className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
-                  type="url"
+                  type="text"
+                  inputMode="url"
                   value={refUrl}
                   onChange={(e) => setRefUrl(e.target.value)}
-                  placeholder="Import eBook / Web Link (https://...)"
-                  className="w-full pl-8 pr-2.5 py-1.5 text-xs bg-slate-950 text-slate-100 placeholder:text-slate-400 border border-slate-800 rounded-xl focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && refUrl.trim()) {
+                      e.preventDefault();
+                      handleFetchUrl();
+                    }
+                  }}
+                  placeholder="Paste eBook / Web Link (auto https://)"
+                  className="w-full pl-8 pr-2.5 py-1.5 text-xs bg-slate-950 text-slate-100 placeholder:text-slate-400 border border-slate-800 rounded-xl accent-focus"
                 />
               </div>
               <button
                 type="button"
                 disabled={fetchingUrl || !refUrl.trim()}
                 onClick={handleFetchUrl}
-                className="px-3 py-1.5 text-xs font-semibold text-white bg-[#4F46E5] hover:bg-indigo-500 rounded-xl disabled:opacity-40 cursor-pointer whitespace-nowrap shrink-0 transition-all active:scale-[0.98]"
+                className="px-3 py-1.5 text-xs font-semibold text-white accent-btn-primary rounded-xl disabled:opacity-40 cursor-pointer whitespace-nowrap shrink-0 active:scale-[0.98]"
               >
-                {fetchingUrl ? 'Fetching…' : 'Fetch'}
+                {fetchingUrl ? 'Fetching…' : 'Add Link'}
               </button>
             </div>
 
@@ -922,85 +1148,162 @@ ${referenceNotes.trim() ? `Reference Material:\n${referenceNotes.slice(0, 6000)}
               </div>
             )}
 
+            <ReferenceSourceChips
+              items={referenceSources}
+              onRemove={(id) =>
+                setReferenceSources((prev) => prev.filter((item) => item.id !== id))
+              }
+              onClearAll={() => setReferenceSources([])}
+              compact
+            />
+
             <textarea
-              rows={4}
+              rows={3}
               value={referenceNotes}
               onChange={(e) => setReferenceNotes(e.target.value)}
-              placeholder="Optional: Paste chapter summary or upload .pdf / .docx / .txt / fetch eBook link above…"
-              className="w-full px-3 py-2 text-xs bg-slate-950 text-slate-100 placeholder:text-slate-400 border border-slate-800 rounded-xl focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+              placeholder="Optional: Paste extra notes (merged with uploaded files & links above)…"
+              className="w-full px-3 py-2 text-xs bg-slate-950 text-slate-100 placeholder:text-slate-400 border border-slate-800 rounded-xl accent-focus"
             />
           </div>
 
           {/* Card 3: Actions */}
-          <div className="studio-card rounded-2xl p-4 space-y-2.5">
-            {engineMode === 'ai' && !hasConfiguredKey && (
-              <p className="text-[11px] text-amber-200 bg-amber-950/40 border border-amber-500/30 rounded-xl px-3 py-2">
-                No AI key set.{' '}
-                <button
-                  type="button"
-                  onClick={() => onOpenSettings('ai')}
-                  className="underline font-semibold text-indigo-300 cursor-pointer"
-                >
-                  Open AI Settings
-                </button>{' '}
-                or switch to Zero-Key Mode.
-              </p>
-            )}
-
-            {engineMode === 'instant' ? (
-              <button
-                type="button"
-                onClick={handleGenerateInstant}
-                className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 shadow-lg shadow-emerald-600/20 rounded-xl transition-all duration-200 ease-out cursor-pointer active:scale-[0.98]"
-              >
-                <RefreshCw className="w-3.5 h-3.5" />
-                Generate Visual Lesson Plan (Zero-Key)
-              </button>
-            ) : (
-              <button
-                type="button"
-                disabled={generatingAi || !chapterTitle.trim()}
-                onClick={handleGenerateAi}
-                className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-semibold text-white bg-[#4F46E5] hover:bg-indigo-500 shadow-lg shadow-indigo-500/25 rounded-xl transition-all duration-200 ease-out disabled:opacity-40 cursor-pointer active:scale-[0.98]"
-              >
-                <Sparkles className={`w-3.5 h-3.5 ${generatingAi ? 'animate-spin' : ''}`} />
-                {generatingAi ? 'Generating AI Lesson Plan…' : 'Generate Lesson Plan with AI'}
-              </button>
+          <div data-spotlight="" className="studio-card rounded-2xl p-4 space-y-2.5">
+            {!hasConfiguredKey && (
+              <div className="text-[11px] text-amber-100 bg-amber-950/40 border border-amber-500/35 rounded-xl px-3 py-2.5 space-y-1.5">
+                <div className="font-semibold flex items-center gap-1.5">
+                  <KeyRound className="w-3.5 h-3.5 text-amber-400" />
+                  Get Free Gemini Key (1-Min Setup)
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={onRequireGeminiKey}
+                    className="px-2.5 py-1 text-[11px] font-semibold text-white accent-btn-primary rounded-lg cursor-pointer"
+                  >
+                    Enter Free Key
+                  </button>
+                  <a
+                    href={GEMINI_KEY_SETUP_URL}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-amber-200 hover:text-white underline font-medium"
+                  >
+                    Google AI Studio
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                </div>
+              </div>
             )}
 
             <button
               type="button"
-              onClick={() => onGenerateExamFromLesson(plan)}
-              className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-semibold text-slate-100 bg-slate-800/80 border border-slate-700 hover:border-indigo-500/50 hover:text-white rounded-xl transition-all duration-200 ease-out cursor-pointer active:scale-[0.98]"
+              disabled={generatingAi}
+              onClick={handleGenerateAi}
+              className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-semibold text-white accent-btn-primary rounded-xl disabled:opacity-40 cursor-pointer hover:-translate-y-0.5 active:scale-[0.98]"
             >
-              <ArrowRightCircle className="w-4 h-4 text-indigo-400" />
+              <Sparkles className={`w-3.5 h-3.5 ${generatingAi ? 'animate-spin' : ''}`} />
+              {generatingAi
+                ? 'Generating with Gemini AI…'
+                : 'Generate Lesson Plan with Gemini AI'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onGenerateExamFromLesson(plan)}
+              className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-semibold text-slate-100 bg-[#070A11]/85 border border-white/[0.08] hover:border-white/25 hover:text-white rounded-xl transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98]"
+            >
+              <ArrowRightCircle className="w-4 h-4 accent-text" />
               Generate Exam / Worksheet from This Lesson
             </button>
           </div>
+
+          {/* Saved Lesson Plans (Local IndexedDB) */}
+          {savedPlans.length > 0 && (
+            <div data-spotlight="" className="studio-card rounded-2xl p-4 space-y-2">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="font-semibold text-slate-200">
+                  Saved Lesson Plans ({savedPlans.length})
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onOpenSettings('ai')}
+                  className="text-slate-400 hover:text-slate-200 cursor-pointer"
+                >
+                  Key Settings
+                </button>
+              </div>
+              <div className="space-y-1.5 max-h-40 overflow-y-auto studio-scroll pr-1">
+                {savedPlans.map((lp) => {
+                  const isActive = lp.id === plan.id;
+                  return (
+                    <div
+                      key={lp.id}
+                      className={`flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border text-xs transition-colors ${
+                        isActive
+                          ? 'accent-badge font-semibold'
+                          : 'bg-slate-950/70 border-slate-800 text-slate-300 hover:border-slate-700'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => handleLoadPlan(lp)}
+                        className="text-left min-w-0 flex-1 cursor-pointer"
+                      >
+                        <div className="truncate">{lp.chapterTitle}</div>
+                        <div className="text-[10px] font-mono opacity-75">
+                          Class {lp.classLevel} · {lp.periods.length}P
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeletePlan(lp.id)}
+                        className="p-1 text-slate-400 hover:text-red-400 rounded cursor-pointer shrink-0"
+                        title="Delete saved lesson plan"
+                        aria-label={`Delete ${lp.chapterTitle}`}
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       </aside>
 
       {/* Right Multi-Page A4 Visual + Text Preview (62%) */}
-      <section className="print-preview-pane flex-1 min-w-0 desk-dot-grid flex flex-col">
+      <section className="print-preview-pane relative flex-1 min-w-0 desk-dot-grid flex flex-col">
+        <PrivacyBlurOverlay
+          active={privacyBlur}
+          onResume={() => onTogglePrivacyBlur?.()}
+        />
         {/* Paginated A4 Sheets with Floating Glass Action Dock */}
-        <div className="flex-1 overflow-auto studio-scroll px-3 sm:px-6 lg:px-8 pt-4 pb-10 flex flex-col items-center gap-8">
+        <div
+          className={`flex-1 overflow-auto studio-scroll px-3 sm:px-6 lg:px-8 pt-4 pb-10 flex flex-col items-center gap-8 transition-all duration-200 ${
+            privacyBlur ? 'blur-xl select-none pointer-events-none' : ''
+          }`}
+        >
           <div className="no-print sticky top-3 z-20 w-full max-w-[920px] -mb-2">
-            <div className="bg-slate-900/90 backdrop-blur-xl border border-slate-800 shadow-[0_12px_36px_rgba(2,6,23,0.65)] rounded-2xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2.5">
-              <div className="flex items-center gap-2 text-xs text-slate-300">
+            <div
+              data-spotlight=""
+              className="spotlight-card shadow-[0_14px_40px_rgba(0,0,0,0.7)] rounded-2xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2.5"
+            >
+              <div className="relative z-10 flex items-center gap-2 text-xs text-slate-300">
                 <span className="font-semibold text-slate-100">
                   {plan.periods.length}-Period Visual Lesson Plan
                 </span>
-                <span className="font-mono text-[10.5px] px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-indigo-300 tabular-nums">
+                <span className="font-mono text-[10.5px] px-2 py-0.5 rounded-md bg-[#070A11]/85 border border-white/[0.08] text-indigo-300 tabular-nums">
                   {pages.length} A4 Pages
                 </span>
               </div>
 
-              <div className="flex items-center gap-1.5 flex-wrap">
+              <div className="relative z-10 flex items-center gap-1.5 flex-wrap">
                 <button
                   type="button"
                   onClick={() => onGenerateExamFromLesson(plan)}
                   title="Convert this lesson plan into an Exam Question Paper"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-100 bg-slate-800/80 border border-slate-700 rounded-xl hover:bg-slate-800 hover:border-indigo-500/40 transition-all duration-200 ease-out cursor-pointer whitespace-nowrap shrink-0 active:scale-[0.98]"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-100 bg-[#070A11]/85 border border-white/[0.08] rounded-xl hover:bg-white/[0.06] hover:border-indigo-400/50 transition-all duration-200 ease-out cursor-pointer whitespace-nowrap shrink-0 hover:-translate-y-0.5 active:scale-[0.98]"
                 >
                   <ArrowRightCircle className="w-3.5 h-3.5 text-indigo-400" />
                   Create Exam
@@ -1011,7 +1314,7 @@ ${referenceNotes.trim() ? `Reference Material:\n${referenceNotes.slice(0, 6000)}
                   disabled={exportingPdf}
                   onClick={handleDownloadMultiPagePdf}
                   title="Download Multi-Page A4 PDF"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-xl transition-all duration-200 ease-out disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0 active:scale-[0.98]"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-xl transition-all duration-200 ease-out disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0 hover:-translate-y-0.5 active:scale-[0.98]"
                 >
                   <Download className="w-3.5 h-3.5" />
                   {exportingPdf ? 'Building PDF…' : 'Download PDF'}
@@ -1021,7 +1324,7 @@ ${referenceNotes.trim() ? `Reference Material:\n${referenceNotes.slice(0, 6000)}
                   type="button"
                   onClick={() => window.print()}
                   title="Print A4 Sheets"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#4F46E5] hover:bg-indigo-500 shadow-lg shadow-indigo-500/25 rounded-xl transition-all duration-200 ease-out cursor-pointer whitespace-nowrap shrink-0 active:scale-[0.98]"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white accent-btn-primary rounded-xl cursor-pointer whitespace-nowrap shrink-0 hover:-translate-y-0.5 active:scale-[0.98]"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   Print A4
@@ -1052,7 +1355,7 @@ ${referenceNotes.trim() ? `Reference Material:\n${referenceNotes.slice(0, 6000)}
                 ref={(el) => {
                   pageRefs.current[page.pageIndex] = el;
                 }}
-                className={`a4-sheet ${page.pageIndex > 0 ? 'print-page-break-before' : ''}`}
+                className={`a4-sheet sheet-scale-in ${page.pageIndex > 0 ? 'print-page-break-before' : ''}`}
                 style={{
                   backgroundColor: '#ffffff',
                   color: '#1e293b',

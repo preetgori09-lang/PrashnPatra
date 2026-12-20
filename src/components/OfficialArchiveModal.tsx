@@ -7,6 +7,7 @@ import {
 } from '../data/boards';
 import { PAPER_STRINGS } from '../data/localization';
 import type { BoardType, SubjectKey } from '../types/exam';
+import { SpringPillTabs } from './SpringPillTabs';
 
 interface OfficialArchiveModalProps {
   open: boolean;
@@ -39,25 +40,26 @@ export const OfficialArchiveModal: React.FC<OfficialArchiveModalProps> = ({
 
   return (
     <div
-      className="no-print fixed inset-0 z-50 flex items-center justify-center bg-[#020617]/75 backdrop-blur-md p-4"
+      className="no-print fixed inset-0 z-50 flex items-center justify-center bg-[#04060B]/80 backdrop-blur-md p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="official-archive-modal-title"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl bg-[#0F172A] text-slate-100 rounded-2xl shadow-[0_25px_60px_rgba(2,6,23,0.85)] border border-slate-800 overflow-hidden flex flex-col max-h-[88vh] animate-modal-in"
+        data-spotlight=""
+        className="spotlight-card w-full max-w-2xl text-slate-100 rounded-2xl shadow-[0_25px_70px_-15px_rgba(0,0,0,0.85)] overflow-hidden flex flex-col max-h-[88vh] animate-modal-in"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-6 py-4 border-b border-slate-800 bg-slate-950/60 flex items-center justify-between gap-4">
+        <div className="relative z-10 px-6 py-4 border-b border-white/[0.08] bg-[#070A11]/60 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-400/30 flex items-center justify-center shrink-0">
               <Globe className="w-4 h-4 text-indigo-400" />
             </div>
             <div className="min-w-0">
               <h2
                 id="official-archive-modal-title"
-                className="font-display text-base font-bold text-slate-100 truncate"
+                className="font-editorial text-2xl font-normal text-slate-50 truncate leading-tight"
               >
                 Official Board Books &amp; Past Papers Hub
               </h2>
@@ -70,14 +72,14 @@ export const OfficialArchiveModal: React.FC<OfficialArchiveModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer shrink-0 transition-colors"
+            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/[0.06] cursor-pointer shrink-0 transition-colors"
             aria-label="Close Official Hub"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto studio-scroll p-6 space-y-5">
+        <div className="relative z-10 flex-1 overflow-y-auto studio-scroll p-6 space-y-5">
           {/* Active Selection Prescribed Textbook Summary */}
           <div className="rounded-2xl bg-indigo-950/45 border border-indigo-500/30 p-4 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -85,7 +87,7 @@ export const OfficialArchiveModal: React.FC<OfficialArchiveModalProps> = ({
                 <BookOpen className="w-3.5 h-3.5" />
                 Active Selection · {activeBoard} · Class {activeClassLevel} · {subjectName}
               </span>
-              <span className="font-mono text-[11px] text-slate-400">
+              <span className="font-mono text-[11px] text-slate-400 tabular-nums">
                 {curriculum.chapters.length} syllabus units indexed
               </span>
             </div>
@@ -96,30 +98,20 @@ export const OfficialArchiveModal: React.FC<OfficialArchiveModalProps> = ({
           </div>
 
           {/* Category Filters */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(
-              [
-                { id: 'all', label: 'All Official Portals' },
-                { id: 'textbooks', label: 'Textbooks' },
-                { id: 'sample_papers', label: 'Sample & Past Papers' },
-                { id: 'question_bank', label: 'Question Banks' },
-                { id: 'portal', label: 'DIKSHA Portal' },
-              ] as const
-            ).map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => setFilter(f.id)}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-xl transition-all duration-200 cursor-pointer active:scale-[0.98] ${
-                  filter === f.id
-                    ? 'bg-[#4F46E5] text-white shadow-sm shadow-indigo-500/25'
-                    : 'bg-slate-950 text-slate-300 border border-slate-800 hover:text-white hover:border-slate-700'
-                }`}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
+          <SpringPillTabs<ArchiveFilter>
+            ariaLabel="Archive category filters"
+            value={filter}
+            onChange={setFilter}
+            className="rounded-xl"
+            tabClassName="px-3 py-1.5 text-xs rounded-lg"
+            items={[
+              { id: 'all', label: 'All Official Portals' },
+              { id: 'textbooks', label: 'Textbooks' },
+              { id: 'sample_papers', label: 'Sample & Past Papers' },
+              { id: 'question_bank', label: 'Question Banks' },
+              { id: 'portal', label: 'DIKSHA Portal' },
+            ]}
+          />
 
           {/* Official Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

@@ -161,29 +161,19 @@ export const CardsCascadeSection: React.FC<CardsCascadeSectionProps> = ({
     <section
       id="showcase"
       ref={sectionRef}
-      className="no-print relative bg-[#0B0F19] border-b border-white/[0.08] overflow-hidden"
+      className="no-print relative z-10 border-b border-white/[0.08] overflow-hidden"
     >
-      {/* Subtle radial light veil behind the fanned A4 cascade */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[900px] h-[520px] rounded-full opacity-25 blur-3xl"
-        style={{
-          background:
-            'radial-gradient(ellipse at center, rgba(79,70,229,0.28) 0%, rgba(5,150,105,0.16) 45%, transparent 72%)',
-        }}
-      />
-
       <div ref={pinRef} className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-12 py-20 lg:py-24">
         {/* Section Heading & Quick Selector */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
           <div className="max-w-2xl space-y-3">
-            <p className="text-xs font-medium tracking-wider text-[#EAB308] uppercase">
+            <p className="font-mono text-xs font-medium tracking-wider accent-text uppercase">
               A4 Print-Ready Formats
             </p>
-            <h2 className="font-display text-3xl sm:text-5xl font-bold tracking-tight text-[#F4F4F5]">
+            <h2 className="font-editorial text-4xl sm:text-5xl font-normal tracking-tight text-slate-50 leading-[1.06]">
               Four school-ready sheets, typeset in one workspace.
             </h2>
-            <p className="text-sm sm:text-base text-[#A1A1AA] leading-relaxed">
+            <p className="text-sm sm:text-base text-slate-400 leading-relaxed">
               Scroll to fan the A4 sheets, or select any sheet below to inspect and open that exact preset inside the studio.
             </p>
           </div>
@@ -191,7 +181,7 @@ export const CardsCascadeSection: React.FC<CardsCascadeSectionProps> = ({
           <button
             type="button"
             onClick={() => onSelectPreset(activeMeta.id)}
-            className="inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-[#EAB308] text-[#0A0A0B] font-semibold text-xs sm:text-sm hover:bg-yellow-400 transition-all duration-200 cursor-pointer whitespace-nowrap shrink-0 self-start lg:self-auto"
+            className="inline-flex items-center gap-2 px-5 py-3 rounded-xl accent-btn-primary text-white font-semibold text-xs sm:text-sm hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer whitespace-nowrap shrink-0 self-start lg:self-auto"
           >
             <span>{activeMeta.ctaLabel}</span>
             <ArrowDownRight className="w-4 h-4" />
@@ -200,7 +190,7 @@ export const CardsCascadeSection: React.FC<CardsCascadeSectionProps> = ({
 
         {/* Interactive Preset Switcher Bar */}
         <div
-          className="grid grid-cols-2 lg:grid-cols-4 gap-2 mb-10"
+          className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 mb-10"
           role="tablist"
           aria-label="Showcase A4 sheet presets"
         >
@@ -211,6 +201,7 @@ export const CardsCascadeSection: React.FC<CardsCascadeSectionProps> = ({
                 key={card.id}
                 type="button"
                 role="tab"
+                data-spotlight=""
                 aria-selected={isSelected}
                 onMouseEnter={() => setFocusedIndex(idx)}
                 onMouseLeave={() => setFocusedIndex(null)}
@@ -218,19 +209,19 @@ export const CardsCascadeSection: React.FC<CardsCascadeSectionProps> = ({
                   setSelectedIndex(idx);
                   onSelectPreset(card.id);
                 }}
-                className={`text-left px-3.5 py-2.5 rounded-xl border transition-all duration-200 cursor-pointer ${
+                className={`spotlight-card text-left px-3.5 py-2.5 rounded-xl transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer ${
                   isSelected
-                    ? 'bg-[#121826] border-[#EAB308]/70 text-[#F4F4F5]'
-                    : 'bg-[#0B0F19]/80 border-white/[0.08] text-[#A1A1AA] hover:border-white/20 hover:text-[#F4F4F5]'
+                    ? 'border-indigo-500/60 text-slate-50 shadow-md shadow-indigo-500/15'
+                    : 'text-slate-400 hover:text-slate-100'
                 }`}
               >
-                <div className="flex items-center justify-between text-[11px] font-medium tabular-nums mb-0.5">
-                  <span className={isSelected ? 'text-[#EAB308]' : 'text-[#71717A]'}>
+                <div className="relative z-10 flex items-center justify-between text-[11px] font-mono tabular-nums mb-0.5">
+                  <span className={isSelected ? 'text-indigo-300' : 'text-slate-500'}>
                     {card.indexLabel}.
                   </span>
-                  <span className="text-[10px] text-[#71717A]">Click to open</span>
+                  <span className="text-[10px] text-slate-500">Click to open</span>
                 </div>
-                <div className="text-xs font-semibold truncate">{card.title}</div>
+                <div className="relative z-10 text-xs font-semibold truncate">{card.title}</div>
               </button>
             );
           })}
@@ -257,9 +248,9 @@ export const CardsCascadeSection: React.FC<CardsCascadeSectionProps> = ({
                     setSelectedIndex(idx);
                     onSelectPreset(card.id);
                   }}
-                  className={`group w-full text-left rounded-xl bg-white text-[#1E293B] p-4 shadow-2xl border transition-all duration-300 ease-out cursor-pointer focus-visible:outline-2 focus-visible:outline-[#EAB308] ${
+                  className={`group w-full text-left rounded-xl bg-white text-[#1E293B] p-4 shadow-[0_25px_70px_-15px_rgba(0,0,0,0.75)] border transition-all duration-300 ease-out cursor-pointer focus-visible:outline-2 focus-visible:outline-[#6366F1] ${
                     isFront
-                      ? 'border-[#EAB308] -translate-y-3 scale-[1.03] shadow-[0_28px_60px_-15px_rgba(234,179,8,0.22)]'
+                      ? 'border-indigo-400 -translate-y-3 scale-[1.03]'
                       : 'border-slate-300 hover:-translate-y-2'
                   }`}
                 >
@@ -268,7 +259,7 @@ export const CardsCascadeSection: React.FC<CardsCascadeSectionProps> = ({
                     <span>
                       {card.indexLabel}. {card.subtitle}
                     </span>
-                    <span className="text-amber-700 group-hover:translate-x-0.5 transition-transform">
+                    <span className="text-indigo-700 group-hover:translate-x-0.5 transition-transform">
                       Use →
                     </span>
                   </div>

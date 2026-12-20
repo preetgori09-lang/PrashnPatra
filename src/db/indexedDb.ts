@@ -1,15 +1,18 @@
 import type { ExamPaperState, ExamQuestion, PaperLanguage, SubjectKey } from '../types/exam';
+import type { LessonPlanState } from '../types/lessonPlan';
 import type {
   DatabaseBackupPayload,
   SavedPaperRecord,
   SavedQuestionRecord,
 } from '../types/database';
+import { createStableId } from '../utils/fileExtractor';
 import { calculateTotalMarks } from '../utils/paperGenerator';
 
 const DB_NAME = 'prashnapatra_db';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE_PAPERS = 'saved_papers';
 const STORE_QUESTIONS = 'question_bank';
+const STORE_LESSON_PLANS = 'lesson_plans';
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -38,6 +41,10 @@ function openDatabase(): Promise<IDBDatabase> {
         qStore.createIndex('subject', 'subject', { unique: false });
         qStore.createIndex('classLevel', 'classLevel', { unique: false });
         qStore.createIndex('updatedAt', 'updatedAt', { unique: false });
+      }
+      if (!db.objectStoreNames.contains(STORE_LESSON_PLANS)) {
+        const lpStore = db.createObjectStore(STORE_LESSON_PLANS, { keyPath: 'id' });
+        lpStore.createIndex('updatedAt', 'updatedAt', { unique: false });
       }
     };
 
@@ -169,12 +176,41 @@ export async function deleteSavedPaper(id: string): Promise<void> {
 export async function duplicateSavedPaper(record: SavedPaperRecord): Promise<SavedPaperRecord> {
   const copy: SavedPaperRecord = {
     ...JSON.parse(JSON.stringify(record)),
-    id: `paper-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    id: createStableId('paper'),
     title: `${record.title} (Copy)`,
     updatedAt: new Date().toISOString(),
   };
   await upsertSavedPaper(copy);
   return copy;
+}
+
+// ==================== LESSON PLANS CRUD ====================
+
+export async function getAllSavedLessonPlans(): Promise<LessonPlanState[]> {
+  const db = await openDatabase();
+  const tx = db.transaction(STORE_LESSON_PLANS, 'readonly');
+  const items = await requestToPromise(
+    tx.objectStore(STORE_LESSON_PLANS).getAll() as IDBRequest<LessonPlanState[]>
+  );
+  return items.sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
+}
+
+export async function upsertSavedLessonPlan(plan: LessonPlanState): Promise<LessonPlanState> {
+  const db = await openDatabase();
+  const tx = db.transaction(STORE_LESSON_PLANS, 'readwrite');
+  const record: LessonPlanState = {
+    ...JSON.parse(JSON.stringify(plan)),
+    id: plan.id || createStableId('lesson'),
+    updatedAt: new Date().toISOString(),
+  };
+  await requestToPromise(tx.objectStore(STORE_LESSON_PLANS).put(record));
+  return record;
+}
+
+export async function deleteSavedLessonPlan(id: string): Promise<void> {
+  const db = await openDatabase();
+  const tx = db.transaction(STORE_LESSON_PLANS, 'readwrite');
+  await requestToPromise(tx.objectStore(STORE_LESSON_PLANS).delete(id));
 }
 
 // ==================== QUESTION BANK CRUD ====================

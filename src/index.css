@@ -3,7 +3,7 @@
 
 @theme {
   --font-display: "Plus Jakarta Sans", "Noto Sans Devanagari", system-ui, sans-serif;
-  --font-editorial: "Playfair Display", "Source Serif 4", "Noto Serif Devanagari", Georgia, serif;
+  --font-editorial: "Instrument Serif", "Source Serif 4", "Noto Serif Devanagari", Georgia, serif;
   --font-sans: "Plus Jakarta Sans", "Noto Sans Devanagari", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
   --font-serif-paper: "Source Serif 4", "Noto Serif Devanagari", Georgia, Cambria, serif;
@@ -12,13 +12,56 @@
 
 :root {
   color-scheme: dark;
-  --bg-studio: #090D16;
-  --bg-card: #0F172A;
+  --bg-studio: #070A11;
+  --bg-card: rgba(13, 18, 31, 0.85);
   --text-ink: #F1F5F9;
   --text-muted: #94A3B8;
-  --accent-indigo: #4F46E5;
+  --accent-primary: #4F46E5;
+  --accent-hover: #6366F1;
+  --accent-light: #A5B4FC;
+  --accent-glow: rgba(79, 70, 229, 0.34);
+  --accent-glow-strong: rgba(129, 140, 248, 0.85);
+  --accent-soft: rgba(79, 70, 229, 0.16);
+  --accent-border: rgba(99, 102, 241, 0.42);
+  --accent-veil: rgba(79, 70, 229, 0.24);
+  --accent-indigo: var(--accent-primary);
+  --accent-cobalt: var(--accent-hover);
   --accent-emerald: #059669;
-  --border-hairline: #1E293B;
+  --border-hairline: rgba(255, 255, 255, 0.08);
+}
+
+/* Dynamic Accent Color Utility Classes */
+.accent-btn-primary {
+  background-color: var(--accent-primary);
+  box-shadow: 0 10px 25px -5px var(--accent-glow);
+  transition: background-color 300ms ease, border-color 300ms ease, box-shadow 300ms ease, transform 200ms ease, opacity 200ms ease;
+}
+
+.accent-btn-primary:hover:not(:disabled) {
+  background-color: var(--accent-hover);
+}
+
+.accent-pill {
+  background-color: var(--accent-primary);
+  box-shadow: 0 2px 10px var(--accent-glow);
+}
+
+.accent-text {
+  color: var(--accent-light);
+  transition: color 300ms ease;
+}
+
+.accent-badge {
+  background-color: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent-light);
+  transition: background-color 300ms ease, border-color 300ms ease, color 300ms ease;
+}
+
+.accent-focus:focus {
+  outline: none;
+  border-color: var(--accent-hover);
+  box-shadow: 0 0 0 2px var(--accent-soft);
 }
 
 html,
@@ -26,7 +69,8 @@ body {
   font-family: var(--font-sans);
   background-color: var(--bg-studio);
   color: var(--text-ink);
-  overflow-x: hidden;
+  accent-color: var(--accent-primary);
+  overflow-x: clip;
 }
 
 .font-display {
@@ -39,13 +83,14 @@ body {
 
 .font-mono {
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .hero-h1 {
   font-family: var(--font-editorial);
-  font-size: clamp(2.5rem, 5vw, 4.4rem);
-  letter-spacing: -0.025em;
-  line-height: 1.07;
+  font-size: clamp(2.75rem, 5.4vw, 4.9rem);
+  letter-spacing: -0.02em;
+  line-height: 1.03;
   text-wrap: balance;
 }
 
@@ -57,20 +102,69 @@ body {
   font-family: var(--font-sans-paper);
 }
 
-/* Flagship Dark Midnight-Blue Linear / Vercel floating control card */
-.studio-card {
-  background-color: rgba(15, 23, 42, 0.9);
-  border: 1px solid rgba(99, 102, 241, 0.18);
+/* GetLayers / MotionSites Architectural Obsidian-Navy Glass Panel + Spotlight Border */
+.studio-card,
+.spotlight-card {
+  position: relative;
+  background-color: rgba(13, 18, 31, 0.85);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow:
-    0 8px 30px -4px rgba(2, 6, 23, 0.65),
-    0 1px 3px rgba(0, 0, 0, 0.4);
+    0 12px 36px -10px rgba(0, 0, 0, 0.68),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  transition: border-color 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Realistic Physical A4 Paper Desk dot-grid viewport on Midnight Navy */
+.studio-card::before,
+.spotlight-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    180px circle at var(--mouse-x, -240px) var(--mouse-y, -240px),
+    var(--accent-soft),
+    transparent 74%
+  );
+  opacity: var(--spotlight-opacity, 0);
+  transition: opacity 260ms cubic-bezier(0.22, 1, 0.36, 1), background 300ms ease;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.studio-card::after,
+.spotlight-card::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  padding: 1px;
+  border-radius: inherit;
+  background: radial-gradient(
+    180px circle at var(--mouse-x, -240px) var(--mouse-y, -240px),
+    var(--accent-glow-strong),
+    var(--accent-glow) 46%,
+    transparent 74%
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: var(--spotlight-opacity, 0);
+  transition: opacity 260ms cubic-bezier(0.22, 1, 0.36, 1), background 300ms ease;
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* Architectural Obsidian Paper Desk Stage */
 .desk-dot-grid {
-  background-color: #090D16;
-  background-image: radial-gradient(rgba(148, 163, 184, 0.12) 1px, transparent 1px);
-  background-size: 20px 20px;
+  background-color: #070A11;
+  background-image:
+    radial-gradient(ellipse 80% 55% at 50% 0%, var(--accent-soft), transparent 70%),
+    radial-gradient(rgba(148, 163, 184, 0.1) 1px, transparent 1px);
+  background-size: 100% 100%, 22px 22px;
 }
 
 /* Subtle architectural corner crop marks around the physical A4 paper (hidden on print) */
@@ -83,7 +177,7 @@ body {
   width: 14px;
   height: 14px;
   pointer-events: none;
-  border-color: rgba(148, 163, 184, 0.35);
+  border-color: rgba(148, 163, 184, 0.32);
 }
 
 /* GPU-accelerated ambient Light Veils (transform & opacity only) */
@@ -91,11 +185,11 @@ body {
   0%,
   100% {
     transform: translate3d(0, 0, 0) scale(1);
-    opacity: 0.42;
+    opacity: 0.34;
   }
   50% {
     transform: translate3d(3%, 2.5%, 0) scale(1.06);
-    opacity: 0.58;
+    opacity: 0.45;
   }
 }
 
@@ -103,11 +197,11 @@ body {
   0%,
   100% {
     transform: translate3d(0, 0, 0) scale(1.04);
-    opacity: 0.34;
+    opacity: 0.28;
   }
   50% {
     transform: translate3d(-3.5%, -2%, 0) scale(0.98);
-    opacity: 0.48;
+    opacity: 0.4;
   }
 }
 
@@ -125,6 +219,44 @@ body {
 .film-grain-overlay {
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
   background-size: 180px 180px;
+}
+
+/* Editorial Masked Line Reveal (MotionSites signature) */
+.mask-reveal-wrap {
+  overflow: hidden;
+  display: block;
+}
+
+@keyframes maskRevealUp {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 100%, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0%, 0);
+  }
+}
+
+.mask-reveal-line {
+  display: inline-block;
+  animation: maskRevealUp 650ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Subtle A4 Paper Stage Scale-In on Content Update */
+@keyframes sheetScaleIn {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.986) translate3d(0, 6px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+.sheet-scale-in {
+  animation: sheetScaleIn 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 /* 3D perspective stage for A4 Cards Cascade */
@@ -146,7 +278,7 @@ body {
 }
 
 .animate-modal-in {
-  animation: modalEnter 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: modalEnter 220ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 /* Skeleton shimmer loading bars */
@@ -162,9 +294,9 @@ body {
 .skeleton-shimmer {
   background: linear-gradient(
     90deg,
-    rgba(30, 41, 59, 0.65) 25%,
-    rgba(51, 65, 85, 0.95) 50%,
-    rgba(30, 41, 59, 0.65) 75%
+    rgba(13, 18, 31, 0.75) 25%,
+    var(--accent-soft) 50%,
+    rgba(13, 18, 31, 0.75) 75%
   );
   background-size: 200% 100%;
   animation: shimmerSweep 1.35s ease-in-out infinite;
@@ -174,19 +306,30 @@ body {
   .light-veil-indigo,
   .light-veil-emerald,
   .animate-modal-in,
-  .skeleton-shimmer {
+  .skeleton-shimmer,
+  .mask-reveal-line,
+  .sheet-scale-in {
     animation: none !important;
+  }
+
+  .studio-card::before,
+  .studio-card::after,
+  .spotlight-card::before,
+  .spotlight-card::after {
+    display: none !important;
   }
 }
 
 /* Bento card with subtle inner radial glow following mouse coordinates */
 .bento-card {
   position: relative;
-  background-color: #121826;
+  background-color: rgba(13, 18, 31, 0.85);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  transition: transform 300ms cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 300ms cubic-bezier(0.16, 1, 0.3, 1),
-    background-color 300ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 300ms cubic-bezier(0.22, 1, 0.36, 1);
   overflow: hidden;
 }
 
@@ -195,25 +338,25 @@ body {
   position: absolute;
   inset: 0;
   background: radial-gradient(
-    420px circle at var(--mouse-x, 50%) var(--mouse-y, 0%),
-    rgba(79, 70, 229, 0.14),
-    transparent 60%
+    360px circle at var(--mouse-x, 50%) var(--mouse-y, 0%),
+    var(--accent-soft),
+    transparent 62%
   );
   opacity: 0;
-  transition: opacity 300ms ease-out;
+  transition: opacity 280ms ease-out;
   pointer-events: none;
 }
 
 .bento-card:hover {
-  transform: translateY(-4px);
-  border-color: rgba(255, 255, 255, 0.18);
+  transform: translateY(-3px);
+  border-color: var(--accent-border);
 }
 
 .bento-card:hover::before {
   opacity: 1;
 }
 
-/* Authentic crisp white A4 exam sheet resting on the midnight-blue studio desk */
+/* Authentic crisp white A4 exam sheet resting on the obsidian studio desk */
 .a4-sheet {
   width: 210mm;
   max-width: 100%;
@@ -221,9 +364,9 @@ body {
   background-color: #FFFFFF;
   color: #0F172A;
   box-shadow:
-    0 25px 60px -12px rgba(2, 6, 23, 0.78),
-    0 8px 24px -4px rgba(2, 6, 23, 0.55),
-    0 0 0 1px rgba(148, 163, 184, 0.16);
+    0 25px 70px -15px rgba(0, 0, 0, 0.75),
+    0 8px 24px -4px rgba(0, 0, 0, 0.52),
+    0 0 0 1px rgba(255, 255, 255, 0.08);
 }
 
 .a4-inner-border {
@@ -242,14 +385,14 @@ body {
 }
 
 .exam-inline-editable:hover {
-  background-color: rgba(79, 70, 229, 0.08);
-  box-shadow: 0 0 0 1px rgba(79, 70, 229, 0.28);
+  background-color: var(--accent-soft);
+  box-shadow: 0 0 0 1px var(--accent-border);
 }
 
 .exam-inline-editable:focus {
   outline: none;
-  background-color: rgba(79, 70, 229, 0.08);
-  box-shadow: 0 0 0 1.5px rgba(79, 70, 229, 0.55);
+  background-color: var(--accent-soft);
+  box-shadow: 0 0 0 1.5px var(--accent-primary);
 }
 
 .studio-scroll::-webkit-scrollbar {
@@ -273,6 +416,199 @@ body {
 .devanagari-text {
   font-family: "Noto Serif Devanagari", "Source Serif 4", serif;
   line-height: 1.62;
+}
+
+/* =====================================================================
+   HARLOW & SONS — STAFFROOM WALK-IN & BONE-PAPER OVERVIEW SYSTEM
+   Strictly scoped via --u fluid scaling and .hw-* classes (no-print).
+   ===================================================================== */
+:root {
+  --hw-ink: #0F141E;
+  --hw-charcoal: #141821;
+  --hw-brass: #B8893A;
+  --hw-brass-hi: #D2A65A;
+  --hw-bone: #F1EEE8;
+  --hw-receipt: #F7F4ED;
+  --hw-lcd-bg: #8E9A84;
+  --hw-lcd-ink: #1B2418;
+  --u: calc(100vw / 1440);
+}
+
+@media (max-width: 1023px) {
+  :root {
+    --u: calc(100vw / 1000);
+  }
+}
+
+@media (max-width: 767px) {
+  :root {
+    --u: calc(100vw / 420);
+  }
+}
+
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+.lenis.lenis-stopped {
+  overflow: hidden;
+}
+
+.hw-display {
+  font-family: "Archivo", "Noto Sans Devanagari", system-ui, sans-serif;
+  font-variation-settings: "wdth" 125;
+  text-transform: uppercase;
+  letter-spacing: -0.02em;
+}
+
+.hw-serif {
+  font-family: "Instrument Serif", "Source Serif 4", Georgia, serif;
+}
+
+.hw-sans {
+  font-family: "Inter", "Plus Jakarta Sans", "Noto Sans Devanagari", system-ui, sans-serif;
+}
+
+.hw-mono {
+  font-family: "DM Mono", "JetBrains Mono", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.hw-deva {
+  font-family: "Noto Serif Devanagari", serif;
+}
+
+/* Fixed top navigation fluid padding */
+.hw-nav {
+  padding: calc(26 * var(--u)) calc(46 * var(--u));
+  transition: background-color 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (max-width: 767px) {
+  .hw-nav {
+    padding: calc(22 * var(--u)) calc(20 * var(--u));
+  }
+}
+
+/* Full-screen wipe overlay menu */
+.hw-wipe-menu {
+  clip-path: inset(0 0 100% 0);
+  transition: clip-path 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.hw-wipe-menu.hw-open {
+  clip-path: inset(0 0 0% 0);
+  pointer-events: auto;
+}
+
+.hw-wipe-link {
+  opacity: 0;
+  transform: translate3d(0, 28px, 0);
+  transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+    color 200ms ease;
+}
+
+.hw-wipe-menu.hw-open .hw-wipe-link {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+/* Pulsing scroll cue chevron */
+@keyframes hwChevronPulse {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.75;
+  }
+  50% {
+    transform: translate3d(0, 6px, 0);
+    opacity: 1;
+  }
+}
+
+.hw-chevron-pulse {
+  animation: hwChevronPulse 2s ease-in-out infinite;
+}
+
+/* Dark desk calculator shell + LCD display */
+.hw-calc-shell {
+  background: linear-gradient(180deg, #22252C 0%, #121419 100%);
+  box-shadow:
+    0 24px 48px -18px rgba(15, 20, 30, 0.52),
+    0 1px 0 rgba(255, 255, 255, 0.14) inset,
+    0 -2px 0 rgba(0, 0, 0, 0.45) inset;
+}
+
+.hw-calc-lcd {
+  background: linear-gradient(180deg, #98A48E 0%, #839079 100%);
+  color: #161E14;
+  box-shadow:
+    inset 0 2px 6px rgba(15, 24, 14, 0.38),
+    0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.hw-calc-slot {
+  background: #07090D;
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.9),
+    0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.hw-calc-key {
+  background: linear-gradient(180deg, #323640 0%, #20232B 100%);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.12) inset,
+    0 2px 3px rgba(0, 0, 0, 0.45);
+}
+
+/* Zig-zag bottom edge receipt paper */
+.hw-receipt-paper {
+  position: relative;
+  background-color: var(--hw-receipt);
+  color: #1A1E26;
+  box-shadow: 0 18px 34px -18px rgba(20, 24, 33, 0.32);
+  background-image: linear-gradient(
+    180deg,
+    rgba(20, 24, 33, 0.08) 0%,
+    rgba(20, 24, 33, 0.01) 14%,
+    transparent 35%
+  );
+}
+
+.hw-receipt-zigzag {
+  height: 12px;
+  width: 100%;
+  background:
+    linear-gradient(-45deg, transparent 50%, var(--hw-receipt) 50%) 0 0 / 12px 12px repeat-x,
+    linear-gradient(45deg, transparent 50%, var(--hw-receipt) 50%) 0 0 / 12px 12px repeat-x;
+}
+
+/* Subtle paper grain texture on bone-paper sheet */
+.hw-bone-grain {
+  background-color: var(--hw-bone);
+  background-image: radial-gradient(rgba(20, 24, 33, 0.035) 0.75px, transparent 0.75px);
+  background-size: 16px 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hw-chevron-pulse {
+    animation: none !important;
+  }
+  .hw-wipe-menu,
+  .hw-wipe-link {
+    transition-duration: 0.01ms !important;
+  }
 }
 
 /* =====================================================================

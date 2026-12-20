@@ -19,6 +19,7 @@ interface LibraryPanelProps {
   savedQuestions: SavedQuestionRecord[];
   activePaperId: string;
   onSaveCurrentPaper: () => void;
+  onCreateNewPaper?: () => void;
   onLoadPaper: (record: SavedPaperRecord) => void;
   onDuplicatePaper: (record: SavedPaperRecord) => void;
   onDeletePaper: (id: string) => void;
@@ -51,6 +52,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   savedQuestions,
   activePaperId,
   onSaveCurrentPaper,
+  onCreateNewPaper,
   onLoadPaper,
   onDuplicatePaper,
   onDeletePaper,
@@ -97,7 +99,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
   return (
     <div className="space-y-4">
       {/* Backup & Restore Toolbar */}
-      <div className="studio-card rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-2">
+      <div data-spotlight="" className="studio-card rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-2">
         <div className="text-xs text-slate-400 font-mono tabular-nums">
           {mode === 'papers'
             ? `${savedPapers.length} saved papers · IndexedDB`
@@ -134,7 +136,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
       </div>
 
       {/* Search & Filters */}
-      <div className="studio-card rounded-2xl p-3.5 space-y-2.5">
+      <div data-spotlight="" className="studio-card rounded-2xl p-3.5 space-y-2.5">
         <div className="relative">
           <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
@@ -146,14 +148,14 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                 ? 'Search saved papers by title, school, board…'
                 : 'Search questions, chapters, answers…'
             }
-            className="w-full pl-8 pr-3 py-2 text-xs bg-slate-950 text-slate-100 placeholder:text-slate-400 border border-slate-800 rounded-xl focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all duration-200"
+            className="w-full pl-8 pr-3 py-2 text-xs bg-[#070A11]/90 text-slate-100 placeholder:text-slate-500 border border-white/[0.08] rounded-xl focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all duration-200"
           />
         </div>
         <div className={`grid gap-2 ${mode === 'questions' ? 'grid-cols-3' : 'grid-cols-2'}`}>
           <select
             value={classFilter}
             onChange={(e) => setClassFilter(e.target.value)}
-            className="px-2.5 py-1.5 text-xs bg-slate-950 text-slate-100 border border-slate-800 rounded-xl focus:outline-none focus:border-indigo-500 transition-all duration-200 [color-scheme:dark]"
+            className="px-2.5 py-1.5 text-xs bg-[#070A11]/90 text-slate-100 border border-white/[0.08] rounded-xl focus:outline-none focus:border-indigo-500 transition-all duration-200 [color-scheme:dark]"
             aria-label="Filter by class"
           >
             <option value="all" className="bg-slate-950 text-slate-100">All Classes</option>
@@ -166,7 +168,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
           <select
             value={subjectFilter}
             onChange={(e) => setSubjectFilter(e.target.value)}
-            className="px-2.5 py-1.5 text-xs bg-slate-950 text-slate-100 border border-slate-800 rounded-xl focus:outline-none focus:border-indigo-500 transition-all duration-200 [color-scheme:dark]"
+            className="px-2.5 py-1.5 text-xs bg-[#070A11]/90 text-slate-100 border border-white/[0.08] rounded-xl focus:outline-none focus:border-indigo-500 transition-all duration-200 [color-scheme:dark]"
             aria-label="Filter by subject"
           >
             <option value="all" className="bg-slate-950 text-slate-100">All Subjects</option>
@@ -180,7 +182,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
             <select
               value={kindFilter}
               onChange={(e) => setKindFilter(e.target.value)}
-              className="px-2.5 py-1.5 text-xs bg-slate-950 text-slate-100 border border-slate-800 rounded-xl focus:outline-none focus:border-indigo-500 transition-all duration-200 [color-scheme:dark]"
+              className="px-2.5 py-1.5 text-xs bg-[#070A11]/90 text-slate-100 border border-white/[0.08] rounded-xl focus:outline-none focus:border-indigo-500 transition-all duration-200 [color-scheme:dark]"
               aria-label="Filter by type"
             >
               <option value="all" className="bg-slate-950 text-slate-100">All Types</option>
@@ -196,21 +198,34 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
 
       {mode === 'papers' ? (
         <div className="space-y-3">
-          <button
-            type="button"
-            onClick={onSaveCurrentPaper}
-            className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-semibold text-white bg-[#4F46E5] hover:bg-indigo-500 rounded-xl shadow-lg shadow-indigo-500/25 transition-all duration-200 ease-out active:scale-[0.98] cursor-pointer"
-          >
-            <Save className="w-3.5 h-3.5" />
-            Save Current Paper as New Snapshot
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onSaveCurrentPaper}
+              className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-semibold text-white accent-btn-primary rounded-xl active:scale-[0.98] cursor-pointer"
+            >
+              <Save className="w-3.5 h-3.5" />
+              Save Paper
+            </button>
+            {onCreateNewPaper && (
+              <button
+                type="button"
+                onClick={onCreateNewPaper}
+                title="Create a brand new exam paper with a fresh ID"
+                className="inline-flex items-center justify-center gap-1 px-3 py-2.5 text-xs font-semibold text-slate-100 bg-slate-800 border border-slate-700 hover:bg-slate-700/80 rounded-xl active:scale-[0.98] cursor-pointer whitespace-nowrap"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                New Paper
+              </button>
+            )}
+          </div>
 
           {filteredPapers.length === 0 ? (
             <div className="py-10 text-center text-xs text-slate-400 border border-dashed border-slate-800 bg-slate-900/50 rounded-2xl">
               No saved papers match your filter yet. Changes auto-save as you work.
             </div>
           ) : (
-            <div className="studio-card divide-y divide-slate-800 rounded-2xl overflow-hidden">
+            <div data-spotlight="" className="studio-card divide-y divide-white/[0.06] rounded-2xl overflow-hidden">
               {filteredPapers.map((p) => {
                 const isActive = p.id === activePaperId;
                 return (
@@ -286,7 +301,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
               No saved questions match your filters. Every generated or edited question saves here automatically.
             </div>
           ) : (
-            <div className="studio-card divide-y divide-slate-800 rounded-2xl overflow-hidden">
+            <div data-spotlight="" className="studio-card divide-y divide-white/[0.06] rounded-2xl overflow-hidden">
               {filteredQuestions.slice(0, 80).map((q) => (
                 <div key={q.id} className="p-3.5 hover:bg-slate-800/50 transition-colors">
                   <div className="text-[11px] text-slate-400 tabular-nums flex flex-wrap items-center gap-x-1.5">

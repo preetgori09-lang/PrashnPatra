@@ -1,5 +1,6 @@
 import type { AISettings } from '../types/exam';
-import { callGeminiDirect, DAILY_UPDATE_SCAN_SCHEMA } from './geminiDirect';
+import { validateHandwrittenPhotoFile } from './fileGuardrails';
+import { callGeminiDirect, DAILY_UPDATE_SCAN_SCHEMA, type GeminiAttachment } from './geminiDirect';
 
 export interface ScannedLectureRow {
   lecture: number;
@@ -88,13 +89,7 @@ async function decodeImageWithExifOrientation(
  * JPEG quality 0.88, honoring EXIF orientation) so uploads are fast and sharp.
  */
 export async function prepareHandwrittenImage(file: File): Promise<PreparedHandwrittenImage> {
-  if (!file.type.startsWith('image/') && !/\.(?:jpe?g|png|webp|heic|heif)$/i.test(file.name)) {
-    throw new Error('Please choose a valid photo (.jpg, .png, or .webp).');
-  }
-
-  if (file.size > 25 * 1024 * 1024) {
-    throw new Error('Image is larger than 25 MB. Please choose a smaller photo.');
-  }
+  validateHandwrittenPhotoFile(file);
 
   const decoded = await decodeImageWithExifOrientation(file);
   try {
@@ -135,42 +130,42 @@ export async function prepareHandwrittenImage(file: File): Promise<PreparedHandw
 }
 
 export async function scanHandwrittenDailyUpdate(params: {
-  base64: string;
-  mimeType: string;
+  attachments: GeminiAttachment[];
+  referenceText?: string;
   dateFormatted: string;
   dayLabel: string;
   timetableRows: Array<{ lecture: number; subject: string }>;
   aiSettings: AISettings;
 }): Promise<ScanHandwrittenResult> {
-  const { base64, mimeType, dateFormatted, dayLabel, timetableRows, aiSettings } = params;
+  const { attachments, referenceText, dateFormatted, dayLabel, timetableRows, aiSettings } = params;
 
   const scheduleList = timetableRows
     .map((r) => `Lecture ${r.lecture}: ${r.subject || '—'}`)
     .join('\n');
 
-  const systemInstruction = `You are an expert Indian school academic assistant transcribing a handwritten "Daily Class Updates" register table into clean structured JSON.
-Read the handwritten rows corresponding to Lectures 1 through 8. Use the provided subject list to align each row accurately. If a cell is empty, crossed out, or has a dash, output '—'. Never output random symbols or unreadable characters; if a word is unclear, infer the closest valid academic/textbook term for that subject.`;
+  const systemInstruction = `You are an expert Indian school academic assistant transcribing one or more handwritten "Daily Class Updates" register pages or notes into clean structured JSON.
+Read the rows corresponding to Lectures 1 through 8 across ALL attached pages/documents and merge them accurately. Use the provided subject list to align each row accurately. If a cell is empty, crossed out, or has a dash, output '—'. Never output random symbols or unreadable characters; if a word is unclear, infer the closest valid academic/textbook term for that subject.`;
 
-  const prompt = `Read the attached handwritten Daily Class Updates photo (${dayLabel ? `${dayLabel}, ` : ''}${dateFormatted || 'Today'}).
+  const prompt = `Read ALL attached Daily Class Updates photos/documents (${attachments.length} attachment${attachments.length === 1 ? '' : 's'}) for ${dayLabel ? `${dayLabel}, ` : ''}${dateFormatted || 'Today'}.
 
 Expected Timetable for Lectures 1 to 8:
 ${scheduleList}
-
+${referenceText && referenceText.trim() ? `\nExtracted Text / Notes from Uploaded Documents:\n"""\n${referenceText.trim().slice(0, 14000)}\n"""\n` : ''}
 Instructions:
-1. Read the handwritten rows corresponding to Lectures 1 through 8.
-2. Use the provided subject list above (Lecture 1–8) to align each row accurately, even if the handwritten column lines are slanted or tight.
+1. Combine information across all attached register pages and extracted text for Lectures 1 through 8.
+2. Use the provided subject list above (Lecture 1–8) to align each row accurately, even if the handwritten column lines are slanted or split across two pages.
 3. For each Lecture 1 to 8, extract:
    - lecture: integer 1 to 8
-   - topic: handwritten TOPIC text (or "—" if empty, crossed out, or dashed)
-   - classwork: handwritten CLASSWORK / ACTIVITIES text (or "—" if empty, crossed out, or dashed)
-   - practiceWork: handwritten PRACTICE WORK / HW text (or "—" if empty, crossed out, or dashed)
-4. If a cell is empty, crossed out, or has a dash, output '—'. Never output random symbols or unreadable characters; if a word is unclear, infer the closest valid academic/textbook term for that subject.`;
+   - topic: TOPIC text (or "—" if empty, crossed out, or dashed)
+   - classwork: CLASSWORK / ACTIVITIES text (or "—" if empty, crossed out, or dashed)
+   - practiceWork: PRACTICE WORK / HW text (or "—" if empty, crossed out, or dashed)
+4. If a cell is empty, crossed out, or has a dash, output '—'.`;
 
   const parsed = await callGeminiDirect<
     { rows?: Partial<ScannedLectureRow>[] } | Partial<ScannedLectureRow>[]
-  >(prompt, base64, {
+  >(prompt, null, {
     systemInstruction,
-    mimeType,
+    attachments,
     responseSchema: DAILY_UPDATE_SCAN_SCHEMA,
     temperature: 0.1,
     aiSettings,

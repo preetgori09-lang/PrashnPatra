@@ -10,7 +10,8 @@ import {
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
-import type { EngineMode, PaperLanguage } from '../types/exam';
+import type { PaperLanguage } from '../types/exam';
+import { SpringPillTabs } from './SpringPillTabs';
 
 interface HeroSectionProps {
   onJumpToStudio: () => void;
@@ -18,8 +19,6 @@ interface HeroSectionProps {
   onSelectLanguageAndOpen: (lang: PaperLanguage) => void;
   onSelectAccountancyPreset: () => void;
   onJumpToLessonPlanner: () => void;
-  engineMode: EngineMode;
-  onToggleEngineMode: (mode: EngineMode) => void;
   savedPaperCount: number;
   savedQuestionCount: number;
 }
@@ -120,8 +119,6 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   onSelectLanguageAndOpen,
   onSelectAccountancyPreset,
   onJumpToLessonPlanner,
-  engineMode,
-  onToggleEngineMode,
   savedPaperCount,
   savedQuestionCount,
 }) => {
@@ -186,77 +183,30 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
     <section
       id="overview"
       ref={heroRef}
-      className="no-print relative overflow-hidden bg-[#0B0F19] pt-20 pb-28 px-5 sm:px-8 lg:px-12 border-b border-white/[0.08]"
+      className="no-print relative overflow-hidden pt-20 pb-24 px-5 sm:px-8 lg:px-12 border-b border-white/[0.08]"
     >
-      {/* GPU-accelerated Ambient Light Veils (Indigo + Emerald + Subtle Amber) */}
-      <div
-        aria-hidden="true"
-        className="light-veil-indigo pointer-events-none absolute -top-36 -left-24 w-[760px] h-[560px] rounded-full blur-3xl"
-        style={{
-          background:
-            'radial-gradient(circle at 40% 40%, rgba(79, 70, 229, 0.28) 0%, rgba(49, 46, 129, 0.14) 45%, transparent 72%)',
-        }}
-      />
-      <div
-        aria-hidden="true"
-        className="light-veil-emerald pointer-events-none absolute -bottom-32 right-0 w-[720px] h-[540px] rounded-full blur-3xl"
-        style={{
-          background:
-            'radial-gradient(circle at 60% 50%, rgba(5, 150, 105, 0.22) 0%, rgba(234, 179, 8, 0.08) 45%, transparent 72%)',
-        }}
-      />
-      {/* Ultra-fine film grain */}
-      <div
-        aria-hidden="true"
-        className="film-grain-overlay pointer-events-none absolute inset-0 opacity-[0.04]"
-      />
-
       <div className="relative z-10 max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 items-center">
         {/* 60% Asymmetric Value Proposition with Kinetic Typography */}
         <div className="lg:col-span-7 space-y-7">
-          {/* Interactive Live Mode Switcher (Zero API Key Required • CBSE Classes 1–12) */}
+          {/* BYOK Gemini 2.5 Flash & Local Storage Indicator */}
           <div className="flex flex-wrap items-center gap-3">
-            <div
-              className="inline-flex items-center p-1 rounded-lg bg-[#121826]/90 border border-white/[0.1]"
-              role="group"
-              aria-label="Live engine quick selector"
-            >
-              <button
-                type="button"
-                onClick={() => onToggleEngineMode('instant')}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
-                  engineMode === 'instant'
-                    ? 'bg-[#EAB308] text-[#0A0A0B]'
-                    : 'text-[#A1A1AA] hover:text-[#F4F4F5]'
-                }`}
-              >
-                Zero API Key Required
-              </button>
-              <button
-                type="button"
-                onClick={() => onToggleEngineMode('ai')}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
-                  engineMode === 'ai'
-                    ? 'bg-[#EAB308] text-[#0A0A0B]'
-                    : 'text-[#A1A1AA] hover:text-[#F4F4F5]'
-                }`}
-              >
-                AI Mode · Gemini &amp; OpenAI
-              </button>
-            </div>
-            <span className="text-xs font-medium text-[#A1A1AA] tracking-wide">
-              CBSE Classes 1–12 · ICSE · Maharashtra State Board
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0D121F]/90 border border-white/[0.1] text-xs font-semibold text-slate-200">
+              <Sparkles className="w-3.5 h-3.5 accent-text" />
+              BYOK Gemini 2.5 Flash · 100% Local IndexedDB
+            </span>
+            <span className="font-mono text-[11px] font-medium text-slate-400 tracking-wide">
+              CBSE Classes 1–12 · ICSE · State Boards
             </span>
           </div>
 
           {/* Kinetic Display Headline */}
-          <h1 ref={headlineRef} className="hero-h1 font-bold text-[#F4F4F5]">
+          <h1 ref={headlineRef} className="hero-h1 font-normal text-slate-50">
             {HERO_HEADLINE_WORDS.map((word, idx) => (
               <React.Fragment key={`${word}-${idx}`}>
                 <span
                   className={`kinetic-word inline-block ${
                     word === 'PrashnPatra'
-                      ? 'text-[#EAB308]'
+                      ? 'italic accent-text'
                       : word === '30' || word === 'Seconds'
                         ? 'text-white'
                         : ''
@@ -270,15 +220,15 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           </h1>
 
           <div ref={subCopyRef} className="space-y-7">
-            <p className="text-base sm:text-lg text-[#A1A1AA] leading-relaxed max-w-2xl">
-              Craft authentic CBSE, ICSE, and State Board question papers (including Class 11–12 Accountancy &amp; Economics), upload PDFs, DOCX, or NCERT eBook links, and generate multi-page visual lesson plans—working immediately offline with zero keys required.
+            <p className="text-base sm:text-lg text-slate-400 leading-relaxed max-w-2xl">
+              Craft authentic CBSE, ICSE, and State Board question papers, upload multiple PDFs, DOCX, images, or NCERT eBook links, and generate multi-page visual lesson plans — powered by your own free Google Gemini 2.5 Flash API key with 100% browser-local storage.
             </p>
 
-            <div className="flex flex-wrap items-center gap-4 pt-1">
+            <div className="flex flex-wrap items-center gap-3.5 pt-1">
               <button
                 type="button"
                 onClick={onJumpToStudio}
-                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-lg bg-[#EAB308] text-[#0A0A0B] font-semibold text-sm hover:bg-yellow-400 transition-all duration-300 ease-out hover:-translate-y-0.5 cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl accent-btn-primary text-white font-semibold text-sm hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer whitespace-nowrap"
               >
                 <span>Launch Exam &amp; Lesson Studio</span>
                 <ArrowDown className="w-4 h-4" />
@@ -286,65 +236,63 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 
               <button
                 type="button"
+                data-spotlight=""
                 onClick={onJumpToLessonPlanner}
-                className="inline-flex items-center gap-2 px-5 py-3.5 rounded-lg border border-white/[0.14] text-[#F4F4F5] font-medium text-sm hover:border-white/30 hover:bg-white/[0.04] transition-all duration-300 ease-out cursor-pointer whitespace-nowrap"
+                className="spotlight-card inline-flex items-center gap-2 px-5 py-3.5 rounded-xl text-slate-100 font-medium text-sm transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer whitespace-nowrap"
               >
-                <BookOpen className="w-4 h-4 text-[#EAB308]" />
-                <span>Visual Lesson Planner</span>
+                <BookOpen className="w-4 h-4 accent-text relative z-10" />
+                <span className="relative z-10">Visual Lesson Planner</span>
               </button>
 
               <button
                 type="button"
                 onClick={onJumpToLibrary}
-                className="text-sm font-medium text-[#A1A1AA] hover:text-[#F4F4F5] underline-offset-4 hover:underline transition-colors cursor-pointer whitespace-nowrap px-2 py-2"
+                className="text-sm font-medium text-slate-400 hover:text-white underline-offset-4 hover:underline transition-all duration-200 active:scale-[0.98] cursor-pointer whitespace-nowrap px-2 py-2"
               >
-                Saved Library ({savedPaperCount})
+                Saved Library (<span className="font-mono">{savedPaperCount}</span>)
               </button>
             </div>
 
-            <div className="pt-4 border-t border-white/[0.08] flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[#A1A1AA] tabular-nums">
+            <div className="pt-4 border-t border-white/[0.08] flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-400 tabular-nums">
               <span>English, हिंदी, मराठी &amp; Bilingual</span>
               <span aria-hidden="true">·</span>
               <span>PDF, DOCX, Image &amp; eBook URL Import</span>
               <span aria-hidden="true">·</span>
-              <span>{savedPaperCount} saved papers</span>
+              <span>
+                <span className="font-mono text-slate-300">{savedPaperCount}</span> saved papers
+              </span>
               <span aria-hidden="true">·</span>
-              <span>{savedQuestionCount} questions in bank</span>
+              <span>
+                <span className="font-mono text-slate-300">{savedQuestionCount}</span> questions in bank
+              </span>
             </div>
           </div>
         </div>
 
         {/* 40% Interactive Live Mini Exam Paper Preview */}
         <div className="lg:col-span-5">
-          <div className="rounded-2xl bg-[#121826]/90 backdrop-blur-md border border-white/[0.1] p-4 sm:p-5 transition-all duration-300 ease-out hover:border-white/20 shadow-2xl">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-              <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#0B0F19] border border-white/[0.08]">
-                {(
-                  [
-                    { id: 'en', label: 'EN' },
-                    { id: 'hi', label: 'हिंदी' },
-                    { id: 'mr', label: 'मराठी' },
-                    { id: 'cbse12', label: 'XII Acc' },
-                  ] as const
-                ).map((l) => (
-                  <button
-                    key={l.id}
-                    type="button"
-                    onClick={() => setPreviewLang(l.id)}
-                    className={`px-2.5 py-1 text-xs font-medium rounded-md transition-all duration-200 cursor-pointer whitespace-nowrap ${
-                      previewLang === l.id
-                        ? 'bg-[#EAB308] text-[#0A0A0B]'
-                        : 'text-[#A1A1AA] hover:text-[#F4F4F5]'
-                    }`}
-                  >
-                    {l.label}
-                  </button>
-                ))}
-              </div>
+          <div
+            data-spotlight=""
+            className="spotlight-card rounded-2xl p-4 sm:p-5 transition-all duration-300 ease-out"
+          >
+            <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 mb-4">
+              <SpringPillTabs<HeroPreviewKey>
+                ariaLabel="Hero preview language"
+                value={previewLang}
+                onChange={setPreviewLang}
+                className="rounded-xl"
+                tabClassName="px-2.5 py-1 text-xs rounded-lg"
+                items={[
+                  { id: 'en', label: 'EN' },
+                  { id: 'hi', label: 'हिंदी' },
+                  { id: 'mr', label: 'मराठी' },
+                  { id: 'cbse12', label: 'XII Acc' },
+                ]}
+              />
               <button
                 type="button"
                 onClick={handleUseInStudio}
-                className="text-xs font-medium text-[#EAB308] hover:underline whitespace-nowrap cursor-pointer"
+                className="text-xs font-semibold text-indigo-300 hover:text-indigo-200 hover:underline whitespace-nowrap cursor-pointer transition-colors"
               >
                 Use in Studio →
               </button>
@@ -446,18 +394,18 @@ export const BentoFeatures: React.FC<BentoFeaturesProps> = ({
   return (
     <section
       id="capabilities"
-      className="no-print py-24 px-5 sm:px-8 lg:px-12 border-b border-white/[0.08] bg-[#0B0F19]"
+      className="no-print relative z-10 py-20 px-5 sm:px-8 lg:px-12 border-b border-white/[0.08]"
     >
       <div className="max-w-7xl mx-auto">
         <div className="max-w-2xl mb-14 space-y-3">
-          <p className="text-xs font-medium tracking-wider text-[#EAB308] uppercase">
+          <p className="font-mono text-xs font-medium tracking-wider accent-text uppercase">
             Built for Classroom Speed
           </p>
-          <h2 className="font-display text-3xl sm:text-5xl font-bold tracking-tight text-[#F4F4F5]">
+          <h2 className="font-editorial text-4xl sm:text-5xl font-normal tracking-tight text-slate-50 leading-[1.06]">
             Everything a department needs on exam week.
           </h2>
-          <p className="text-base text-[#A1A1AA] leading-relaxed">
-            Engineered around Indian school timetables from Class 1 through Class 12 Commerce &amp; Science—without locking teachers behind paid API walls.
+          <p className="text-base text-slate-400 leading-relaxed">
+            Engineered around Indian school timetables from Class 1 through Class 12 Commerce &amp; Science — powered by your own free Gemini 2.5 Flash key with zero subscriptions.
           </p>
         </div>
 
@@ -465,26 +413,27 @@ export const BentoFeatures: React.FC<BentoFeaturesProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {/* Card 1 — Wide (col-span-2) */}
           <div
+            data-spotlight=""
             onMouseMove={handleBentoMouseMove}
-            className="bento-card rounded-2xl p-8 lg:col-span-2 flex flex-col justify-between min-h-[250px]"
+            className="bento-card spotlight-card rounded-2xl p-8 lg:col-span-2 flex flex-col justify-between min-h-[250px]"
           >
-            <div>
-              <FileText className="w-5 h-5 text-[#EAB308] mb-5" />
-              <h3 className="font-display text-2xl font-bold text-[#F4F4F5] mb-3">
+            <div className="relative z-10">
+              <FileText className="w-5 h-5 text-indigo-400 mb-5" />
+              <h3 className="font-display text-2xl font-bold text-slate-100 mb-3">
                 CBSE Classes 1–12 + Accountancy &amp; Economics Tables
               </h3>
-              <p className="text-sm sm:text-[15px] text-[#A1A1AA] leading-relaxed max-w-xl">
+              <p className="text-sm sm:text-[15px] text-slate-400 leading-relaxed max-w-xl">
                 Includes full 80-mark CBSE Class 11–12 Accountancy &amp; Economics banks with Assertion–Reason, Case-Based questions, 6M internal OR choices, and bordered Journal Entries, T-Accounts, Balance Sheets, and Economics schedules.
               </p>
             </div>
-            <div className="pt-6 mt-6 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-4 text-xs">
-              <span className="text-[#A1A1AA]">
+            <div className="relative z-10 pt-6 mt-6 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-4 text-xs">
+              <span className="text-slate-400">
                 Upload .pdf, .docx, .txt, images or fetch eBook links
               </span>
               <button
                 type="button"
                 onClick={onJumpToStudio}
-                className="text-[#EAB308] font-medium hover:underline cursor-pointer"
+                className="text-indigo-300 hover:text-indigo-200 font-semibold hover:underline cursor-pointer"
               >
                 Launch Exam Studio →
               </button>
@@ -493,42 +442,44 @@ export const BentoFeatures: React.FC<BentoFeaturesProps> = ({
 
           {/* Card 2 — Narrow (col-span-1) */}
           <div
+            data-spotlight=""
             onMouseMove={handleBentoMouseMove}
-            className="bento-card rounded-2xl p-8 flex flex-col justify-between min-h-[250px]"
+            className="bento-card spotlight-card rounded-2xl p-8 flex flex-col justify-between min-h-[250px]"
           >
-            <div>
-              <Languages className="w-5 h-5 text-[#EAB308] mb-5" />
-              <h3 className="font-display text-xl font-bold text-[#F4F4F5] mb-3">
+            <div className="relative z-10">
+              <Languages className="w-5 h-5 text-indigo-400 mb-5" />
+              <h3 className="font-display text-xl font-bold text-slate-100 mb-3">
                 English, हिंदी, मराठी &amp; Bilingual
               </h3>
-              <p className="text-sm text-[#A1A1AA] leading-relaxed">
+              <p className="text-sm text-slate-400 leading-relaxed">
                 Authentic Noto Serif Devanagari rendering for headers, general instructions, section names, options (अ, ब, क, ड), and internal choices (अथवा / किंवा).
               </p>
             </div>
-            <div className="pt-6 mt-6 border-t border-white/[0.08] text-xs text-[#A1A1AA]">
+            <div className="relative z-10 pt-6 mt-6 border-t border-white/[0.08] text-xs text-slate-400">
               Switch languages live in 1 click
             </div>
           </div>
 
           {/* Card 3 — Narrow (col-span-1) */}
           <div
+            data-spotlight=""
             onMouseMove={handleBentoMouseMove}
-            className="bento-card rounded-2xl p-8 flex flex-col justify-between min-h-[250px]"
+            className="bento-card spotlight-card rounded-2xl p-8 flex flex-col justify-between min-h-[250px]"
           >
-            <div>
-              <BookOpen className="w-5 h-5 text-[#EAB308] mb-5" />
-              <h3 className="font-display text-xl font-bold text-[#F4F4F5] mb-3">
+            <div className="relative z-10">
+              <BookOpen className="w-5 h-5 text-indigo-400 mb-5" />
+              <h3 className="font-display text-xl font-bold text-slate-100 mb-3">
                 Visual Multi-Page Lesson Planner
               </h3>
-              <p className="text-sm text-[#A1A1AA] leading-relaxed">
+              <p className="text-sm text-slate-400 leading-relaxed">
                 Generate period-by-period timelines, SVG concept mind maps, T-Account/formula blackboard boxes, and HOD sign-off sheets—plus convert any lesson straight into a worksheet.
               </p>
             </div>
-            <div className="pt-6 mt-6 border-t border-white/[0.08] text-xs">
+            <div className="relative z-10 pt-6 mt-6 border-t border-white/[0.08] text-xs">
               <button
                 type="button"
                 onClick={onJumpToLessonPlanner}
-                className="text-[#EAB308] font-medium hover:underline cursor-pointer"
+                className="text-indigo-300 hover:text-indigo-200 font-semibold hover:underline cursor-pointer"
               >
                 Open Lesson Planner →
               </button>
@@ -537,26 +488,27 @@ export const BentoFeatures: React.FC<BentoFeaturesProps> = ({
 
           {/* Card 4 — Wide (col-span-2) */}
           <div
+            data-spotlight=""
             onMouseMove={handleBentoMouseMove}
-            className="bento-card rounded-2xl p-8 lg:col-span-2 flex flex-col justify-between min-h-[250px]"
+            className="bento-card spotlight-card rounded-2xl p-8 lg:col-span-2 flex flex-col justify-between min-h-[250px]"
           >
-            <div>
-              <Database className="w-5 h-5 text-[#EAB308] mb-5" />
-              <h3 className="font-display text-2xl font-bold text-[#F4F4F5] mb-3">
+            <div className="relative z-10">
+              <Database className="w-5 h-5 text-indigo-400 mb-5" />
+              <h3 className="font-display text-2xl font-bold text-slate-100 mb-3">
                 Persistent IndexedDB Library &amp; Optional Cloud Sync
               </h3>
-              <p className="text-sm sm:text-[15px] text-[#A1A1AA] leading-relaxed max-w-xl">
-                Every paper and edited question automatically saves into your browser database with search, class/subject filters, duplication, and 1-click question reuse. Export or restore as a portable <span className="text-[#F4F4F5]">.json</span> backup—or connect free Supabase sync across phone and school PC.
+              <p className="text-sm sm:text-[15px] text-slate-400 leading-relaxed max-w-xl">
+                Every paper and edited question automatically saves into your browser database with search, class/subject filters, duplication, and 1-click question reuse. Export or restore as a portable <span className="font-mono text-slate-200">.json</span> backup—or connect free Supabase sync across phone and school PC.
               </p>
             </div>
-            <div className="pt-6 mt-6 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-4 text-xs">
-              <span className="text-[#A1A1AA]">
+            <div className="relative z-10 pt-6 mt-6 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-4 text-xs">
+              <span className="text-slate-400">
                 IndexedDB Local-First · JSON Backup · Supabase PostgREST
               </span>
               <button
                 type="button"
                 onClick={() => onOpenSettings('cloud')}
-                className="text-[#EAB308] font-medium hover:underline cursor-pointer"
+                className="text-indigo-300 hover:text-indigo-200 font-semibold hover:underline cursor-pointer"
               >
                 Configure Backup &amp; Sync →
               </button>
@@ -565,26 +517,27 @@ export const BentoFeatures: React.FC<BentoFeaturesProps> = ({
 
           {/* Card 5 — Wide (col-span-2) */}
           <div
+            data-spotlight=""
             onMouseMove={handleBentoMouseMove}
-            className="bento-card rounded-2xl p-8 lg:col-span-2 flex flex-col justify-between min-h-[220px]"
+            className="bento-card spotlight-card rounded-2xl p-8 lg:col-span-2 flex flex-col justify-between min-h-[220px]"
           >
-            <div>
-              <Sparkles className="w-5 h-5 text-[#EAB308] mb-5" />
-              <h3 className="font-display text-2xl font-bold text-[#F4F4F5] mb-3">
-                Optional AI Generation (Gemini or OpenAI-Compatible)
+            <div className="relative z-10">
+              <Sparkles className="w-5 h-5 text-indigo-400 mb-5" />
+              <h3 className="font-display text-2xl font-bold text-slate-100 mb-3">
+                Bring Your Own Free Gemini 2.5 Flash Key
               </h3>
-              <p className="text-sm sm:text-[15px] text-[#A1A1AA] leading-relaxed max-w-xl">
-                Bring a free Google AI Studio key—or point to OpenRouter, Groq, or any custom endpoint—to turn a chapter title, textbook photo, PDF, DOCX, or eBook link into a board-aligned paper with marking rubrics.
+              <p className="text-sm sm:text-[15px] text-slate-400 leading-relaxed max-w-xl">
+                Connect a free Google AI Studio key — or OpenRouter, Groq, or any custom endpoint — to turn multiple chapters, textbook photos, PDFs, DOCX files, or eBook links into board-aligned papers and lesson plans.
               </p>
             </div>
-            <div className="pt-6 mt-6 border-t border-white/[0.08] flex items-center justify-between text-xs">
-              <span className="text-[#A1A1AA]">
-                Default Gemini 2.5 Flash · Image, PDF &amp; URL input
+            <div className="relative z-10 pt-6 mt-6 border-t border-white/[0.08] flex items-center justify-between text-xs">
+              <span className="text-slate-400">
+                Gemini 2.5 Flash · Multi-File, Vision &amp; eBook URLs
               </span>
               <button
                 type="button"
                 onClick={() => onOpenSettings('ai')}
-                className="text-[#EAB308] font-medium hover:underline cursor-pointer"
+                className="text-indigo-300 hover:text-indigo-200 font-semibold hover:underline cursor-pointer"
               >
                 Open AI Settings →
               </button>
@@ -593,20 +546,21 @@ export const BentoFeatures: React.FC<BentoFeaturesProps> = ({
 
           {/* Card 6 — Narrow */}
           <div
+            data-spotlight=""
             onMouseMove={handleBentoMouseMove}
-            className="bento-card rounded-2xl p-8 flex flex-col justify-between min-h-[220px]"
+            className="bento-card spotlight-card rounded-2xl p-8 flex flex-col justify-between min-h-[220px]"
           >
-            <div>
-              <Printer className="w-5 h-5 text-[#EAB308] mb-5" />
-              <h3 className="font-display text-xl font-bold text-[#F4F4F5] mb-3">
+            <div className="relative z-10">
+              <Printer className="w-5 h-5 text-indigo-400 mb-5" />
+              <h3 className="font-display text-xl font-bold text-slate-100 mb-3">
                 Break-Safe A4 PDF &amp; Inline Edit
               </h3>
-              <p className="text-sm text-[#A1A1AA] leading-relaxed">
+              <p className="text-sm text-slate-400 leading-relaxed">
                 Click directly on any question, table, or rubric on the live sheet to edit. Section headings stay pinned and marking schemes never split awkwardly on print.
               </p>
             </div>
-            <div className="pt-6 mt-6 border-t border-white/[0.08] flex items-center gap-2 text-xs text-[#A1A1AA]">
-              <ShieldCheck className="w-3.5 h-3.5 text-[#EAB308]" />
+            <div className="relative z-10 pt-6 mt-6 border-t border-white/[0.08] flex items-center gap-2 text-xs text-slate-400">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
               <span>Single Copy · Combined Paper + Key</span>
             </div>
           </div>
