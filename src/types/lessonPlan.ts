@@ -25,6 +25,8 @@ export interface LessonPeriod {
   visualBox: LessonVisualBox;
   assessmentCheck: string;
   homework: string;
+  diagramSvg?: string;
+  diagramCaption?: string;
 }
 
 export interface ConceptBranch {

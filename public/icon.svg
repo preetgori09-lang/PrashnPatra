@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="PrashnPatra">
+  <rect width="512" height="512" rx="96" fill="#141821"/>
+  <rect x="34" y="34" width="444" height="444" rx="74" fill="none" stroke="#B8893A" stroke-width="8" stroke-opacity="0.45"/>
+  <path d="M168 124h128l68 68v184a24 24 0 0 1-24 24H168a24 24 0 0 1-24-24V148a24 24 0 0 1 24-24Z" fill="#F1EEE8"/>
+  <path d="M296 124v68h68" fill="#D2A65A"/>
+  <path d="M196 252h120M196 296h120M196 340h76" stroke="#141821" stroke-width="20" stroke-linecap="round"/>
+  <circle cx="332" cy="340" r="14" fill="#B8893A"/>
+</svg>

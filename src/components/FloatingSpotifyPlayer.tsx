@@ -9,7 +9,6 @@ import {
   Pause,
   Play,
   Search,
-  Settings,
   Volume2,
   X,
 } from 'lucide-react';
@@ -27,14 +26,12 @@ import {
 import { SpringPillTabs } from './SpringPillTabs';
 
 interface FloatingSpotifyPlayerProps {
-  spotifySettings: SpotifySettings;
-  onOpenSpotifySettings: () => void;
+  spotifySettings?: SpotifySettings;
   onShowToast: (msg: string, tone?: 'neutral' | 'success' | 'error') => void;
 }
 
 export const FloatingSpotifyPlayer: React.FC<FloatingSpotifyPlayerProps> = ({
-  spotifySettings,
-  onOpenSpotifySettings,
+  spotifySettings = { clientId: '', clientSecret: '' },
   onShowToast,
 }) => {
   const [isMinimized, setIsMinimized] = useState(true);
@@ -188,7 +185,7 @@ export const FloatingSpotifyPlayer: React.FC<FloatingSpotifyPlayerProps> = ({
       : activeSpotify.title;
 
   return (
-    <div className="no-print fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-3 lg:bottom-4 lg:left-4 z-40">
+    <div className="no-print fixed bottom-16 left-3 lg:bottom-4 lg:left-4 z-40">
       {/* Always-mounted audio element for Zero-Config song playback */}
       <audio
         ref={audioRef}
@@ -209,7 +206,7 @@ export const FloatingSpotifyPlayer: React.FC<FloatingSpotifyPlayerProps> = ({
       {isMinimized && (
         <div
           data-spotlight=""
-          className="spotlight-card flex items-center gap-2 pl-2.5 pr-1.5 py-1.5 rounded-full shadow-[0_14px_34px_rgba(0,0,0,0.65)] text-xs text-[#141821] max-w-[310px] transition-all duration-200 ease-out animate-modal-in"
+          className="spotlight-card flex items-center gap-2 pl-2.5 pr-1.5 py-1.5 rounded-full shadow-[0_14px_34px_rgba(0,0,0,0.65)] text-xs text-[#F1F5F9] max-w-[310px] transition-all duration-200 ease-out animate-modal-in"
         >
           <button
             type="button"
@@ -220,7 +217,7 @@ export const FloatingSpotifyPlayer: React.FC<FloatingSpotifyPlayerProps> = ({
             <span className="w-6 h-6 rounded-full bg-[#1DB954]/20 border border-[#1DB954]/45 flex items-center justify-center shrink-0">
               <Music className="w-3.5 h-3.5 text-[#1DB954]" />
             </span>
-            <span className="truncate font-medium group-hover:text-[#8A6321] transition-colors">
+            <span className="truncate font-medium group-hover:text-[var(--accent-light)] transition-colors">
               {currentDockTitle}
             </span>
           </button>
@@ -240,7 +237,7 @@ export const FloatingSpotifyPlayer: React.FC<FloatingSpotifyPlayerProps> = ({
             type="button"
             onClick={() => setIsMinimized(false)}
             aria-label="Expand Focus Player"
-            className="relative z-10 w-6 h-6 rounded-full text-[#525866] hover:text-[#141821] hover:bg-white/10 flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+            className="relative z-10 w-6 h-6 rounded-full text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-white/10 flex items-center justify-center shrink-0 cursor-pointer transition-colors"
           >
             <ChevronUp className="w-3.5 h-3.5" />
           </button>
@@ -258,17 +255,17 @@ export const FloatingSpotifyPlayer: React.FC<FloatingSpotifyPlayerProps> = ({
         }
       >
         {/* Widget Header */}
-        <div className="relative z-10 px-3.5 py-2.5 border-b border-[#141821]/14 flex items-center justify-between gap-2 bg-[#EFEAE0]">
+        <div className="relative z-10 px-3.5 py-2.5 border-b border-white/[0.08] flex items-center justify-between gap-2 bg-[#141926]">
           <div className="flex items-center gap-2 min-w-0">
             <span className="w-6 h-6 rounded-lg bg-[#1DB954]/20 border border-[#1DB954]/40 flex items-center justify-center shrink-0">
               <Music className="w-3.5 h-3.5 text-[#1DB954]" />
             </span>
             <div className="min-w-0">
-              <div className="text-xs font-semibold text-[#141821] truncate">
+              <div className="text-xs font-semibold text-[#F1F5F9] truncate">
                 Spotify Focus Player
               </div>
-              <div className="text-[10px] text-[#525866] truncate">
-                {usingOfficialSpotify ? 'Spotify Search API active' : 'Zero-Config Song Search'}
+              <div className="text-[10px] text-[#94A3B8] truncate">
+                6 Instant Focus Playlists • Zero Setup
               </div>
             </div>
           </div>
@@ -276,19 +273,10 @@ export const FloatingSpotifyPlayer: React.FC<FloatingSpotifyPlayerProps> = ({
           <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
-              onClick={onOpenSpotifySettings}
-              title="Spotify API Settings (Optional)"
-              aria-label="Spotify API Settings"
-              className="p-1.5 rounded-lg text-[#525866] hover:text-[#8A6321] hover:bg-white/10 transition-colors cursor-pointer"
-            >
-              <Settings className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
               onClick={() => setIsMinimized(true)}
               title="Minimize (keeps music playing)"
               aria-label="Minimize Focus Player"
-              className="p-1.5 rounded-lg text-[#525866] hover:text-[#141821] hover:bg-white/10 transition-colors cursor-pointer"
+              className="p-1.5 rounded-lg text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-white/10 transition-colors cursor-pointer"
             >
               <Minus className="w-3.5 h-3.5" />
             </button>
@@ -296,28 +284,28 @@ export const FloatingSpotifyPlayer: React.FC<FloatingSpotifyPlayerProps> = ({
         </div>
 
         {/* Active Player Section (Top of Widget) */}
-        <div className="p-3 space-y-2.5 border-b border-[#141821]/14 bg-[#EFEAE0]/60">
+        <div className="p-3 space-y-2.5 border-b border-white/[0.08] bg-[#141926]/60">
           {/* Zero-Config Inline Audio Preview Bar (shown when an iTunes result is active) */}
           {playerMode === 'itunes' && activeItunesTrack && (
-            <div className="rounded-xl bg-[#F7F4ED] border border-[#141821]/14 p-2.5 space-y-2">
+            <div className="rounded-xl bg-[#0D111A] border border-white/[0.08] p-2.5 space-y-2">
               <div className="flex items-center gap-2.5">
                 {activeItunesTrack.coverUrl ? (
                   <img
                     src={activeItunesTrack.coverUrl}
                     alt={activeItunesTrack.title}
-                    className="w-11 h-11 rounded-lg object-cover shrink-0 border border-[#141821]/14"
+                    className="w-11 h-11 rounded-lg object-cover shrink-0 border border-white/[0.08]"
                   />
                 ) : (
-                  <div className="w-11 h-11 rounded-lg bg-white flex items-center justify-center shrink-0">
-                    <Volume2 className="w-4 h-4 text-[#8A6321]" />
+                  <div className="w-11 h-11 rounded-lg bg-[#141926] flex items-center justify-center shrink-0">
+                    <Volume2 className="w-4 h-4 text-[var(--accent-light)]" />
                   </div>
                 )}
 
                 <div className="min-w-0 flex-1">
-                  <div className="text-xs font-semibold text-[#141821] truncate">
+                  <div className="text-xs font-semibold text-[#F1F5F9] truncate">
                     {activeItunesTrack.title}
                   </div>
-                  <div className="text-[11px] text-[#525866] truncate">
+                  <div className="text-[11px] text-[#94A3B8] truncate">
                     {activeItunesTrack.subtitle}
                   </div>
                 </div>
@@ -346,7 +334,7 @@ export const FloatingSpotifyPlayer: React.FC<FloatingSpotifyPlayerProps> = ({
                     pauseAudioPreview();
                     setPlayerMode('spotify');
                   }}
-                  className="text-[#525866] hover:text-[#141821] cursor-pointer"
+                  className="text-[#94A3B8] hover:text-[#F1F5F9] cursor-pointer"
                 >
                   ← Spotify Embed
                 </button>
@@ -367,7 +355,7 @@ export const FloatingSpotifyPlayer: React.FC<FloatingSpotifyPlayerProps> = ({
           <div
             className={
               playerMode === 'spotify'
-                ? 'rounded-xl overflow-hidden bg-[#141821]/10 border border-[#141821]/14'
+                ? 'rounded-xl overflow-hidden bg-white/[0.08] border border-white/[0.08]'
                 : 'fixed -left-[9999px] bottom-0 w-[340px] h-[152px] opacity-0 pointer-events-none'
             }
           >
@@ -393,8 +381,8 @@ export const FloatingSpotifyPlayer: React.FC<FloatingSpotifyPlayerProps> = ({
                   onClick={() => handleSelectSpotifyTarget(pl)}
                   className={`px-2 py-1 text-[10.5px] font-medium rounded-lg border transition-all duration-200 cursor-pointer whitespace-nowrap active:scale-[0.98] ${
                     isSelected
-                      ? 'bg-[#1DB954]/15 border-[#15803D]/50 text-[#141821]'
-                      : 'bg-[#EFEAE0] border-[#141821]/14 text-[#525866] hover:text-[#141821] hover:border-[#B8893A]/55'
+                      ? 'bg-[#1DB954]/15 border-[#15803D]/50 text-[#F1F5F9]'
+                      : 'bg-[#141926] border-white/[0.08] text-[#94A3B8] hover:text-[#F1F5F9] hover:border-[#B8893A]/55'
                   }`}
                 >
                   {pl.title}
@@ -407,21 +395,21 @@ export const FloatingSpotifyPlayer: React.FC<FloatingSpotifyPlayerProps> = ({
         {/* Live Search Bar + Filter Pills + Results */}
         <div className="p-3 space-y-2.5">
           <div className="relative">
-            <Search className="w-3.5 h-3.5 text-[#525866] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-3.5 h-3.5 text-[#94A3B8] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search songs, artists, or playlists..."
               aria-label="Search songs, artists, or playlists"
-              className="w-full pl-8 pr-7 py-1.5 text-xs bg-white text-[#141821] placeholder:text-[#8A919E] border border-[#141821]/14 rounded-xl focus:outline-none focus:border-[#B8893A]"
+              className="w-full pl-8 pr-7 py-1.5 text-xs bg-[#141926] text-[#F1F5F9] placeholder:text-[#8A919E] border border-white/[0.08] rounded-xl focus:outline-none focus:border-[#B8893A]"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
                 aria-label="Clear search"
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-[#525866] hover:text-[#141821] cursor-pointer"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-[#94A3B8] hover:text-[#F1F5F9] cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -445,29 +433,20 @@ export const FloatingSpotifyPlayer: React.FC<FloatingSpotifyPlayerProps> = ({
 
           {/* Search Feedback & Scrollable Results */}
           {searching && (
-            <div className="flex items-center gap-2 py-2 text-[11px] text-[#525866]">
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#8A6321]" />
+            <div className="flex items-center gap-2 py-2 text-[11px] text-[#94A3B8]">
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--accent-light)]" />
               <span>Searching {usingOfficialSpotify ? 'Spotify' : 'music catalog'}…</span>
             </div>
           )}
 
           {searchError && !searching && (
-            <div className="rounded-xl bg-red-500/10 border border-red-400/30 p-2 text-[11px] text-rose-900 space-y-1.5">
-              <div>{searchError}</div>
-              {usingOfficialSpotify && (
-                <button
-                  type="button"
-                  onClick={onOpenSpotifySettings}
-                  className="text-[#8A6321] hover:underline font-medium cursor-pointer"
-                >
-                  Check Spotify Client ID &amp; Secret in Settings
-                </button>
-              )}
+            <div className="rounded-xl bg-red-500/10 border border-red-400/30 p-2 text-[11px] text-rose-300">
+              {searchError}
             </div>
           )}
 
           {!searching && !searchError && searchQuery.trim() && searchResults.length === 0 && (
-            <p className="text-[11px] text-[#525866] py-2">
+            <p className="text-[11px] text-[#94A3B8] py-2">
               No matching results found. Try another song, artist, or playlist name.
             </p>
           )}
@@ -489,7 +468,7 @@ export const FloatingSpotifyPlayer: React.FC<FloatingSpotifyPlayerProps> = ({
                     className={`flex items-center gap-2.5 p-1.5 rounded-xl border transition-colors ${
                       isActive
                         ? 'bg-[#B8893A]/20 border-[#4F46E5]/60'
-                        : 'bg-[#EFEAE0] border-[#141821]/14 hover:border-[#B8893A]/55'
+                        : 'bg-[#141926] border-white/[0.08] hover:border-[#B8893A]/55'
                     }`}
                   >
                     <button
@@ -501,18 +480,18 @@ export const FloatingSpotifyPlayer: React.FC<FloatingSpotifyPlayerProps> = ({
                         <img
                           src={item.coverUrl}
                           alt={item.title}
-                          className="w-9 h-9 rounded-lg object-cover shrink-0 border border-[#141821]/14"
+                          className="w-9 h-9 rounded-lg object-cover shrink-0 border border-white/[0.08]"
                         />
                       ) : (
-                        <div className="w-9 h-9 rounded-lg bg-white border border-[#141821]/14 flex items-center justify-center shrink-0">
+                        <div className="w-9 h-9 rounded-lg bg-[#141926] border border-white/[0.08] flex items-center justify-center shrink-0">
                           <Music className="w-3.5 h-3.5 text-[#1DB954]" />
                         </div>
                       )}
                       <div className="min-w-0 flex-1">
-                        <div className="text-xs font-medium text-[#141821] truncate">
+                        <div className="text-xs font-medium text-[#F1F5F9] truncate">
                           {item.title}
                         </div>
-                        <div className="text-[10.5px] text-[#525866] truncate">
+                        <div className="text-[10.5px] text-[#94A3B8] truncate">
                           {item.subtitle}
                         </div>
                       </div>
@@ -524,7 +503,7 @@ export const FloatingSpotifyPlayer: React.FC<FloatingSpotifyPlayerProps> = ({
                       rel="noreferrer"
                       title="Open in Spotify"
                       aria-label={`Open ${item.title} in Spotify`}
-                      className="p-1.5 rounded-lg text-[#525866] hover:text-[#1DB954] shrink-0"
+                      className="p-1.5 rounded-lg text-[#94A3B8] hover:text-[#1DB954] shrink-0"
                     >
                       <ExternalLink className="w-3.5 h-3.5" />
                     </a>
@@ -535,16 +514,16 @@ export const FloatingSpotifyPlayer: React.FC<FloatingSpotifyPlayerProps> = ({
           )}
 
           {/* Custom Spotify URL Paste Box */}
-          <form onSubmit={handleLoadCustomUrl} className="flex items-center gap-1.5 pt-1 border-t border-[#141821]/14">
+          <form onSubmit={handleLoadCustomUrl} className="flex items-center gap-1.5 pt-1 border-t border-white/[0.08]">
             <div className="relative flex-1 min-w-0">
               <Link2 className="w-3 h-3 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={customUrl}
                 onChange={(e) => setCustomUrl(e.target.value)}
-                placeholder="Paste Spotify URL..."
-                aria-label="Paste custom Spotify URL"
-                className="w-full pl-7 pr-2 py-1 text-[11px] bg-white text-[#141821] placeholder:text-[#8A919E] border border-[#141821]/14 rounded-lg focus:outline-none focus:border-[#B8893A]"
+                placeholder="Paste Spotify Link..."
+                aria-label="Paste Spotify Link"
+                className="w-full pl-7 pr-2 py-1 text-[11px] bg-[#141926] text-[#F1F5F9] placeholder:text-[#8A919E] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#B8893A]"
               />
             </div>
             <button

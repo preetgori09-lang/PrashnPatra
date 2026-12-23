@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 
 export interface SpringTabItem<T extends string = string> {
   id: T;
@@ -28,52 +28,58 @@ export function SpringPillTabs<T extends string>({
   className = '',
   tabClassName = '',
   defaultPillClassName = 'accent-pill',
-  inactiveTextClassName = 'text-[#4E5563] hover:text-[#141821]',
+  inactiveTextClassName = 'text-[#94A3B8] hover:text-[#F1F5F9]',
   fullWidth = false,
 }: SpringPillTabsProps<T>) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const indicatorRef = useRef<HTMLSpanElement>(null);
   const btnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const [indicator, setIndicator] = useState<{
-    left: number;
-    top: number;
-    width: number;
-    height: number;
-    ready: boolean;
-  }>({ left: 0, top: 0, width: 0, height: 0, ready: false });
 
+  const itemIdsKey = items.map((item) => item.id).join('|');
+
+  // Update the gliding pill directly via DOM styles (zero setState calls -> impossible to cause render loops)
   const measure = useCallback(() => {
+    const indicatorEl = indicatorRef.current;
     const container = containerRef.current;
     const activeBtn = btnRefs.current[value];
+    if (!indicatorEl) return;
+
     if (!container || !activeBtn) {
-      setIndicator((prev) => (prev.ready ? { ...prev, ready: false } : prev));
+      indicatorEl.style.opacity = '0';
       return;
     }
 
     const width = activeBtn.offsetWidth;
     const height = activeBtn.offsetHeight;
-    if (width === 0 || height === 0) return;
+    if (width === 0 || height === 0) {
+      indicatorEl.style.opacity = '0';
+      return;
+    }
 
-    setIndicator({
-      left: activeBtn.offsetLeft,
-      top: activeBtn.offsetTop,
-      width,
-      height,
-      ready: true,
-    });
+    indicatorEl.style.width = `${width}px`;
+    indicatorEl.style.height = `${height}px`;
+    indicatorEl.style.transform = `translate3d(${activeBtn.offsetLeft}px, ${activeBtn.offsetTop}px, 0)`;
+    indicatorEl.style.opacity = '1';
   }, [value]);
 
   useLayoutEffect(() => {
     measure();
-  }, [measure, items]);
+  }, [measure, itemIdsKey]);
 
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
 
-    const rafId = window.requestAnimationFrame(measure);
+    let cancelled = false;
+    const rafId = window.requestAnimationFrame(() => {
+      if (!cancelled) measure();
+    });
+
     let ro: ResizeObserver | undefined;
     if (typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(measure);
+      ro = new ResizeObserver(() => {
+        if (!cancelled) measure();
+      });
       ro.observe(container);
       Object.values(btnRefs.current).forEach((el) => {
         if (el) ro?.observe(el);
@@ -81,16 +87,21 @@ export function SpringPillTabs<T extends string>({
     }
 
     if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(measure).catch(() => {});
+      document.fonts.ready
+        .then(() => {
+          if (!cancelled) measure();
+        })
+        .catch(() => {});
     }
 
     window.addEventListener('resize', measure, { passive: true });
     return () => {
+      cancelled = true;
       window.cancelAnimationFrame(rafId);
       ro?.disconnect();
       window.removeEventListener('resize', measure);
     };
-  }, [measure, items]);
+  }, [measure, itemIdsKey]);
 
   const activeItem = items.find((item) => item.id === value);
   const activePillClass = activeItem?.pillClassName || defaultPillClassName;
@@ -100,20 +111,20 @@ export function SpringPillTabs<T extends string>({
       ref={containerRef}
       role="tablist"
       aria-label={ariaLabel}
-      className={`relative p-1 bg-[#E9E4D8] border border-[#141821]/14 ${
+      className={`relative p-1 bg-[#141926] border border-white/[0.08] ${
         fullWidth ? 'flex w-full' : 'inline-flex flex-wrap items-center'
       } ${className}`}
     >
       {/* Shared-element gliding pill with spring-physics easing */}
       <span
+        ref={indicatorRef}
         aria-hidden="true"
-        className={`pointer-events-none absolute top-0 left-0 rounded-[inherit] ${activePillClass} ${
-          indicator.ready ? 'opacity-100' : 'opacity-0'
-        }`}
+        className={`pointer-events-none absolute top-0 left-0 rounded-[inherit] ${activePillClass}`}
         style={{
-          width: `${indicator.width}px`,
-          height: `${indicator.height}px`,
-          transform: `translate3d(${indicator.left}px, ${indicator.top}px, 0)`,
+          width: 0,
+          height: 0,
+          opacity: 0,
+          transform: 'translate3d(0px, 0px, 0)',
           transition:
             'transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), width 0.55s cubic-bezier(0.22, 1, 0.36, 1), height 0.55s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease, opacity 0.2s ease',
         }}

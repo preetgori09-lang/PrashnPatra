@@ -7,9 +7,14 @@ import {
   Copy,
   FileText,
   GitBranch,
+  Loader2,
+  Package,
   Printer,
   RefreshCw,
+  Share2,
+  Shuffle,
   Trash2,
+  X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -19,7 +24,9 @@ import {
   getPrimaryPaperLocale,
   PAPER_STRINGS,
 } from '../data/localization';
+import { sanitizeDiagramSvg } from '../data/svgDiagrams';
 import type {
+  AISettings,
   ExamPaperState,
   ExamQuestion,
   PreviewTab,
@@ -27,7 +34,10 @@ import type {
   SectionId,
 } from '../types/exam';
 import { calculateTotalMarks } from '../utils/paperGenerator';
+import type { PaperSetCode } from '../utils/paperSets';
 import { sanitizePlainText, sanitizeRichHtml } from '../utils/sanitizeHtml';
+import { DEFAULT_SCHOOL_BRANDING, type SchoolBranding } from '../utils/schoolBranding';
+import { DiagramPickerModal } from './DiagramPickerModal';
 import { MobileAutoFitSheet } from './MobileAutoFitSheet';
 import { PrivacyBlurOverlay } from './PrivacyBlurOverlay';
 import { SpringPillTabs } from './SpringPillTabs';
@@ -43,13 +53,13 @@ const QuestionTable: React.FC<{ table: QuestionTableData; compact?: boolean }> =
         dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(table.caption) }}
       />
     )}
-    <table className="w-full border-collapse border border-[#141821]/18 text-[11.5px] paper-sans tabular-nums">
+    <table className="w-full border-collapse border border-white/[0.14] text-[11.5px] paper-sans tabular-nums">
       <thead>
-        <tr className="bg-slate-100">
+        <tr className="bg-white/[0.06]">
           {table.headers.map((header, idx) => (
             <th
               key={idx}
-              className={`border border-[#141821]/18 font-semibold text-left text-[#1E293B] ${
+              className={`border border-white/[0.14] font-semibold text-left text-[#1E293B] ${
                 compact ? 'px-2 py-1' : 'px-2.5 py-1.5'
               } ${/(₹|amount|debit|credit|cr\.|dr\.|value|mc|tc|tfc|tvc|cr)/i.test(header) ? 'text-right' : ''}`}
               dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(header) }}
@@ -59,7 +69,7 @@ const QuestionTable: React.FC<{ table: QuestionTableData; compact?: boolean }> =
       </thead>
       <tbody>
         {table.rows.map((row, rIdx) => (
-          <tr key={rIdx} className={rIdx % 2 === 1 ? 'bg-slate-50/50' : 'bg-white'}>
+          <tr key={rIdx} className={rIdx % 2 === 1 ? 'bg-white/[0.06]' : 'bg-[#141926]'}>
             {row.map((cell, cIdx) => {
               const header = table.headers[cIdx] || '';
               const isNumericCol =
@@ -68,7 +78,7 @@ const QuestionTable: React.FC<{ table: QuestionTableData; compact?: boolean }> =
               return (
                 <td
                   key={cIdx}
-                  className={`border border-[#141821]/18 align-top whitespace-pre-line text-[#1E293B] ${
+                  className={`border border-white/[0.14] align-top whitespace-pre-line text-[#1E293B] ${
                     compact ? 'px-2 py-1' : 'px-2.5 py-1.5'
                   } ${isNumericCol ? 'text-right' : 'text-left'}`}
                   dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(cell) }}
@@ -101,6 +111,18 @@ interface A4PaperPreviewProps {
   privacyBlur?: boolean;
   onTogglePrivacyBlur?: () => void;
   mobilePane?: 'setup' | 'preview';
+  schoolBranding?: SchoolBranding;
+  aiSettings?: AISettings;
+  onRequireGeminiKey?: () => void;
+  onShowToast?: (msg: string, tone?: 'neutral' | 'success' | 'error') => void;
+  generatedSetsActive?: boolean;
+  activeSetCode?: PaperSetCode;
+  onGenerateSets?: () => void;
+  onSelectSet?: (set: PaperSetCode) => void;
+  onClearSets?: () => void;
+  onShareQuizLink?: () => void;
+  onExportChapterPack?: () => void;
+  exportingChapterPack?: boolean;
 }
 
 interface EditableInlineProps {
@@ -164,9 +186,22 @@ export const A4PaperPreview: React.FC<A4PaperPreviewProps> = ({
   privacyBlur = false,
   onTogglePrivacyBlur,
   mobilePane = 'setup',
+  schoolBranding = DEFAULT_SCHOOL_BRANDING,
+  aiSettings,
+  onRequireGeminiKey,
+  onShowToast,
+  generatedSetsActive = false,
+  activeSetCode = 'A',
+  onGenerateSets,
+  onSelectSet,
+  onClearSets,
+  onShareQuizLink,
+  onExportChapterPack,
+  exportingChapterPack = false,
 }) => {
   const [zoom, setZoom] = useState(100);
   const [copied, setCopied] = useState(false);
+  const [diagramTargetQId, setDiagramTargetQId] = useState<string | null>(null);
 
   const { language, secondaryLanguage, header, questions } = paper;
   const primaryLocale = getPrimaryPaperLocale(language);
@@ -225,17 +260,49 @@ export const A4PaperPreview: React.FC<A4PaperPreviewProps> = ({
     return (
       <article
         key={sheetKey}
-        className={`a4-sheet sheet-scale-in paper-serif ${isDevanagari ? 'devanagari-text' : ''} ${extraClass}`}
+        className={`a4-sheet sheet-scale-in paper-serif relative ${isDevanagari ? 'devanagari-text' : ''} ${extraClass}`}
       >
-        <div className="a4-content-pad p-8 sm:p-10 md:p-[14mm]">
+        {/* Subtle Print Diagonal Watermark Overlay (opacity: 0.06) */}
+        {schoolBranding.watermarkEnabled && schoolBranding.watermarkText.trim() && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none select-none absolute inset-0 flex items-center justify-center overflow-hidden z-0"
+          >
+            <span
+              className="text-4xl sm:text-5xl font-extrabold tracking-[0.16em] uppercase whitespace-nowrap text-[#0F172A]"
+              style={{ opacity: 0.06, transform: 'rotate(-32deg)' }}
+            >
+              {schoolBranding.watermarkText}
+            </span>
+          </div>
+        )}
+
+        <div className="a4-content-pad relative z-10 p-8 sm:p-10 md:p-[14mm]">
           {/* Header Block */}
           <header
-            className={`exam-header-block ${
+            className={`exam-header-block relative ${
               header.showInnerBorder ? 'a4-inner-border mb-4' : 'border-b-2 border-[#1E293B] pb-3 mb-4'
             }`}
           >
-            <div className={header.showInnerBorder ? 'a4-inner-border-rule px-4 py-3.5' : ''}>
+            <div className={`relative ${header.showInnerBorder ? 'a4-inner-border-rule px-4 py-3.5' : ''}`}>
+              {/* Top-right SET A / SET B / SET C badge */}
+              {generatedSetsActive && (
+                <div className="absolute right-2 top-2 border-2 border-[#1E293B] bg-white px-2.5 py-0.5 text-[11px] font-extrabold tracking-[0.12em] paper-sans text-[#1E293B]">
+                  SET {activeSetCode}
+                </div>
+              )}
+
               <div className="text-center">
+                {/* Official School Logo */}
+                {schoolBranding.logoDataUrl && (
+                  <div className="mb-2 flex justify-center">
+                    <img
+                      src={schoolBranding.logoDataUrl}
+                      alt="School logo"
+                      className="max-h-14 max-w-[140px] object-contain"
+                    />
+                  </div>
+                )}
                 <div className="text-[11px] font-sans tracking-wide text-slate-500 mb-1">
                   {boardLabel} · {header.academicSession}
                   {isAnswerCopy ? (
@@ -436,6 +503,14 @@ export const A4PaperPreview: React.FC<A4PaperPreviewProps> = ({
                           )}
                           <button
                             type="button"
+                            onClick={() => setDiagramTargetQId(q.id)}
+                            className="px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 hover:text-[#141821] hover:bg-amber-50 rounded transition-colors cursor-pointer"
+                            title="Insert Diagram / Graph"
+                          >
+                            📐
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => onDeleteQuestion(q.id)}
                             className="p-1 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded"
                             title="Delete question"
@@ -463,6 +538,36 @@ export const A4PaperPreview: React.FC<A4PaperPreviewProps> = ({
                               onSave={(next) => onUpdateQuestion(q.id, { textSecondary: next })}
                               className="devanagari-text text-[12.5px] text-slate-700 mt-0.5 whitespace-pre-wrap"
                             />
+                          )}
+
+                          {/* Printable SVG Diagram / Graph */}
+                          {q.diagramSvg && (
+                            <div className="relative group/diag my-2.5 inline-block max-w-full p-2 border border-slate-300 rounded bg-white">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onUpdateQuestion(q.id, {
+                                    diagramSvg: undefined,
+                                    diagramCaption: undefined,
+                                  })
+                                }
+                                title="Remove diagram"
+                                className="no-print absolute top-1 right-1 p-1 rounded bg-white/90 border border-slate-300 text-rose-600 opacity-0 group-hover/diag:opacity-100 transition-opacity cursor-pointer"
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                              <div
+                                className="max-w-[340px] [&>svg]:w-full [&>svg]:h-auto"
+                                dangerouslySetInnerHTML={{
+                                  __html: sanitizeDiagramSvg(q.diagramSvg),
+                                }}
+                              />
+                              {q.diagramCaption && (
+                                <div className="text-[11px] font-medium paper-sans text-center text-slate-600 mt-1">
+                                  {q.diagramCaption}
+                                </div>
+                              )}
+                            </div>
                           )}
 
                           {/* Structured Bordered Table (Balance Sheet, Trial Balance, Economics Schedule) */}
@@ -711,23 +816,23 @@ export const A4PaperPreview: React.FC<A4PaperPreviewProps> = ({
             {/* Right Dock Actions */}
             <div className="relative z-10 flex items-center gap-1.5 flex-wrap">
               {/* Zoom Pill */}
-              <div className="hidden sm:inline-flex items-center gap-0.5 px-1 py-0.5 bg-white border border-[#141821]/14 rounded-xl text-xs text-[#3B4252] mr-0.5">
+              <div className="hidden sm:inline-flex items-center gap-0.5 px-1 py-0.5 bg-[#141926] border border-white/[0.08] rounded-xl text-xs text-[#CBD5E1] mr-0.5">
                 <button
                   type="button"
                   onClick={() => setZoom((z) => Math.max(75, z - 10))}
-                  className="p-1 rounded-lg hover:bg-[#141821]/[0.06] hover:text-[#141821] transition-all duration-200 cursor-pointer active:scale-[0.98]"
+                  className="p-1 rounded-lg hover:bg-white/[0.08] hover:text-[#F1F5F9] transition-all duration-200 cursor-pointer active:scale-[0.98]"
                   aria-label="Zoom out"
                   title="Zoom out"
                 >
                   <ZoomOut className="w-3.5 h-3.5" />
                 </button>
-                <span className="w-10 text-center text-[11px] font-mono font-medium text-[#141821] tabular-nums">
+                <span className="w-10 text-center text-[11px] font-mono font-medium text-[#F1F5F9] tabular-nums">
                   {zoom}%
                 </span>
                 <button
                   type="button"
                   onClick={() => setZoom((z) => Math.min(120, z + 10))}
-                  className="p-1 rounded-lg hover:bg-[#141821]/[0.06] hover:text-[#141821] transition-all duration-200 cursor-pointer active:scale-[0.98]"
+                  className="p-1 rounded-lg hover:bg-white/[0.08] hover:text-[#F1F5F9] transition-all duration-200 cursor-pointer active:scale-[0.98]"
                   aria-label="Zoom in"
                   title="Zoom in"
                 >
@@ -740,9 +845,9 @@ export const A4PaperPreview: React.FC<A4PaperPreviewProps> = ({
                   type="button"
                   onClick={onSaveToBank}
                   title="Save this paper cleanly to your local library"
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#141821] bg-white border border-[#141821]/14 rounded-xl hover:bg-[#141821]/[0.05] hover:border-[#B8893A]/55 transition-all duration-200 ease-out whitespace-nowrap shrink-0 cursor-pointer hover:-translate-y-0.5 active:scale-[0.98]"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#F1F5F9] bg-[#141926] border border-white/[0.08] rounded-xl hover:bg-white/[0.08] hover:border-[#B8893A]/55 transition-all duration-200 ease-out whitespace-nowrap shrink-0 cursor-pointer hover:-translate-y-0.5 active:scale-[0.98]"
                 >
-                  <BookmarkPlus className="w-3.5 h-3.5 text-[#8A6321]" />
+                  <BookmarkPlus className="w-3.5 h-3.5 text-[var(--accent-light)]" />
                   <span className="hidden md:inline">Save Paper</span>
                 </button>
               )}
@@ -752,9 +857,9 @@ export const A4PaperPreview: React.FC<A4PaperPreviewProps> = ({
                   type="button"
                   onClick={onDownloadDoc}
                   title="Export formatted Word-compatible .DOC file"
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#141821] bg-white border border-[#141821]/14 rounded-xl hover:bg-[#141821]/[0.05] hover:border-[#B8893A]/55 transition-all duration-200 ease-out whitespace-nowrap shrink-0 cursor-pointer hover:-translate-y-0.5 active:scale-[0.98]"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#F1F5F9] bg-[#141926] border border-white/[0.08] rounded-xl hover:bg-white/[0.08] hover:border-[#B8893A]/55 transition-all duration-200 ease-out whitespace-nowrap shrink-0 cursor-pointer hover:-translate-y-0.5 active:scale-[0.98]"
                 >
-                  <FileText className="w-3.5 h-3.5 text-[#8A6321]" />
+                  <FileText className="w-3.5 h-3.5 text-[var(--accent-light)]" />
                   <span className="hidden sm:inline">Export .DOC</span>
                 </button>
               )}
@@ -763,12 +868,12 @@ export const A4PaperPreview: React.FC<A4PaperPreviewProps> = ({
                 type="button"
                 onClick={handleCopy}
                 title="Copy formatted HTML & text for Google Docs / Word"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#141821] bg-white border border-[#141821]/14 rounded-xl hover:bg-[#141821]/[0.05] hover:border-[#B8893A]/55 transition-all duration-200 ease-out whitespace-nowrap shrink-0 cursor-pointer hover:-translate-y-0.5 active:scale-[0.98]"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#F1F5F9] bg-[#141926] border border-white/[0.08] rounded-xl hover:bg-white/[0.08] hover:border-[#B8893A]/55 transition-all duration-200 ease-out whitespace-nowrap shrink-0 cursor-pointer hover:-translate-y-0.5 active:scale-[0.98]"
               >
                 {copied ? (
-                  <Check className="w-3.5 h-3.5 text-emerald-700" />
+                  <Check className="w-3.5 h-3.5 text-emerald-300" />
                 ) : (
-                  <Copy className="w-3.5 h-3.5 text-[#3B4252]" />
+                  <Copy className="w-3.5 h-3.5 text-[#CBD5E1]" />
                 )}
                 <span>{copied ? 'Copied!' : 'Copy'}</span>
               </button>
@@ -776,10 +881,10 @@ export const A4PaperPreview: React.FC<A4PaperPreviewProps> = ({
               <button
                 type="button"
                 onClick={onPrintCombined}
-                className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#141821] bg-white border border-[#141821]/14 rounded-xl hover:bg-[#141821]/[0.05] hover:border-emerald-700/45 transition-all duration-200 ease-out whitespace-nowrap shrink-0 cursor-pointer hover:-translate-y-0.5 active:scale-[0.98]"
+                className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#F1F5F9] bg-[#141926] border border-white/[0.08] rounded-xl hover:bg-white/[0.08] hover:border-emerald-400/35 transition-all duration-200 ease-out whitespace-nowrap shrink-0 cursor-pointer hover:-translate-y-0.5 active:scale-[0.98]"
                 title="Download / Print Question Paper + Answer Key PDF"
               >
-                <Printer className="w-3.5 h-3.5 text-emerald-700" />
+                <Printer className="w-3.5 h-3.5 text-emerald-300" />
                 Paper + Key PDF
               </button>
 
@@ -793,14 +898,91 @@ export const A4PaperPreview: React.FC<A4PaperPreviewProps> = ({
                 Print A4
               </button>
             </div>
+
+            {/* V2 Secondary Action Strip: Sets A/B/C, Share Student Quiz, Chapter Pack PDF */}
+            <div className="relative z-10 w-full pt-2 mt-1 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {generatedSetsActive && onSelectSet ? (
+                  <div className="inline-flex items-center gap-1 bg-[#141926] border border-white/[0.08] rounded-xl p-0.5">
+                    {(['A', 'B', 'C'] as PaperSetCode[]).map((code) => (
+                      <button
+                        key={code}
+                        type="button"
+                        onClick={() => onSelectSet(code)}
+                        className={`px-2.5 py-1 text-[11px] font-bold rounded-lg transition-all cursor-pointer ${
+                          activeSetCode === code
+                            ? 'accent-pill text-white shadow-xs'
+                            : 'text-[#CBD5E1] hover:bg-[#141926]'
+                        }`}
+                      >
+                        Set {code}
+                      </button>
+                    ))}
+                    {onClearSets && (
+                      <button
+                        type="button"
+                        onClick={onClearSets}
+                        title="Return to master paper"
+                        aria-label="Clear generated sets"
+                        className="p-1 text-[#94A3B8] hover:text-rose-300 rounded-lg cursor-pointer"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  onGenerateSets && (
+                    <button
+                      type="button"
+                      onClick={onGenerateSets}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11.5px] font-semibold text-[#F1F5F9] bg-[#141926] border border-white/[0.08] rounded-xl hover:bg-[#141926] hover:border-[#B8893A]/55 transition-all cursor-pointer whitespace-nowrap"
+                    >
+                      <Shuffle className="w-3.5 h-3.5 text-[var(--accent-light)]" />
+                      <span>Generate Sets (A / B / C)</span>
+                    </button>
+                  )
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {onShareQuizLink && (
+                  <button
+                    type="button"
+                    onClick={onShareQuizLink}
+                    title="Copy zero-backend student online MCQ quiz link for WhatsApp"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11.5px] font-semibold text-indigo-300 bg-indigo-500/15 border border-indigo-400/30 rounded-xl hover:bg-indigo-500/15 transition-all cursor-pointer whitespace-nowrap"
+                  >
+                    <Share2 className="w-3.5 h-3.5" />
+                    <span>Share Student Quiz</span>
+                  </button>
+                )}
+
+                {onExportChapterPack && (
+                  <button
+                    type="button"
+                    disabled={exportingChapterPack}
+                    onClick={onExportChapterPack}
+                    title="Bundle Cover + Lesson Plan + Question Paper + Answer Key into one PDF"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11.5px] font-semibold text-amber-300 bg-amber-500/15 border border-amber-400/30 rounded-xl hover:bg-amber-500/15 transition-all disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                  >
+                    {exportingChapterPack ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Package className="w-3.5 h-3.5" />
+                    )}
+                    <span>{exportingChapterPack ? 'Bundling PDF…' : 'Chapter Pack (PDF)'}</span>
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
         </div>
 
         {/* Desk Status Strip */}
-        <div className="no-print text-[11px] text-[#525866] mb-3.5 self-center flex items-center gap-2 flex-wrap justify-center">
+        <div className="no-print text-[11px] text-[#94A3B8] mb-3.5 self-center flex items-center gap-2 flex-wrap justify-center">
           <span>Click any text directly on the A4 sheet to edit</span>
           <span className="text-slate-600">·</span>
-          <span className="font-mono text-[10.5px] px-2 py-0.5 rounded-md bg-[#F7F4ED] border border-[#141821]/14 text-[#2E3440] tabular-nums">
+          <span className="font-mono text-[10.5px] px-2 py-0.5 rounded-md bg-[#0D111A] border border-white/[0.08] text-[#CBD5E1] tabular-nums">
             {questions.length} Qs · {totalMarks} Marks
           </span>
         </div>
@@ -808,7 +990,7 @@ export const A4PaperPreview: React.FC<A4PaperPreviewProps> = ({
         {/* AI Generation Shimmer Banner */}
         {isGenerating && (
           <div data-spotlight="" className="no-print w-full max-w-[210mm] mb-4 studio-card rounded-xl p-3 space-y-2 animate-modal-in">
-            <div className="flex items-center justify-between text-xs font-medium text-[#8A6321]">
+            <div className="flex items-center justify-between text-xs font-medium text-[var(--accent-light)]">
               <span>Composing board-aligned paper &amp; marking scheme…</span>
               <span className="font-mono text-[10px]">AI Engine</span>
             </div>
@@ -856,6 +1038,22 @@ export const A4PaperPreview: React.FC<A4PaperPreviewProps> = ({
           </div>
         </MobileAutoFitSheet>
       </div>
+
+      {/* Printable SVG Diagram & Graph Picker Modal */}
+      {aiSettings && (
+        <DiagramPickerModal
+          open={Boolean(diagramTargetQId)}
+          onClose={() => setDiagramTargetQId(null)}
+          onInsertDiagram={(svg, caption) => {
+            if (!diagramTargetQId) return;
+            onUpdateQuestion(diagramTargetQId, { diagramSvg: svg, diagramCaption: caption });
+            onShowToast?.('Inserted print-ready SVG diagram', 'success');
+          }}
+          aiSettings={aiSettings}
+          onRequireGeminiKey={onRequireGeminiKey}
+          onShowToast={onShowToast}
+        />
+      )}
     </section>
   );
 };

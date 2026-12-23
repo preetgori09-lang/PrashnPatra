@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  Building2,
   Check,
   ChevronDown,
   ChevronRight,
@@ -15,6 +16,8 @@ import {
   Shield,
   ShieldAlert,
   Sparkles,
+  Trash2,
+  Upload,
 } from 'lucide-react';
 import {
   ALL_BOARDS,
@@ -51,7 +54,13 @@ import type { SavedPaperRecord, SavedQuestionRecord } from '../types/database';
 import { LibraryPanel } from './LibraryPanel';
 import { ReferenceSourceChips } from './ReferenceSourceChips';
 import { SpringPillTabs } from './SpringPillTabs';
+import { calculateBloomsBreakdown } from '../utils/bloomsTaxonomy';
 import { calculateTotalMarks } from '../utils/paperGenerator';
+import {
+  compressLogoImage,
+  DEFAULT_SCHOOL_BRANDING,
+  type SchoolBranding,
+} from '../utils/schoolBranding';
 
 export type StudioTab = 'builder' | 'papers' | 'questions';
 export type BuilderMode = 'ai' | 'manual';
@@ -90,7 +99,7 @@ interface TeacherStudioProps {
   aiError: string | null;
   aiSettings: AISettings;
   hasServerGeminiKey: boolean;
-  onOpenSettings: (tab?: 'ai' | 'cloud' | 'spotify') => void;
+  onOpenSettings: (tab?: 'ai' | 'branding' | 'cloud') => void;
   onRequireGeminiKey: () => void;
   savedPapers: SavedPaperRecord[];
   savedQuestions: SavedQuestionRecord[];
@@ -109,6 +118,8 @@ interface TeacherStudioProps {
   onOpenPrivacyModal: () => void;
   mobilePane?: 'setup' | 'preview';
   onMobileSwitchToPreview?: () => void;
+  schoolBranding?: SchoolBranding;
+  onUpdateSchoolBranding?: (next: SchoolBranding) => void;
 }
 
 export const TeacherStudio: React.FC<TeacherStudioProps> = ({
@@ -156,6 +167,8 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
   onOpenPrivacyModal,
   mobilePane = 'setup',
   onMobileSwitchToPreview,
+  schoolBranding = DEFAULT_SCHOOL_BRANDING,
+  onUpdateSchoolBranding,
 }) => {
   const [builderMode, setBuilderMode] = useState<BuilderMode>('ai');
   const [headerOpen, setHeaderOpen] = useState(false);
@@ -178,6 +191,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
 
   // Single source of truth: derived strictly from actual section questions
   const totalMarks = calculateTotalMarks(paper.questions);
+  const blooms = calculateBloomsBreakdown(paper.questions);
   const plannedMarks = (['A', 'B', 'C', 'D'] as SectionId[]).reduce((sum, s) => {
     const bp = paper.blueprint[s];
     return sum + (bp.enabled ? bp.count * bp.marksPerQuestion : 0);
@@ -367,16 +381,16 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
   };
 
   const inputBaseClass =
-    'w-full px-3 py-2 text-xs bg-white text-[#141821] placeholder:text-[#8A919E] border border-[#141821]/14 rounded-xl accent-focus transition-all duration-200';
+    'w-full px-3 py-2 text-xs bg-[#141926] text-[#F1F5F9] placeholder:text-[#8A919E] border border-white/[0.08] rounded-xl accent-focus transition-all duration-200';
   const selectBaseClass =
-    'w-full px-2.5 py-2 text-xs font-medium bg-white text-[#141821] border border-[#141821]/14 rounded-xl accent-focus transition-all duration-200 cursor-pointer [color-scheme:light]';
+    'w-full px-2.5 py-2 text-xs font-medium bg-[#141926] text-[#F1F5F9] border border-white/[0.08] rounded-xl accent-focus transition-all duration-200 cursor-pointer [color-scheme:light]';
 
   const renderAcademicSelectorBlock = () => (
     <div className="space-y-3">
       {/* Board & Class */}
       <div className="grid grid-cols-2 gap-2.5">
         <div>
-          <label className="block text-[11px] font-semibold text-[#525866] mb-1">
+          <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
             Education Board
           </label>
           <select
@@ -388,14 +402,14 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
             className={selectBaseClass}
           >
             {ALL_BOARDS.map((b) => (
-              <option key={b.id} value={b.id} className="bg-white text-[#141821]">
+              <option key={b.id} value={b.id} className="bg-[#141926] text-[#F1F5F9]">
                 {b.label}
               </option>
             ))}
           </select>
         </div>
         <div>
-          <label className="block text-[11px] font-semibold text-[#525866] mb-1">
+          <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
             Class / Standard
           </label>
           <select
@@ -404,7 +418,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
             className={selectBaseClass}
           >
             {Array.from({ length: 12 }, (_, i) => i + 1).map((lvl) => (
-              <option key={lvl} value={lvl} className="bg-white text-[#141821]">
+              <option key={lvl} value={lvl} className="bg-[#141926] text-[#F1F5F9]">
                 Class {lvl}
               </option>
             ))}
@@ -415,7 +429,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
       {/* Stream Selector for Class 11–12 */}
       {paper.header.classLevel >= 11 && (
         <div>
-          <span className="block text-[11px] font-semibold text-[#525866] mb-1">
+          <span className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
             Class {paper.header.classLevel} Stream
           </span>
           <SpringPillTabs<StreamKey>
@@ -435,7 +449,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
 
       {/* Subject */}
       <div>
-        <label className="block text-[11px] font-semibold text-[#525866] mb-1">
+        <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
           Subject
         </label>
         <select
@@ -444,7 +458,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
           className={selectBaseClass}
         >
           {availableSubjects.map((s) => (
-            <option key={s.key} value={s.key} className="bg-white text-[#141821]">
+            <option key={s.key} value={s.key} className="bg-[#141926] text-[#F1F5F9]">
               {s.label} ({s.native})
             </option>
           ))}
@@ -452,13 +466,13 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
       </div>
 
       {/* Prescribed Textbook Callout + Interactive Chapter Chips */}
-      <div className="p-3 rounded-xl bg-white border border-[#141821]/14 space-y-2.5">
+      <div className="p-3 rounded-xl bg-[#141926] border border-white/[0.08] space-y-2.5">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <div className="text-[10px] font-bold uppercase tracking-wider accent-text">
               Prescribed Textbook(s)
             </div>
-            <div className="text-[11px] text-[#2E3440] font-medium leading-snug mt-0.5">
+            <div className="text-[11px] text-[#CBD5E1] font-medium leading-snug mt-0.5">
               {curriculum.textbooks.join(' · ')}
             </div>
           </div>
@@ -475,9 +489,9 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
 
         {/* Multi-Select Interactive Chapter Chips */}
         {curriculum.chapters.length > 0 && (
-          <div className="pt-2 border-t border-[#141821]/14 space-y-2">
+          <div className="pt-2 border-t border-white/[0.08] space-y-2">
             <div className="flex items-center justify-between text-[10.5px]">
-              <span className="font-semibold text-[#525866] font-mono">
+              <span className="font-semibold text-[#94A3B8] font-mono">
                 Chapters ({selectedChapters.length}/{curriculum.chapters.length})
               </span>
               <div className="flex items-center gap-2.5">
@@ -498,7 +512,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                   <button
                     type="button"
                     onClick={() => onSelectedChaptersChange([])}
-                    className="text-[#525866] hover:text-[#141821] cursor-pointer"
+                    className="text-[#94A3B8] hover:text-[#F1F5F9] cursor-pointer"
                   >
                     Clear
                   </button>
@@ -517,12 +531,12 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                     className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] text-left border transition-all duration-200 ease-out hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer ${
                       checked
                         ? 'accent-badge font-semibold shadow-2xs'
-                        : 'bg-white text-[#3B4252] border-[#141821]/14 hover:border-[#B8893A]/55 hover:text-[#141821]'
+                        : 'bg-[#141926] text-[#CBD5E1] border-white/[0.08] hover:border-[#B8893A]/55 hover:text-[#F1F5F9]'
                     }`}
                   >
                     <span
                       className={`w-3.5 h-3.5 rounded flex items-center justify-center shrink-0 transition-colors ${
-                        checked ? 'accent-pill text-white' : 'bg-white text-transparent'
+                        checked ? 'accent-pill text-white' : 'bg-[#141926] text-transparent'
                       }`}
                     >
                       <Check className="w-2.5 h-2.5" />
@@ -548,25 +562,25 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
         className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border text-left transition-all duration-200 active:scale-[0.99] cursor-pointer ${
           paper.pyqMode
             ? 'accent-badge'
-            : 'bg-white border-[#141821]/14 hover:border-[#141821]/18'
+            : 'bg-[#141926] border-white/[0.08] hover:border-white/[0.14]'
         }`}
       >
         <div className="min-w-0">
-          <div className="text-xs font-semibold text-[#141821]">
+          <div className="text-xs font-semibold text-[#F1F5F9]">
             🎯 Past 10-Year PYQ &amp; Specimen Style
           </div>
-          <div className="text-[10.5px] text-[#525866] mt-0.5">
+          <div className="text-[10.5px] text-[#94A3B8] mt-0.5">
             Prioritizes board-frequency items with [PYQ] Answer Key tags
           </div>
         </div>
         <span
           aria-hidden="true"
           className={`relative inline-flex h-5 w-9 shrink-0 rounded-full p-0.5 transition-colors duration-200 ${
-            paper.pyqMode ? 'accent-pill' : 'bg-[#E9E4D8]'
+            paper.pyqMode ? 'accent-pill' : 'bg-[#141926]'
           }`}
         >
           <span
-            className={`inline-block h-4 w-4 rounded-full bg-white shadow-xs transition-transform duration-200 ${
+            className={`inline-block h-4 w-4 rounded-full bg-[#141926] shadow-xs transition-transform duration-200 ${
               paper.pyqMode ? 'translate-x-4' : 'translate-x-0'
             }`}
           />
@@ -577,12 +591,12 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
 
   return (
     <aside
-      className={`no-print w-full lg:w-[38%] lg:min-w-[375px] lg:max-w-[520px] bg-[#EFEAE0] border-b lg:border-b-0 lg:border-r border-[#141821]/14 flex-col lg:min-h-[840px] ${
+      className={`no-print w-full lg:w-[38%] lg:min-w-[375px] lg:max-w-[520px] bg-[#141926] border-b lg:border-b-0 lg:border-r border-white/[0.08] flex-col lg:min-h-[840px] ${
         mobilePane === 'preview' ? 'hidden lg:flex' : 'flex'
       }`}
     >
       {/* Studio Primary Tabs */}
-      <div className="px-4 pt-3.5 pb-3 border-b border-[#141821]/14 flex items-center justify-between gap-2 bg-[#F1EEE8] backdrop-blur-xl">
+      <div className="px-4 pt-3.5 pb-3 border-b border-white/[0.08] flex items-center justify-between gap-2 bg-[#050507] backdrop-blur-xl">
         <SpringPillTabs<StudioTab>
           ariaLabel="Studio panel section"
           value={studioTab}
@@ -605,7 +619,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
         <button
           type="button"
           onClick={() => onOpenSettings('ai')}
-          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#3B4252] hover:text-[#141821] hover:bg-[#141821]/[0.05] border border-transparent hover:border-[#141821]/14 rounded-lg transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer"
+          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#CBD5E1] hover:text-[#F1F5F9] hover:bg-white/[0.08] border border-transparent hover:border-white/[0.08] rounded-lg transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer"
           title="Gemini API Key & Local Backup Settings"
         >
           <Settings className="w-3.5 h-3.5" />
@@ -614,7 +628,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
       </div>
 
       {/* Confidential Exam Mode (Zero-Save) Toggle Strip */}
-      <div className="px-4 py-2.5 border-b border-[#141821]/14 bg-[#F7F4ED]/55">
+      <div className="px-4 py-2.5 border-b border-white/[0.08] bg-[#0D111A]/55">
         <button
           type="button"
           role="switch"
@@ -622,22 +636,22 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
           onClick={() => onToggleConfidentialMode(!confidentialMode)}
           className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl border text-left transition-all duration-200 active:scale-[0.99] cursor-pointer ${
             confidentialMode
-              ? 'bg-amber-50 border-amber-500/45 shadow-sm shadow-amber-500/15'
-              : 'bg-white border-[#141821]/14 hover:border-[#141821]/20'
+              ? 'bg-amber-500/15 border-amber-500/45 shadow-sm shadow-amber-500/15'
+              : 'bg-[#141926] border-white/[0.08] hover:border-white/[0.14]'
           }`}
           title="Disable localStorage/IndexedDB auto-saving and auto-wipe active paper on tab close"
         >
           <div className="flex items-center gap-2 min-w-0">
             {confidentialMode ? (
-              <ShieldAlert className="w-4 h-4 text-amber-700 shrink-0" />
+              <ShieldAlert className="w-4 h-4 text-amber-300 shrink-0" />
             ) : (
-              <Shield className="w-4 h-4 text-[#525866] shrink-0" />
+              <Shield className="w-4 h-4 text-[#94A3B8] shrink-0" />
             )}
             <div className="min-w-0">
-              <div className="text-[11.5px] font-semibold text-[#141821] truncate">
+              <div className="text-[11.5px] font-semibold text-[#F1F5F9] truncate">
                 🛡️ Confidential Exam Mode (Zero-Save)
               </div>
-              <div className="text-[10px] text-[#525866] truncate">
+              <div className="text-[10px] text-[#94A3B8] truncate">
                 {confidentialMode
                   ? 'Active — zero draft saving · wipes on tab close'
                   : 'For shared school PCs · leaves zero trace after print'}
@@ -647,11 +661,11 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
           <span
             aria-hidden="true"
             className={`relative inline-flex h-5 w-9 shrink-0 rounded-full p-0.5 transition-colors duration-200 ${
-              confidentialMode ? 'bg-amber-500' : 'bg-[#E9E4D8]'
+              confidentialMode ? 'bg-amber-500' : 'bg-[#141926]'
             }`}
           >
             <span
-              className={`inline-block h-4 w-4 rounded-full bg-white shadow-xs transition-transform duration-200 ${
+              className={`inline-block h-4 w-4 rounded-full bg-[#141926] shadow-xs transition-transform duration-200 ${
                 confidentialMode ? 'translate-x-4' : 'translate-x-0'
               }`}
             />
@@ -729,7 +743,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
               {/* Paper Language Toggle */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-[11px] font-semibold text-[#525866]">
+                  <span className="text-[11px] font-semibold text-[#94A3B8]">
                     Paper Language
                   </span>
                   {paper.language === 'bilingual' && (
@@ -741,7 +755,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                         className={`px-2 py-0.5 rounded-md font-semibold cursor-pointer transition-colors ${
                           paper.secondaryLanguage === 'hi'
                             ? 'accent-badge border'
-                            : 'text-[#525866] hover:text-[#141821]'
+                            : 'text-[#94A3B8] hover:text-[#F1F5F9]'
                         }`}
                       >
                         हिंदी
@@ -752,7 +766,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                         className={`px-2 py-0.5 rounded-md font-semibold cursor-pointer transition-colors ${
                           paper.secondaryLanguage === 'mr'
                             ? 'accent-badge border'
-                            : 'text-[#525866] hover:text-[#141821]'
+                            : 'text-[#94A3B8] hover:text-[#F1F5F9]'
                         }`}
                       >
                         मराठी
@@ -783,7 +797,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                 <form onSubmit={handleManualSubmit} className="space-y-3">
                   <div className="grid grid-cols-3 gap-2">
                     <div>
-                      <label className="block text-[11px] font-semibold text-[#525866] mb-1">
+                      <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
                         Section
                       </label>
                       <select
@@ -796,14 +810,14 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                         }}
                         className={selectBaseClass}
                       >
-                        <option value="A" className="bg-white text-[#141821]">Section A</option>
-                        <option value="B" className="bg-white text-[#141821]">Section B</option>
-                        <option value="C" className="bg-white text-[#141821]">Section C</option>
-                        <option value="D" className="bg-white text-[#141821]">Section D</option>
+                        <option value="A" className="bg-[#141926] text-[#F1F5F9]">Section A</option>
+                        <option value="B" className="bg-[#141926] text-[#F1F5F9]">Section B</option>
+                        <option value="C" className="bg-[#141926] text-[#F1F5F9]">Section C</option>
+                        <option value="D" className="bg-[#141926] text-[#F1F5F9]">Section D</option>
                       </select>
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold text-[#525866] mb-1">
+                      <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
                         Type
                       </label>
                       <select
@@ -811,17 +825,17 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                         onChange={(e) => setMKind(e.target.value as QuestionKind)}
                         className={selectBaseClass}
                       >
-                        <option value="mcq" className="bg-white text-[#141821]">MCQ</option>
-                        <option value="assertion_reason" className="bg-white text-[#141821]">Assertion–Reason</option>
-                        <option value="fill_blank" className="bg-white text-[#141821]">Fill Blank</option>
-                        <option value="true_false" className="bg-white text-[#141821]">True/False</option>
-                        <option value="short" className="bg-white text-[#141821]">Short Ans</option>
-                        <option value="long" className="bg-white text-[#141821]">Long Ans</option>
-                        <option value="case_study" className="bg-white text-[#141821]">Case Study</option>
+                        <option value="mcq" className="bg-[#141926] text-[#F1F5F9]">MCQ</option>
+                        <option value="assertion_reason" className="bg-[#141926] text-[#F1F5F9]">Assertion–Reason</option>
+                        <option value="fill_blank" className="bg-[#141926] text-[#F1F5F9]">Fill Blank</option>
+                        <option value="true_false" className="bg-[#141926] text-[#F1F5F9]">True/False</option>
+                        <option value="short" className="bg-[#141926] text-[#F1F5F9]">Short Ans</option>
+                        <option value="long" className="bg-[#141926] text-[#F1F5F9]">Long Ans</option>
+                        <option value="case_study" className="bg-[#141926] text-[#F1F5F9]">Case Study</option>
                       </select>
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold text-[#525866] mb-1">
+                      <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
                         Marks
                       </label>
                       <input
@@ -857,7 +871,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                             setMOptions(next);
                           }}
                           placeholder={`Option (${primaryStrings.optionLabels[idx]})`}
-                          className="px-2.5 py-1.5 text-xs bg-white text-[#141821] placeholder:text-[#525866] border border-[#141821]/14 rounded-lg accent-focus"
+                          className="px-2.5 py-1.5 text-xs bg-[#141926] text-[#F1F5F9] placeholder:text-[#94A3B8] border border-white/[0.08] rounded-lg accent-focus"
                         />
                       ))}
                     </div>
@@ -892,7 +906,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
               ) : (
                 <div className="space-y-3.5">
                   <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="text-[#525866] font-mono text-[11px]">
+                    <span className="text-[#94A3B8] font-mono text-[11px]">
                       {hasConfiguredKey
                         ? `${aiSettings.provider === 'gemini' ? 'Gemini' : 'OpenAI-Compatible'} · ${aiSettings.model || 'gemini-2.5-flash'}`
                         : 'BYOK Gemini 2.5 Flash Key Needed'}
@@ -914,17 +928,17 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                       onClick={() =>
                         setMobileOpenAccordion((prev) => (prev === 'class' ? null : 'class'))
                       }
-                      className="lg:hidden w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-[#F7F4ED] border border-[#141821]/14 text-left cursor-pointer"
+                      className="lg:hidden w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-[#0D111A] border border-white/[0.08] text-left cursor-pointer"
                     >
-                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#141821]">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#F1F5F9]">
                         {mobileOpenAccordion === 'class' ? (
-                          <ChevronDown className="w-3.5 h-3.5 text-[#525866]" />
+                          <ChevronDown className="w-3.5 h-3.5 text-[#94A3B8]" />
                         ) : (
-                          <ChevronRight className="w-3.5 h-3.5 text-[#525866]" />
+                          <ChevronRight className="w-3.5 h-3.5 text-[#94A3B8]" />
                         )}
                         1. Class, Subject &amp; Chapters
                       </span>
-                      <span className="text-[10.5px] font-mono text-[#525866] truncate max-w-[115px]">
+                      <span className="text-[10.5px] font-mono text-[#94A3B8] truncate max-w-[115px]">
                         Class {paper.header.classLevel} · {paper.header.board}
                       </span>
                     </button>
@@ -937,7 +951,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                       {renderAcademicSelectorBlock()}
 
                       <div>
-                        <label className="block text-[11px] font-semibold text-[#525866] mb-1">
+                        <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
                           Chapter Name / Topic
                         </label>
                         <input
@@ -953,7 +967,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-semibold text-[#525866] mb-1">
+                        <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
                           Focus / Difficulty Notes (Optional)
                         </label>
                         <textarea
@@ -974,17 +988,17 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                       onClick={() =>
                         setMobileOpenAccordion((prev) => (prev === 'refs' ? null : 'refs'))
                       }
-                      className="lg:hidden w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-[#F7F4ED] border border-[#141821]/14 text-left cursor-pointer"
+                      className="lg:hidden w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-[#0D111A] border border-white/[0.08] text-left cursor-pointer"
                     >
-                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#141821]">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#F1F5F9]">
                         {mobileOpenAccordion === 'refs' ? (
-                          <ChevronDown className="w-3.5 h-3.5 text-[#525866]" />
+                          <ChevronDown className="w-3.5 h-3.5 text-[#94A3B8]" />
                         ) : (
-                          <ChevronRight className="w-3.5 h-3.5 text-[#525866]" />
+                          <ChevronRight className="w-3.5 h-3.5 text-[#94A3B8]" />
                         )}
                         2. Reference Files / Link / Photo
                       </span>
-                      <span className="text-[10.5px] font-mono text-[#525866]">
+                      <span className="text-[10.5px] font-mono text-[#94A3B8]">
                         {referenceSources.length > 0
                           ? `${referenceSources.length} attached`
                           : 'Optional'}
@@ -993,12 +1007,12 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
 
                     {/* Multi-File Upload (.pdf/.docx/.txt/.md/images) + Multi-Link Fetch */}
                     <div
-                      className={`space-y-2.5 p-3 rounded-xl bg-white border border-[#141821]/14 ${
+                      className={`space-y-2.5 p-3 rounded-xl bg-[#141926] border border-white/[0.08] ${
                         mobileOpenAccordion === 'refs' ? 'block' : 'hidden lg:block'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-semibold text-[#141821] bg-white border border-[#141821]/18 rounded-lg hover:border-[#B8893A]/55 hover:bg-[#E9E4D8] shadow-2xs transition-all duration-200 active:scale-[0.98] cursor-pointer">
+                        <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-semibold text-[#F1F5F9] bg-[#141926] border border-white/[0.14] rounded-lg hover:border-[#B8893A]/55 hover:bg-[#141926] shadow-2xs transition-all duration-200 active:scale-[0.98] cursor-pointer">
                           <FileUp className="w-3.5 h-3.5 accent-text" />
                           {extractingRef ? 'Reading files…' : 'Upload Files (Multi)'}
                           <input
@@ -1014,14 +1028,14 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                             }}
                           />
                         </label>
-                        <span className="text-[10px] font-mono text-[#525866]">
+                        <span className="text-[10px] font-mono text-[#94A3B8]">
                           .pdf · .docx · .txt · .md · img
                         </span>
                       </div>
 
                       <div className="flex items-center gap-1.5">
                         <div className="relative flex-1 min-w-0">
-                          <Globe className="w-3.5 h-3.5 text-[#525866] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                          <Globe className="w-3.5 h-3.5 text-[#94A3B8] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                           <input
                             type="text"
                             inputMode="url"
@@ -1034,7 +1048,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                               }
                             }}
                             placeholder="Paste eBook / NCERT / Web Link (auto https://)"
-                            className="w-full pl-8 pr-2.5 py-1.5 text-xs bg-white text-[#141821] placeholder:text-[#525866] border border-[#141821]/14 rounded-lg accent-focus"
+                            className="w-full pl-8 pr-2.5 py-1.5 text-xs bg-[#141926] text-[#F1F5F9] placeholder:text-[#94A3B8] border border-white/[0.08] rounded-lg accent-focus"
                           />
                         </div>
                         <button
@@ -1065,18 +1079,18 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                         value={referenceText}
                         onChange={(e) => onReferenceTextChange(e.target.value)}
                         placeholder="Optional extra chapter notes pasted here (merged with uploaded files & links)…"
-                        className="w-full px-2.5 py-1.5 text-[11.5px] bg-white text-[#141821] placeholder:text-[#8A919E] border border-[#141821]/14 rounded-lg accent-focus resize-y"
+                        className="w-full px-2.5 py-1.5 text-[11.5px] bg-[#141926] text-[#F1F5F9] placeholder:text-[#8A919E] border border-white/[0.08] rounded-lg accent-focus resize-y"
                       />
                     </div>
                   </div>
 
                   {!hasConfiguredKey && (
-                    <div className="text-[11px] text-amber-900 bg-amber-50 border border-amber-500/35 rounded-xl px-3 py-2.5 space-y-1.5">
+                    <div className="text-[11px] text-amber-300 bg-amber-500/15 border border-amber-500/35 rounded-xl px-3 py-2.5 space-y-1.5">
                       <div className="font-semibold flex items-center gap-1.5">
-                        <KeyRound className="w-3.5 h-3.5 text-amber-700" />
+                        <KeyRound className="w-3.5 h-3.5 text-amber-300" />
                         Get Free Gemini Key (1-Min Setup)
                       </div>
-                      <p className="text-amber-900/90 leading-relaxed">
+                      <p className="text-amber-300/90 leading-relaxed">
                         Add your free Google AI Studio key once — saved locally in your browser.
                       </p>
                       <div className="flex flex-wrap items-center gap-3 pt-0.5">
@@ -1091,7 +1105,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                           href={GEMINI_KEY_SETUP_URL}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-amber-900 hover:text-[#141821] underline font-medium"
+                          className="inline-flex items-center gap-1 text-amber-300 hover:text-[#F1F5F9] underline font-medium"
                         >
                           Google AI Studio
                           <ExternalLink className="w-3 h-3" />
@@ -1101,13 +1115,13 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                   )}
 
                   {aiError && (
-                    <p className="text-xs text-rose-900 bg-rose-50 border border-rose-700/25 rounded-xl px-3 py-2">
+                    <p className="text-xs text-rose-300 bg-rose-500/15 border border-rose-400/35 rounded-xl px-3 py-2">
                       {aiError}
                     </p>
                   )}
 
                   {aiGenerating && (
-                    <div className="p-3 rounded-xl bg-[#EFEAE0] border border-[#141821]/14 space-y-2">
+                    <div className="p-3 rounded-xl bg-[#141926] border border-white/[0.08] space-y-2">
                       <div className="h-2.5 w-3/4 rounded skeleton-shimmer" />
                       <div className="h-2.5 w-5/6 rounded skeleton-shimmer" />
                       <div className="h-2.5 w-1/2 rounded skeleton-shimmer" />
@@ -1144,11 +1158,11 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                 onClick={() => setBlueprintOpen((v) => !v)}
                 className="hidden lg:flex w-full items-center justify-between text-left cursor-pointer"
               >
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#141821]">
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#F1F5F9]">
                   {blueprintOpen ? (
-                    <ChevronDown className="w-3.5 h-3.5 text-[#525866]" />
+                    <ChevronDown className="w-3.5 h-3.5 text-[#94A3B8]" />
                   ) : (
-                    <ChevronRight className="w-3.5 h-3.5 text-[#525866]" />
+                    <ChevronRight className="w-3.5 h-3.5 text-[#94A3B8]" />
                   )}
                   Section &amp; Marks Blueprint
                 </span>
@@ -1168,11 +1182,11 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                 }
                 className="lg:hidden flex w-full items-center justify-between text-left cursor-pointer"
               >
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#141821]">
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#F1F5F9]">
                   {mobileOpenAccordion === 'blueprint' ? (
-                    <ChevronDown className="w-3.5 h-3.5 text-[#525866]" />
+                    <ChevronDown className="w-3.5 h-3.5 text-[#94A3B8]" />
                   ) : (
-                    <ChevronRight className="w-3.5 h-3.5 text-[#525866]" />
+                    <ChevronRight className="w-3.5 h-3.5 text-[#94A3B8]" />
                   )}
                   3. Marks &amp; Blueprint
                 </span>
@@ -1200,7 +1214,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                           className={`px-2.5 py-1.5 text-xs rounded-xl border transition-all duration-200 ease-out active:scale-[0.98] text-left tabular-nums cursor-pointer ${
                             active
                               ? 'accent-badge font-semibold'
-                              : 'border-[#141821]/14 bg-white text-[#3B4252] hover:border-[#141821]/18 hover:text-[#141821]'
+                              : 'border-white/[0.08] bg-[#141926] text-[#CBD5E1] hover:border-white/[0.14] hover:text-[#F1F5F9]'
                           }`}
                         >
                           {preset.label}
@@ -1209,7 +1223,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                     })}
                   </div>
 
-                  <div className="divide-y divide-[#141821]/10 border border-[#141821]/14 rounded-xl overflow-hidden bg-white">
+                  <div className="divide-y divide-white/[0.08] border border-white/[0.08] rounded-xl overflow-hidden bg-[#141926]">
                     {(['A', 'B', 'C', 'D'] as SectionId[]).map((sec) => {
                       const bp = paper.blueprint[sec];
                       const secQuestions = paper.questions.filter((q) => q.section === sec);
@@ -1233,16 +1247,16 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                               role="switch"
                               aria-checked={bp.enabled}
                               onClick={() => onUpdateSectionBlueprint(sec, { enabled: !bp.enabled })}
-                              className="inline-flex items-center gap-2 text-xs font-semibold text-[#141821] cursor-pointer min-w-0"
+                              className="inline-flex items-center gap-2 text-xs font-semibold text-[#F1F5F9] cursor-pointer min-w-0"
                             >
                               <span
                                 aria-hidden="true"
                                 className={`relative inline-flex h-4 w-7 shrink-0 rounded-full p-0.5 transition-colors duration-200 ${
-                                  bp.enabled ? 'bg-emerald-500' : 'bg-[#E9E4D8]'
+                                  bp.enabled ? 'bg-emerald-500' : 'bg-[#141926]'
                                 }`}
                               >
                                 <span
-                                  className={`inline-block h-3 w-3 rounded-full bg-white shadow-2xs transition-transform duration-200 ${
+                                  className={`inline-block h-3 w-3 rounded-full bg-[#141926] shadow-2xs transition-transform duration-200 ${
                                     bp.enabled ? 'translate-x-3' : 'translate-x-0'
                                   }`}
                                 />
@@ -1254,7 +1268,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
 
                             <div className="flex items-center gap-1.5 text-xs font-mono tabular-nums shrink-0">
                               {/* Count Stepper */}
-                              <div className="inline-flex items-center bg-[#F7F4ED] border border-[#141821]/14 rounded-lg overflow-hidden">
+                              <div className="inline-flex items-center bg-[#0D111A] border border-white/[0.08] rounded-lg overflow-hidden">
                                 <button
                                   type="button"
                                   disabled={!bp.enabled || bp.count <= 0}
@@ -1263,12 +1277,12 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                                       count: Math.max(0, bp.count - 1),
                                     })
                                   }
-                                  className="px-1.5 py-1 text-[#525866] hover:text-[#141821] hover:bg-[#E9E4D8] disabled:opacity-30 cursor-pointer"
+                                  className="px-1.5 py-1 text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-[#141926] disabled:opacity-30 cursor-pointer"
                                   aria-label={`Decrease Section ${sec} question count`}
                                 >
                                   <Minus className="w-2.5 h-2.5" />
                                 </button>
-                                <span className="w-6 text-center text-[11px] font-semibold text-[#141821]">
+                                <span className="w-6 text-center text-[11px] font-semibold text-[#F1F5F9]">
                                   {bp.count}
                                 </span>
                                 <button
@@ -1279,7 +1293,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                                       count: Math.min(25, bp.count + 1),
                                     })
                                   }
-                                  className="px-1.5 py-1 text-[#525866] hover:text-[#141821] hover:bg-[#E9E4D8] disabled:opacity-30 cursor-pointer"
+                                  className="px-1.5 py-1 text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-[#141926] disabled:opacity-30 cursor-pointer"
                                   aria-label={`Increase Section ${sec} question count`}
                                 >
                                   <Plus className="w-2.5 h-2.5" />
@@ -1290,7 +1304,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
 
                               {/* Default Marks Stepper (only affects newly added/AI questions) */}
                               <div
-                                className="inline-flex items-center bg-[#F7F4ED] border border-[#141821]/14 rounded-lg overflow-hidden"
+                                className="inline-flex items-center bg-[#0D111A] border border-white/[0.08] rounded-lg overflow-hidden"
                                 title="Default marks for newly generated questions in this section (existing question marks stay unchanged)"
                               >
                                 <button
@@ -1301,12 +1315,12 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                                       marksPerQuestion: Math.max(1, bp.marksPerQuestion - 1),
                                     })
                                   }
-                                  className="px-1.5 py-1 text-[#525866] hover:text-[#141821] hover:bg-[#E9E4D8] disabled:opacity-30 cursor-pointer"
+                                  className="px-1.5 py-1 text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-[#141926] disabled:opacity-30 cursor-pointer"
                                   aria-label={`Decrease Section ${sec} default marks per question`}
                                 >
                                   <Minus className="w-2.5 h-2.5" />
                                 </button>
-                                <span className="w-5 text-center text-[11px] font-semibold text-[#141821]">
+                                <span className="w-5 text-center text-[11px] font-semibold text-[#F1F5F9]">
                                   {bp.marksPerQuestion}
                                 </span>
                                 <button
@@ -1317,7 +1331,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                                       marksPerQuestion: Math.min(20, bp.marksPerQuestion + 1),
                                     })
                                   }
-                                  className="px-1.5 py-1 text-[#525866] hover:text-[#141821] hover:bg-[#E9E4D8] disabled:opacity-30 cursor-pointer"
+                                  className="px-1.5 py-1 text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-[#141926] disabled:opacity-30 cursor-pointer"
                                   aria-label={`Increase Section ${sec} default marks per question`}
                                 >
                                   <Plus className="w-2.5 h-2.5" />
@@ -1325,7 +1339,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                               </div>
 
                               <span
-                                className="text-[#3B4252] font-semibold w-8 text-right text-[11px]"
+                                className="text-[#CBD5E1] font-semibold w-8 text-right text-[11px]"
                                 title={`Actual sum of marks in Section ${sec}`}
                               >
                                 {actualSecMarks}M
@@ -1345,12 +1359,12 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                                 })
                               }
                               aria-label={`Section ${sec} question count slider`}
-                              className="w-full h-1 bg-white rounded-lg appearance-none cursor-pointer"
+                              className="w-full h-1 bg-[#141926] rounded-lg appearance-none cursor-pointer"
                             />
                           )}
 
                           {sec === 'D' && bp.enabled && (
-                            <label className="inline-flex items-center gap-2 pl-1 text-[11px] text-[#3B4252] cursor-pointer">
+                            <label className="inline-flex items-center gap-2 pl-1 text-[11px] text-[#CBD5E1] cursor-pointer">
                               <input
                                 type="checkbox"
                                 checked={Boolean(bp.includeOrChoice)}
@@ -1359,7 +1373,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                                     includeOrChoice: e.target.checked,
                                   })
                                 }
-                                className="rounded border-[#141821]/18 bg-[#F7F4ED]"
+                                className="rounded border-white/[0.14] bg-[#0D111A]"
                               />
                               Include internal “{primaryStrings.orWord}” choice
                             </label>
@@ -1369,9 +1383,85 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                     })}
                   </div>
                   <p className="text-[10.5px] text-slate-500 leading-relaxed">
-                    Maximum Marks is always calculated directly from the question mark badges on the A4 sheet. Edit any question&apos;s <span className="font-mono text-[#525866]">[marks]</span> badge directly on the preview.
+                    Maximum Marks is always calculated directly from the question mark badges on the A4 sheet. Edit any question&apos;s <span className="font-mono text-[#94A3B8]">[marks]</span> badge directly on the preview.
                   </p>
                 </div>
+            </div>
+
+            {/* Live Bloom's Taxonomy & Difficulty Balance Meter */}
+            <div data-spotlight="" className="studio-card rounded-2xl p-4 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-[#F1F5F9]">
+                  Bloom&apos;s Taxonomy &amp; Balance
+                </span>
+                <span
+                  className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
+                    blooms.isBalancedCbse
+                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/35'
+                      : 'bg-amber-500/15 text-amber-300 border-amber-400/35'
+                  }`}
+                >
+                  {blooms.isBalancedCbse ? 'Balanced CBSE Mix' : 'Review Difficulty'}
+                </span>
+              </div>
+
+              <div
+                className="w-full h-3 rounded-full overflow-hidden flex bg-[#141926] border border-white/[0.08]"
+                role="img"
+                aria-label={`Foundation ${blooms.foundationPct}%, Application ${blooms.applicationPct}%, HOTS ${blooms.hotsPct}%`}
+              >
+                {blooms.foundationPct > 0 && (
+                  <div
+                    className="h-full bg-emerald-500 transition-all duration-300"
+                    style={{ width: `${blooms.foundationPct}%` }}
+                    title={`Foundation / Remembering: ${blooms.foundationPct}%`}
+                  />
+                )}
+                {blooms.applicationPct > 0 && (
+                  <div
+                    className="h-full bg-amber-500 transition-all duration-300"
+                    style={{ width: `${blooms.applicationPct}%` }}
+                    title={`Application / Understanding: ${blooms.applicationPct}%`}
+                  />
+                )}
+                {blooms.hotsPct > 0 && (
+                  <div
+                    className="h-full bg-indigo-500 transition-all duration-300"
+                    style={{ width: `${blooms.hotsPct}%` }}
+                    title={`HOTS / Analyzing: ${blooms.hotsPct}%`}
+                  />
+                )}
+              </div>
+
+              <div className="grid grid-cols-3 gap-1.5 text-[10.5px] tabular-nums">
+                <div className="px-2 py-1.5 rounded-lg bg-[#141926] border border-white/[0.08]">
+                  <div className="flex items-center gap-1 text-[#94A3B8]">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                    <span className="truncate">Foundation</span>
+                  </div>
+                  <div className="font-mono font-bold text-[#F1F5F9] mt-0.5">
+                    {blooms.foundationPct}% <span className="text-[9.5px] font-normal text-[#94A3B8]">({blooms.foundationMarks}M)</span>
+                  </div>
+                </div>
+                <div className="px-2 py-1.5 rounded-lg bg-[#141926] border border-white/[0.08]">
+                  <div className="flex items-center gap-1 text-[#94A3B8]">
+                    <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
+                    <span className="truncate">Application</span>
+                  </div>
+                  <div className="font-mono font-bold text-[#F1F5F9] mt-0.5">
+                    {blooms.applicationPct}% <span className="text-[9.5px] font-normal text-[#94A3B8]">({blooms.applicationMarks}M)</span>
+                  </div>
+                </div>
+                <div className="px-2 py-1.5 rounded-lg bg-[#141926] border border-white/[0.08]">
+                  <div className="flex items-center gap-1 text-[#94A3B8]">
+                    <span className="w-2 h-2 rounded-full bg-indigo-500 shrink-0" />
+                    <span className="truncate">HOTS</span>
+                  </div>
+                  <div className="font-mono font-bold text-[#F1F5F9] mt-0.5">
+                    {blooms.hotsPct}% <span className="text-[9.5px] font-normal text-[#94A3B8]">({blooms.hotsMarks}M)</span>
+                  </div>
+                </div>
+              </div>
             </div>
 
             {/* Floating Card 4: School & Exam Header */}
@@ -1381,15 +1471,15 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                 onClick={() => setHeaderOpen((v) => !v)}
                 className="w-full flex items-center justify-between text-left cursor-pointer"
               >
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#141821]">
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#F1F5F9]">
                   {headerOpen ? (
-                    <ChevronDown className="w-3.5 h-3.5 text-[#525866]" />
+                    <ChevronDown className="w-3.5 h-3.5 text-[#94A3B8]" />
                   ) : (
-                    <ChevronRight className="w-3.5 h-3.5 text-[#525866]" />
+                    <ChevronRight className="w-3.5 h-3.5 text-[#94A3B8]" />
                   )}
                   School &amp; Exam Header
                 </span>
-                <span className="text-[11px] font-mono text-[#525866] truncate max-w-[160px]">
+                <span className="text-[11px] font-mono text-[#94A3B8] truncate max-w-[160px]">
                   {paper.header.board} · Class {paper.header.classLevel}
                 </span>
               </button>
@@ -1397,7 +1487,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
               {headerOpen && (
                 <div className="space-y-2.5 pt-1">
                   <div>
-                    <label className="block text-[11px] font-semibold text-[#525866] mb-1">
+                    <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
                       School Name
                     </label>
                     <input
@@ -1408,7 +1498,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-[#525866] mb-1">
+                    <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
                       Subtitle / Address (Optional)
                     </label>
                     <input
@@ -1420,7 +1510,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="block text-[11px] font-semibold text-[#525866] mb-1">
+                      <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
                         Board
                       </label>
                       <select
@@ -1429,14 +1519,14 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                         className={selectBaseClass}
                       >
                         {ALL_BOARDS.map((b) => (
-                          <option key={b.id} value={b.id} className="bg-white text-[#141821]">
+                          <option key={b.id} value={b.id} className="bg-[#141926] text-[#F1F5F9]">
                             {b.label}
                           </option>
                         ))}
                       </select>
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold text-[#525866] mb-1">
+                      <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
                         Time Allowed
                       </label>
                       <input
@@ -1457,7 +1547,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                     />
                   )}
                   <div>
-                    <label className="block text-[11px] font-semibold text-[#525866] mb-1">
+                    <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
                       Exam Title
                     </label>
                     <input
@@ -1481,7 +1571,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="block text-[11px] font-semibold text-[#525866] mb-1">
+                      <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
                         Session
                       </label>
                       <input
@@ -1492,7 +1582,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold text-[#525866] mb-1">
+                      <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
                         Date
                       </label>
                       <input
@@ -1503,7 +1593,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                       />
                     </div>
                   </div>
-                  <div className="flex items-center gap-4 pt-1 text-xs text-[#3B4252]">
+                  <div className="flex items-center gap-4 pt-1 text-xs text-[#CBD5E1]">
                     <label className="inline-flex items-center gap-1.5 cursor-pointer">
                       <input
                         type="checkbox"
@@ -1511,7 +1601,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                         onChange={(e) =>
                           onHeaderChange({ showStudentInfoStrip: e.target.checked })
                         }
-                        className="rounded border-[#141821]/18 bg-[#F7F4ED]"
+                        className="rounded border-white/[0.14] bg-[#0D111A]"
                       />
                       Student info strip
                     </label>
@@ -1520,10 +1610,107 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                         type="checkbox"
                         checked={paper.header.showInnerBorder}
                         onChange={(e) => onHeaderChange({ showInnerBorder: e.target.checked })}
-                        className="rounded border-[#141821]/18 bg-[#F7F4ED]"
+                        className="rounded border-white/[0.14] bg-[#0D111A]"
                       />
                       Classic double border
                     </label>
+                  </div>
+
+                  {/* School Logo & Print Diagonal Watermark */}
+                  <div className="pt-2.5 mt-1 border-t border-white/[0.08] space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <div className="w-9 h-9 rounded-lg border border-dashed border-white/[0.14] bg-[#141926] flex items-center justify-center overflow-hidden shrink-0">
+                          {schoolBranding.logoDataUrl ? (
+                            <img
+                              src={schoolBranding.logoDataUrl}
+                              alt="School logo"
+                              className="w-full h-full object-contain p-0.5"
+                            />
+                          ) : (
+                            <Building2 className="w-4 h-4 text-[#8A919E]" />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-[11px] font-semibold text-[#F1F5F9] truncate">
+                            School Logo
+                          </div>
+                          <div className="text-[10px] text-[#94A3B8] truncate">
+                            Printed above School Name
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <label className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[10.5px] font-semibold bg-[#141926] border border-white/[0.14] rounded-lg hover:bg-[#141926] cursor-pointer">
+                          <Upload className="w-3 h-3 accent-text" />
+                          {schoolBranding.logoDataUrl ? 'Change' : 'Upload Logo'}
+                          <input
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                            className="hidden"
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0];
+                              e.target.value = '';
+                              if (!file || !onUpdateSchoolBranding) return;
+                              try {
+                                const dataUrl = await compressLogoImage(file);
+                                onUpdateSchoolBranding({ ...schoolBranding, logoDataUrl: dataUrl });
+                                onShowToast('School logo saved locally', 'success');
+                              } catch (err) {
+                                onShowToast(
+                                  err instanceof Error ? err.message : 'Failed to load logo.',
+                                  'error'
+                                );
+                              }
+                            }}
+                          />
+                        </label>
+                        {schoolBranding.logoDataUrl && onUpdateSchoolBranding && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onUpdateSchoolBranding({ ...schoolBranding, logoDataUrl: '' });
+                              onShowToast('Removed school logo');
+                            }}
+                            aria-label="Remove school logo"
+                            className="p-1.5 text-rose-300 bg-rose-500/15 border border-rose-400/30 rounded-lg hover:bg-rose-500/15 cursor-pointer"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="inline-flex items-center justify-between w-full text-xs text-[#CBD5E1] cursor-pointer">
+                        <span className="font-medium">Print Diagonal Watermark</span>
+                        <input
+                          type="checkbox"
+                          checked={schoolBranding.watermarkEnabled}
+                          onChange={(e) =>
+                            onUpdateSchoolBranding?.({
+                              ...schoolBranding,
+                              watermarkEnabled: e.target.checked,
+                            })
+                          }
+                          className="rounded border-white/[0.14] bg-[#0D111A]"
+                        />
+                      </label>
+                      {schoolBranding.watermarkEnabled && (
+                        <input
+                          type="text"
+                          value={schoolBranding.watermarkText}
+                          onChange={(e) =>
+                            onUpdateSchoolBranding?.({
+                              ...schoolBranding,
+                              watermarkText: e.target.value,
+                            })
+                          }
+                          placeholder="CONFIDENTIAL • SCHOOL COPY"
+                          className={`${inputBaseClass} font-mono text-[11px]`}
+                        />
+                      )}
+                    </div>
                   </div>
                 </div>
               )}
@@ -1533,11 +1720,11 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
       </div>
 
       {/* Sidebar Footer: Reassuring 100% Private & Local Badge */}
-      <div className="px-4 py-2.5 border-t border-[#141821]/14 bg-[#F7F4ED] flex items-center justify-between gap-2">
+      <div className="px-4 py-2.5 border-t border-white/[0.08] bg-[#0D111A] flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={onOpenPrivacyModal}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-50 border border-emerald-500/25 text-emerald-800 hover:bg-emerald-50 transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-500/15 border border-emerald-500/25 text-emerald-300 hover:bg-emerald-500/15 transition-colors cursor-pointer"
           title="Read our Teacher Privacy & Data Guarantee"
         >
           <Lock className="w-3 h-3" />

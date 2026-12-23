@@ -21,7 +21,7 @@ export const PrivacyBlurOverlay: React.FC<PrivacyBlurOverlayProps> = ({ active, 
         }
       }}
       aria-label="Screen Hidden for Student Privacy. Click or Press Alt+H to Resume"
-      className="no-print absolute inset-0 z-30 flex items-center justify-center p-6 bg-[#F1EEE8]/75 backdrop-blur-md cursor-pointer animate-modal-in"
+      className="no-print absolute inset-0 z-30 flex items-center justify-center p-6 bg-[#050507]/75 backdrop-blur-md cursor-pointer animate-modal-in"
     >
       <div
         data-spotlight=""
@@ -31,12 +31,12 @@ export const PrivacyBlurOverlay: React.FC<PrivacyBlurOverlayProps> = ({ active, 
           <Lock className="w-5 h-5" />
         </div>
         <div className="relative z-10 space-y-1.5">
-          <h3 className="font-editorial italic text-2xl sm:text-3xl font-normal text-[#141821] leading-tight">
+          <h3 className="font-editorial italic text-2xl sm:text-3xl font-normal text-[#F1F5F9] leading-tight">
             🔒 Screen Hidden for Student Privacy
           </h3>
-          <p className="text-xs sm:text-sm text-[#525866] leading-relaxed">
+          <p className="text-xs sm:text-sm text-[#94A3B8] leading-relaxed">
             Click anywhere here or press{' '}
-            <kbd className="hw-mono px-1.5 py-0.5 text-[11px] rounded bg-white border border-[#141821]/20 text-[#141821]">
+            <kbd className="hw-mono px-1.5 py-0.5 text-[11px] rounded bg-[#141926] border border-white/[0.14] text-[#F1F5F9]">
               Alt + H
             </kbd>{' '}
             to Resume

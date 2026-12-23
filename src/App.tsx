@@ -17,13 +17,16 @@ import {
 import { A4PaperPreview } from './components/A4PaperPreview';
 import { DailyUpdateView } from './components/DailyUpdateView';
 import { FloatingSpotifyPlayer } from './components/FloatingSpotifyPlayer';
+import { FloatingSymbolToolbar } from './components/FloatingSymbolToolbar';
 import { GeminiKeySetupModal } from './components/GeminiKeySetupModal';
 import { LessonPlannerView } from './components/LessonPlannerView';
 import { OfficialArchiveModal } from './components/OfficialArchiveModal';
 import { PrivacyGuaranteeModal } from './components/PrivacyGuaranteeModal';
+import { PWAInstallButton } from './components/PWAInstallButton';
 import { SettingsModal, type SettingsModalTab } from './components/SettingsModal';
 import { SpringPillTabs } from './components/SpringPillTabs';
-import { StaffroomWalkIn } from './components/StaffroomWalkIn';
+import { FacetGlassHero } from './components/FacetGlassHero';
+import { StudentQuizView } from './components/StudentQuizView';
 import { TeacherStudio, type StudioTab } from './components/TeacherStudio';
 import {
   ACCENT_THEMES,
@@ -74,6 +77,7 @@ import type {
   SupabaseConfig,
 } from './types/database';
 import { copyFormattedPaperToClipboard, downloadFormattedPaperDoc } from './utils/exportPaper';
+import { exportCompleteChapterPackPdf } from './utils/exportChapterPackPdf';
 import {
   callGeminiDirect,
   getEnvGeminiKey,
@@ -81,19 +85,32 @@ import {
   isMissingGeminiKeyError,
   QUESTION_LIST_SCHEMA,
 } from './utils/geminiDirect';
-import { lessonPlanToNotesText } from './utils/lessonPlanGenerator';
+import { createStarterLessonPlan, lessonPlanToNotesText } from './utils/lessonPlanGenerator';
 import {
   createInitialSamplePaper,
   generatePaperFromBank,
   regenerateSingleQuestion,
   relocalizePaperQuestions,
 } from './utils/paperGenerator';
+import { generateThreePaperSets, type PaperSetCode } from './utils/paperSets';
+import {
+  decodeQuizFromLocation,
+  encodeQuizShareUrl,
+  type SharedQuizPayload,
+} from './utils/quizShare';
+import {
+  loadSchoolBranding,
+  saveSchoolBranding,
+  type SchoolBranding,
+} from './utils/schoolBranding';
 import {
   DEFAULT_SPOTIFY_SETTINGS,
   SPOTIFY_SETTINGS_STORAGE_KEY,
   type SpotifySettings,
 } from './utils/spotifySearch';
 import { installSpotlightTracker } from './utils/spotlightTracker';
+
+const ACTIVE_LESSON_SNAPSHOT_KEY = 'prashnapatra_active_lesson_snapshot_v1';
 
 const AI_SETTINGS_KEY = 'prashnapatra_ai_settings_v1';
 const SUPABASE_CONFIG_KEY = 'prashnapatra_supabase_config_v1';
@@ -179,6 +196,19 @@ export default function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobilePane, setMobilePane] = useState<'setup' | 'preview'>('setup');
 
+  // V2 Features: Shared Student Quiz, School Branding, Paper Sets A/B/C, Chapter Pack PDF
+  const [sharedQuiz, setSharedQuiz] = useState<SharedQuizPayload | null>(() =>
+    decodeQuizFromLocation()
+  );
+  const [schoolBranding, setSchoolBranding] = useState<SchoolBranding>(() =>
+    loadSchoolBranding()
+  );
+  const [generatedSets, setGeneratedSets] = useState<Record<PaperSetCode, ExamPaperState> | null>(
+    null
+  );
+  const [activeSet, setActiveSet] = useState<PaperSetCode>('A');
+  const [exportingChapterPack, setExportingChapterPack] = useState(false);
+
   const [aiGenerating, setAiGenerating] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
 
@@ -208,6 +238,14 @@ export default function App() {
     applyAccentTheme(accentTheme);
     saveAccentTheme(accentTheme);
   }, [accentTheme]);
+
+  // Persist school logo & diagonal print watermark locally
+  useEffect(() => {
+    saveSchoolBranding(schoolBranding);
+  }, [schoolBranding]);
+
+  // Active paper reflects Set A / B / C when generated, otherwise master paper
+  const activePaper = generatedSets ? generatedSets[activeSet] : paper;
 
   // Global Alt+H keyboard shortcut for Staffroom Privacy Blur
   useEffect(() => {
@@ -641,7 +679,22 @@ export default function App() {
     const nextQuestions = paper.questions.map((q) => (q.id === id ? { ...q, ...patch } : q));
     const nextState: ExamPaperState = { ...paper, questions: nextQuestions };
     setPaper(nextState);
-    if (target && (patch.text || patch.answer || patch.options || patch.orText || patch.marks !== undefined)) {
+    if (generatedSets) {
+      setGeneratedSets((prev) => {
+        if (!prev) return null;
+        const updated = { ...prev };
+        (['A', 'B', 'C'] as PaperSetCode[]).forEach((code) => {
+          updated[code] = {
+            ...updated[code],
+            questions: updated[code].questions.map((q) =>
+              q.id === id ? { ...q, ...patch } : q
+            ),
+          };
+        });
+        return updated;
+      });
+    }
+    if (target && (patch.text || patch.answer || patch.options || patch.orText || patch.marks !== undefined || patch.diagramSvg !== undefined)) {
       const updatedQ: ExamQuestion = { ...target, ...patch };
       void persistQuestionsToBank([updatedQ], nextState);
     }
@@ -842,6 +895,8 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
         chapterFocus: chapterName,
         questions: formatted,
       };
+      setGeneratedSets(null);
+      setActiveSet('A');
       setPaper(nextState);
       void persistQuestionsToBank(formatted, nextState);
       showToast(`Generated ${formatted.length} Gemini questions & saved to My Bank`, 'success');
@@ -937,6 +992,8 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
     const freshId = createStableId('paper');
     const freshPaper = createInitialSamplePaper();
     lastSavedPaperJsonRef.current = JSON.stringify(freshPaper);
+    setGeneratedSets(null);
+    setActiveSet('A');
     setActivePaperId(freshId);
     setPaper(freshPaper);
     setReferenceText('');
@@ -960,6 +1017,8 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
     }
     const cloned = JSON.parse(JSON.stringify(record.paper)) as ExamPaperState;
     lastSavedPaperJsonRef.current = JSON.stringify(cloned);
+    setGeneratedSets(null);
+    setActiveSet('A');
     setPaper(cloned);
     setActivePaperId(record.id);
     setAiError(null);
@@ -1113,7 +1172,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
 
   const handleCopyFormatted = async () => {
     try {
-      await copyFormattedPaperToClipboard(paper, previewTab === 'answerKey');
+      await copyFormattedPaperToClipboard(activePaper, previewTab === 'answerKey');
       showToast(
         previewTab === 'answerKey'
           ? 'Copied formatted Answer Key for Word / Docs'
@@ -1127,11 +1186,103 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
 
   const handleDownloadDoc = () => {
     try {
-      const filename = downloadFormattedPaperDoc(paper, previewTab === 'answerKey');
+      const filename = downloadFormattedPaperDoc(activePaper, previewTab === 'answerKey');
       showToast(`Exported ${filename}`, 'success');
     } catch {
       showToast('Unable to export .doc file.', 'error');
     }
+  };
+
+  const handleGeneratePaperSets = () => {
+    if (paper.questions.length === 0) {
+      showToast('Add or generate questions before creating Sets A / B / C.', 'error');
+      return;
+    }
+    const sets = generateThreePaperSets(paper);
+    setGeneratedSets(sets);
+    setActiveSet('A');
+    showToast('Generated Sets A, B & C with shuffled MCQs & synced Answer Keys!', 'success');
+  };
+
+  const handleSelectPaperSet = (setCode: PaperSetCode) => {
+    setActiveSet(setCode);
+  };
+
+  const handleClearPaperSets = () => {
+    setGeneratedSets(null);
+    setActiveSet('A');
+    showToast('Returned to master paper view');
+  };
+
+  const handleShareQuizLink = async () => {
+    const { url, count } = encodeQuizShareUrl(activePaper);
+    if (count === 0) {
+      showToast('No MCQ questions found to share. Add Section A MCQs first.', 'error');
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast(
+        `Copied shareable Student Quiz link (${count} MCQ${count === 1 ? '' : 's'})! Paste in WhatsApp.`,
+        'success'
+      );
+    } catch {
+      showToast('Could not copy link automatically. Please allow clipboard access.', 'error');
+    }
+  };
+
+  const handleExportChapterPack = async (lessonPlanOverride?: LessonPlanState) => {
+    setExportingChapterPack(true);
+    try {
+      let lessonPlan = lessonPlanOverride;
+      if (!lessonPlan) {
+        try {
+          const raw = localStorage.getItem(ACTIVE_LESSON_SNAPSHOT_KEY);
+          if (raw) {
+            lessonPlan = JSON.parse(raw) as LessonPlanState;
+          }
+        } catch {
+          // fallback below
+        }
+      }
+      if (!lessonPlan) {
+        lessonPlan = createStarterLessonPlan({
+          schoolName: activePaper.header.schoolName,
+          board: activePaper.header.board,
+          classLevel: activePaper.header.classLevel,
+          subject: activePaper.header.subject,
+          chapterTitle: activePaper.chapterFocus || activePaper.header.examTitle || 'Chapter Pack',
+          periodCount: 4,
+          duration: 40,
+          teacherName: 'Subject Teacher',
+          referenceNotes: '',
+        });
+      }
+      const filename = await exportCompleteChapterPackPdf({
+        paper: activePaper,
+        lessonPlan,
+        branding: schoolBranding,
+        setBadge: generatedSets ? activeSet : undefined,
+      });
+      showToast(`Exported Complete Chapter Pack: ${filename}`, 'success');
+    } catch (err) {
+      showToast(
+        err instanceof Error ? `Chapter Pack failed: ${err.message}` : 'Could not export Chapter Pack PDF.',
+        'error'
+      );
+    } finally {
+      setExportingChapterPack(false);
+    }
+  };
+
+  const handleExitStudentQuiz = () => {
+    try {
+      const cleanUrl = `${window.location.origin}${window.location.pathname}`;
+      window.history.replaceState({}, '', cleanUrl);
+    } catch {
+      // ignore history errors
+    }
+    setSharedQuiz(null);
   };
 
   const switchMobilePane = useCallback((pane: 'setup' | 'preview') => {
@@ -1160,8 +1311,13 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
     window.dispatchEvent(new Event('prashnapatra:scroll-intro'));
   };
 
+  // Distraction-free Student Practice Quiz Mode when opened via ?quiz=... or #quiz=...
+  if (sharedQuiz) {
+    return <StudentQuizView quiz={sharedQuiz} onExitToStudio={handleExitStudentQuiz} />;
+  }
+
   return (
-    <div className="print-root relative min-h-screen flex flex-col bg-[#F1EEE8] text-[#141821]">
+    <div className="print-root relative min-h-screen flex flex-col bg-[#050507] text-[#F1F5F9]">
       {/* Subtle Archival Bone-Paper Grain Texture behind workspace (no-print) */}
       <div
         aria-hidden="true"
@@ -1171,13 +1327,13 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
       </div>
 
       {/* Scroll-Driven "Harlow & Sons" Staffroom Walk-In Hero & Bone-Paper Overview (no-print) */}
-      <StaffroomWalkIn
+      <FacetGlassHero
         onLaunchStudio={(mode = 'exam') => scrollToStudio('builder', mode)}
         studioAnchorId="studio-top"
       />
 
-      {/* Sticky Frosted Bone-Paper Command Bar (leads seamlessly into main PrashnPatra Workspace) */}
-      <header id="studio-top" className="no-print sticky top-0 z-40 h-[64px] px-4 sm:px-6 lg:px-10 bg-[#F1EEE8]/92 backdrop-blur-xl border-b border-[#141821]/14 shadow-[0_2px_18px_rgba(20,24,33,0.06)]">
+      {/* Sticky Dark Obsidian Command Bar (both mobile & desktop) */}
+      <header id="studio-top" className="no-print sticky top-0 z-40 h-[64px] px-4 sm:px-6 lg:px-10 bg-[#0D111A] text-slate-100 border-b border-white/10 shadow-[0_6px_28px_rgba(0,0,0,0.6)]">
         <div className="max-w-[1600px] mx-auto h-full flex items-center justify-between gap-3">
           {/* Zone 1: Custom Geometric PrashnPatra Monogram + Wordmark */}
           <a
@@ -1213,7 +1369,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
                 />
               </svg>
             </span>
-            <span className="hw-display text-[15px] font-black tracking-wide text-[#141821]">
+            <span className="hw-display text-[15px] font-black tracking-wide text-[#F1F5F9]">
               PrashnPatra
             </span>
           </a>
@@ -1263,7 +1419,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
           <div className="flex items-center gap-2 shrink-0">
             {/* Compact 6-Dot Live Accent Color Switcher (Desktop lg+) */}
             <div
-              className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-[#F7F4ED] border border-[#141821]/14"
+              className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-[#0D111A] border border-white/[0.08]"
               role="group"
               aria-label="Accent color theme"
             >
@@ -1283,7 +1439,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
                     style={{ backgroundColor: preset.primary }}
                     className={`w-3.5 h-3.5 rounded-full transition-all duration-300 cursor-pointer ${
                       isSelected
-                        ? 'ring-2 ring-[#141821] ring-offset-2 ring-offset-[#F7F4ED] scale-110'
+                        ? 'ring-2 ring-white/80 ring-offset-2 ring-offset-[#0D111A] scale-110'
                         : 'opacity-80 hover:opacity-100 hover:scale-110'
                     }`}
                   />
@@ -1300,7 +1456,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
               className={`hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all duration-300 hover:-translate-y-0.5 active:scale-[0.98] whitespace-nowrap cursor-pointer ${
                 privacyBlur
                   ? 'accent-btn-primary text-white border-transparent'
-                  : 'bg-[#F7F4ED] border-[#141821]/14 text-[#141821] hover:border-[#B8893A]/60'
+                  : 'bg-[#0D111A] border-white/[0.08] text-[#F1F5F9] hover:border-[#B8893A]/60'
               }`}
             >
               {privacyBlur ? (
@@ -1316,7 +1472,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
               type="button"
               onClick={() => setPrivacyModalOpen(true)}
               title="Teacher Privacy & Data Guarantee — 100% Local in Your Browser"
-              className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-semibold bg-emerald-50 border border-emerald-700/25 text-emerald-800 hover:bg-emerald-100/70 transition-colors duration-200 whitespace-nowrap cursor-pointer"
+              className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 hover:bg-emerald-500/15 transition-colors duration-200 whitespace-nowrap cursor-pointer"
             >
               <Lock className="w-3 h-3" />
               <span>🔒 100% Private &amp; Local</span>
@@ -1328,7 +1484,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
               onClick={() => scrollToStudio('questions', 'exam')}
               title={`Question Bank (${savedQuestions.length} saved)`}
               aria-label="Open Question Bank"
-              className="spotlight-card hidden lg:inline-flex items-center justify-center w-9 h-9 rounded-full text-[#141821] hover:border-[#B8893A]/50 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
+              className="spotlight-card hidden lg:inline-flex items-center justify-center w-9 h-9 rounded-full text-[#F1F5F9] hover:border-[#B8893A]/50 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
             >
               <Database className="w-4 h-4 relative z-10" />
             </button>
@@ -1342,10 +1498,14 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
               }}
               title="Settings, AI Keys & Cloud Sync"
               aria-label="Open Settings"
-              className="spotlight-card hidden lg:inline-flex items-center justify-center w-9 h-9 rounded-full text-[#141821] hover:border-[#B8893A]/50 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
+              className="spotlight-card hidden lg:inline-flex items-center justify-center w-9 h-9 rounded-full text-[#F1F5F9] hover:border-[#B8893A]/50 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
             >
               <Settings className="w-4 h-4 relative z-10" />
             </button>
+
+            <div className="hidden xl:flex">
+              <PWAInstallButton variant="compact" />
+            </div>
 
             <button
               type="button"
@@ -1357,7 +1517,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
               <span className="relative z-10 w-6 h-6 rounded-full accent-pill text-white text-[11px] font-bold flex items-center justify-center transition-colors duration-300">
                 <UserCheck className="w-3.5 h-3.5" />
               </span>
-              <span className="relative z-10 text-xs font-semibold text-[#141821]">
+              <span className="relative z-10 text-xs font-semibold text-[#F1F5F9]">
                 Teacher Desk
               </span>
             </button>
@@ -1366,7 +1526,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#141821] border border-[#141821]/14 bg-[#F7F4ED] hover:bg-white transition-all duration-200 active:scale-[0.98] cursor-pointer whitespace-nowrap"
+              className="lg:hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#F1F5F9] border border-white/10 bg-[#141926] hover:bg-[#1B2233] transition-all duration-200 active:scale-[0.98] cursor-pointer whitespace-nowrap"
               aria-label="Open navigation menu"
               aria-expanded={mobileMenuOpen}
             >
@@ -1386,16 +1546,16 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
           aria-label="Menu & Quick Tools"
         >
           <div
-            className="absolute inset-0 bg-[#141821]/40 backdrop-blur-[2px]"
+            className="absolute inset-0 bg-[#050507]/80 backdrop-blur-[2px]"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <aside className="relative w-[min(86vw,340px)] h-full bg-[#F7F4ED] border-l border-[#141821]/16 shadow-2xl flex flex-col animate-modal-in overflow-y-auto">
-            <div className="h-[64px] px-5 border-b border-[#141821]/14 flex items-center justify-between bg-[#F1EEE8] shrink-0">
+          <aside className="relative w-[min(86vw,340px)] h-full bg-[#0D111A] border-l border-white/[0.08] shadow-2xl flex flex-col animate-modal-in overflow-y-auto">
+            <div className="h-[64px] px-5 border-b border-white/[0.08] flex items-center justify-between bg-[#050507] shrink-0">
               <div className="flex items-center gap-2">
-                <span className="hw-display text-sm font-black tracking-wide text-[#141821]">
+                <span className="hw-display text-sm font-black tracking-wide text-[#F1F5F9]">
                   PrashnPatra
                 </span>
-                <span className="text-[10px] hw-mono uppercase tracking-wider text-[#8A6321] font-semibold">
+                <span className="text-[10px] hw-mono uppercase tracking-wider text-[var(--accent-light)] font-semibold">
                   Menu
                 </span>
               </div>
@@ -1403,7 +1563,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
                 aria-label="Close menu"
-                className="p-2 rounded-xl text-[#141821] bg-white border border-[#141821]/14 hover:bg-[#E9E4D8] cursor-pointer"
+                className="p-2 rounded-xl text-[#F1F5F9] bg-[#141926] border border-white/[0.08] hover:bg-[#141926] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1412,7 +1572,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
             <div className="flex-1 p-5 space-y-5">
               {/* Privacy Blur Quick Action */}
               <div className="space-y-2">
-                <div className="text-[10.5px] hw-mono uppercase tracking-wider text-[#525866]">
+                <div className="text-[10.5px] hw-mono uppercase tracking-wider text-[#94A3B8]">
                   Staffroom Privacy
                 </div>
                 <button
@@ -1425,7 +1585,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
                   className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
                     privacyBlur
                       ? 'accent-btn-primary text-white border-transparent'
-                      : 'bg-white border-[#141821]/14 text-[#141821]'
+                      : 'bg-[#141926] border-white/[0.08] text-[#F1F5F9]'
                   }`}
                 >
                   <span className="inline-flex items-center gap-2">
@@ -1437,11 +1597,11 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
               </div>
 
               {/* Accent Color Switcher */}
-              <div className="space-y-2.5 pt-4 border-t border-[#141821]/12">
-                <div className="text-[10.5px] hw-mono uppercase tracking-wider text-[#525866]">
+              <div className="space-y-2.5 pt-4 border-t border-white/[0.08]">
+                <div className="text-[10.5px] hw-mono uppercase tracking-wider text-[#94A3B8]">
                   Accent Theme
                 </div>
-                <div className="grid grid-cols-6 gap-2 bg-white border border-[#141821]/14 rounded-xl p-2.5">
+                <div className="grid grid-cols-6 gap-2 bg-[#141926] border border-white/[0.08] rounded-xl p-2.5">
                   {ACCENT_THEMES.map((preset) => {
                     const isSelected = accentTheme === preset.id;
                     return (
@@ -1457,7 +1617,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
                         style={{ backgroundColor: preset.primary }}
                         className={`w-6 h-6 mx-auto rounded-full transition-all duration-200 cursor-pointer ${
                           isSelected
-                            ? 'ring-2 ring-[#141821] ring-offset-2 ring-offset-white scale-110'
+                            ? 'ring-2 ring-white/80 ring-offset-2 ring-offset-[#0D111A] scale-110'
                             : 'opacity-80 hover:opacity-100'
                         }`}
                       />
@@ -1467,33 +1627,33 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
               </div>
 
               {/* Workspace Shortcuts */}
-              <div className="space-y-2 pt-4 border-t border-[#141821]/12">
-                <div className="text-[10.5px] hw-mono uppercase tracking-wider text-[#525866]">
+              <div className="space-y-2 pt-4 border-t border-white/[0.08]">
+                <div className="text-[10.5px] hw-mono uppercase tracking-wider text-[#94A3B8]">
                   Teacher Desk &amp; Tools
                 </div>
                 <button
                   type="button"
                   onClick={() => scrollToStudio('papers', 'exam', 'setup')}
-                  className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-[#141821] bg-white border border-[#141821]/14 hover:bg-[#EFEAE0] cursor-pointer"
+                  className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-[#F1F5F9] bg-[#141926] border border-white/[0.08] hover:bg-[#141926] cursor-pointer"
                 >
                   <span className="inline-flex items-center gap-2">
                     <UserCheck className="w-4 h-4 accent-text" />
                     <span>Saved Papers</span>
                   </span>
-                  <span className="hw-mono text-[10.5px] text-[#525866] tabular-nums">
+                  <span className="hw-mono text-[10.5px] text-[#94A3B8] tabular-nums">
                     {savedPapers.length}
                   </span>
                 </button>
                 <button
                   type="button"
                   onClick={() => scrollToStudio('questions', 'exam', 'setup')}
-                  className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-[#141821] bg-white border border-[#141821]/14 hover:bg-[#EFEAE0] cursor-pointer"
+                  className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-[#F1F5F9] bg-[#141926] border border-white/[0.08] hover:bg-[#141926] cursor-pointer"
                 >
                   <span className="inline-flex items-center gap-2">
                     <Database className="w-4 h-4 accent-text" />
                     <span>Question Bank</span>
                   </span>
-                  <span className="hw-mono text-[10.5px] text-[#525866] tabular-nums">
+                  <span className="hw-mono text-[10.5px] text-[#94A3B8] tabular-nums">
                     {savedQuestions.length}
                   </span>
                 </button>
@@ -1504,9 +1664,9 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
                     setSettingsTab('ai');
                     setSettingsOpen(true);
                   }}
-                  className="w-full flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-[#141821] bg-white border border-[#141821]/14 hover:bg-[#EFEAE0] cursor-pointer"
+                  className="w-full flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-[#F1F5F9] bg-[#141926] border border-white/[0.08] hover:bg-[#141926] cursor-pointer"
                 >
-                  <Settings className="w-4 h-4 text-[#525866]" />
+                  <Settings className="w-4 h-4 text-[#94A3B8]" />
                   <span>Settings &amp; Gemini API Key</span>
                 </button>
                 <button
@@ -1516,29 +1676,30 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
                     setSettingsTab('cloud');
                     setSettingsOpen(true);
                   }}
-                  className="w-full flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-[#141821] bg-white border border-[#141821]/14 hover:bg-[#EFEAE0] cursor-pointer"
+                  className="w-full flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-[#F1F5F9] bg-[#141926] border border-white/[0.08] hover:bg-[#141926] cursor-pointer"
                 >
-                  <Database className="w-4 h-4 text-[#525866]" />
+                  <Database className="w-4 h-4 text-[#94A3B8]" />
                   <span>Backup &amp; Cloud Sync</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleReplayStaffroomIntro}
-                  className="w-full flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-[#8A6321] bg-white border border-[#B8893A]/35 hover:bg-[#EFEAE0] cursor-pointer"
+                  className="w-full flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-[var(--accent-light)] bg-[#141926] border border-[#B8893A]/35 hover:bg-[#141926] cursor-pointer"
                 >
-                  <span>↑ Replay Staffroom Intro</span>
+                  <span>↑ Back to Glass Hero</span>
                 </button>
+                <PWAInstallButton variant="drawer" />
               </div>
             </div>
 
-            <div className="p-5 pt-4 border-t border-[#141821]/12 bg-[#F1EEE8] space-y-2.5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+            <div className="p-5 pt-4 border-t border-white/[0.08] bg-[#050507] space-y-2.5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
               <button
                 type="button"
                 onClick={() => {
                   setMobileMenuOpen(false);
                   setPrivacyModalOpen(true);
                 }}
-                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-[11px] font-semibold bg-emerald-50 border border-emerald-700/25 text-emerald-800 cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-[11px] font-semibold bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 cursor-pointer"
               >
                 <Lock className="w-3.5 h-3.5" />
                 <span>🔒 100% Private &amp; Local Guarantee</span>
@@ -1562,7 +1723,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
       {/* Interactive Split-Screen Studio on Warm Archival Bone-Paper Canvas (#F1EEE8) */}
       <section
         id="studio"
-        className="print-workspace hw-bone-grain relative z-10 pt-6 lg:pt-8 pb-24 lg:pb-16 px-4 sm:px-6 lg:px-8 text-[#141821]"
+        className="print-workspace hw-bone-grain relative z-10 pt-6 lg:pt-8 pb-24 lg:pb-16 px-4 sm:px-6 lg:px-8 text-[#F1F5F9]"
       >
         <div className="no-print max-w-[1600px] mx-auto mb-4 lg:mb-6 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           <div className="space-y-1.5">
@@ -1572,8 +1733,8 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
                 className="mask-reveal-line flex items-center gap-2 text-xs font-medium accent-text"
               >
                 <span className="hw-mono uppercase tracking-wider text-[11px]">Editorial Workspace</span>
-                <span aria-hidden="true" className="text-[#141821]/30">·</span>
-                <span className="hw-mono text-[11px] text-[#525866] tabular-nums">
+                <span aria-hidden="true" className="text-[#F1F5F9]/30">·</span>
+                <span className="hw-mono text-[11px] text-[#94A3B8] tabular-nums">
                   {workspaceMode === 'exam'
                     ? `Class ${paper.header.classLevel} · ${paper.header.board}`
                     : workspaceMode === 'lesson'
@@ -1586,7 +1747,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
               <div className="mask-reveal-wrap">
                 <h2
                   key={`heading-${workspaceMode}`}
-                  className="mask-reveal-line font-editorial italic text-3xl sm:text-4xl lg:text-5xl font-normal tracking-tight text-[#141821] leading-none"
+                  className="mask-reveal-line font-editorial italic text-3xl sm:text-4xl lg:text-5xl font-normal tracking-tight text-[#F1F5F9] leading-none"
                 >
                   {workspaceMode === 'exam'
                     ? 'Exam Studio'
@@ -1638,10 +1799,10 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
             </div>
           </div>
 
-          <div className="hidden lg:flex flex-wrap items-center gap-2.5 text-xs text-[#525866]">
+          <div className="hidden lg:flex flex-wrap items-center gap-2.5 text-xs text-[#94A3B8]">
             {workspaceMode === 'exam' && confidentialMode && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-700/25 text-amber-900 font-semibold">
-                <ShieldAlert className="w-3.5 h-3.5 text-amber-700" />
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/35 text-amber-300 font-semibold">
+                <ShieldAlert className="w-3.5 h-3.5 text-amber-300" />
                 Confidential Zero-Save Active
               </span>
             )}
@@ -1649,10 +1810,10 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
               type="button"
               data-spotlight=""
               onClick={handleReplayStaffroomIntro}
-              title="Replay the Staffroom Walk-In Intro"
-              className="spotlight-card inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[#8A6321] hover:text-[#141821] font-medium transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer whitespace-nowrap"
+              title="Back to the 3D Glass Hero"
+              className="spotlight-card inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[var(--accent-light)] hover:text-[#F1F5F9] font-medium transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer whitespace-nowrap"
             >
-              <span className="relative z-10">↑ Staffroom Intro</span>
+              <span className="relative z-10">↑ Glass Hero</span>
             </button>
             <button
               type="button"
@@ -1661,7 +1822,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
                 setSettingsTab('ai');
                 setSettingsOpen(true);
               }}
-              className="spotlight-card inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[#141821] hover:border-[#B8893A]/50 font-medium transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
+              className="spotlight-card inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[#F1F5F9] hover:border-[#B8893A]/50 font-medium transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
             >
               <span className="relative z-10">AI Settings</span>
             </button>
@@ -1672,7 +1833,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
                 setSettingsTab('cloud');
                 setSettingsOpen(true);
               }}
-              className="spotlight-card inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[#141821] hover:border-[#B8893A]/50 font-medium transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
+              className="spotlight-card inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[#F1F5F9] hover:border-[#B8893A]/50 font-medium transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
             >
               <span className="relative z-10">Backup &amp; Cloud Sync</span>
             </button>
@@ -1680,7 +1841,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
         </div>
 
         {/* Sticky Mobile / Tablet Segmented Switcher: Setup & Inputs vs Live Preview & Export */}
-        <div className="lg:hidden sticky top-[64px] z-30 no-print -mx-4 sm:-mx-6 px-4 sm:px-6 py-2.5 mb-4 bg-[#F1EEE8]/95 backdrop-blur-xl border-y border-[#141821]/12">
+        <div className="lg:hidden sticky top-[64px] z-30 no-print -mx-4 sm:-mx-6 px-4 sm:px-6 py-2.5 mb-4 bg-[#050507]/95 backdrop-blur-xl border-y border-white/[0.08]">
           <SpringPillTabs<'setup' | 'preview'>
             ariaLabel="Mobile workspace view switcher"
             value={mobilePane}
@@ -1709,6 +1870,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
             onTogglePrivacyBlur={() => setPrivacyBlur((v) => !v)}
             mobilePane={mobilePane}
             onMobileSwitchToPreview={() => switchMobilePane('preview')}
+            schoolBranding={schoolBranding}
           />
         ) : workspaceMode === 'lesson' ? (
           <LessonPlannerView
@@ -1729,13 +1891,16 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
             onTogglePrivacyBlur={() => setPrivacyBlur((v) => !v)}
             mobilePane={mobilePane}
             onMobileSwitchToPreview={() => switchMobilePane('preview')}
+            schoolBranding={schoolBranding}
+            onExportChapterPack={handleExportChapterPack}
+            exportingChapterPack={exportingChapterPack}
           />
         ) : (
-          <main className="print-workspace max-w-[1600px] mx-auto rounded-2xl overflow-hidden border border-[#141821]/14 shadow-[0_18px_48px_-20px_rgba(20,24,33,0.18)] flex flex-col lg:flex-row bg-[#F7F4ED]">
+          <main className="print-workspace max-w-[1600px] mx-auto rounded-2xl overflow-hidden border border-white/[0.08] shadow-[0_18px_48px_-20px_rgba(20,24,33,0.18)] flex flex-col lg:flex-row bg-[#0D111A]">
             <TeacherStudio
               studioTab={studioTab}
               onStudioTabChange={setStudioTab}
-              paper={paper}
+              paper={activePaper}
               onLanguageChange={handleLanguageChange}
               onSecondaryLanguageChange={handleSecondaryLanguageChange}
               onHeaderChange={handleHeaderChange}
@@ -1782,10 +1947,12 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
               onOpenPrivacyModal={() => setPrivacyModalOpen(true)}
               mobilePane={mobilePane}
               onMobileSwitchToPreview={() => switchMobilePane('preview')}
+              schoolBranding={schoolBranding}
+              onUpdateSchoolBranding={setSchoolBranding}
             />
 
             <A4PaperPreview
-              paper={paper}
+              paper={activePaper}
               previewTab={previewTab}
               onPreviewTabChange={setPreviewTab}
               onHeaderChange={handleHeaderChange}
@@ -1803,6 +1970,18 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
               privacyBlur={privacyBlur}
               onTogglePrivacyBlur={() => setPrivacyBlur((v) => !v)}
               mobilePane={mobilePane}
+              schoolBranding={schoolBranding}
+              aiSettings={aiSettings}
+              onRequireGeminiKey={() => setGeminiSetupOpen(true)}
+              onShowToast={showToast}
+              generatedSetsActive={Boolean(generatedSets)}
+              activeSetCode={activeSet}
+              onGenerateSets={handleGeneratePaperSets}
+              onSelectSet={handleSelectPaperSet}
+              onClearSets={handleClearPaperSets}
+              onShareQuizLink={handleShareQuizLink}
+              onExportChapterPack={() => handleExportChapterPack()}
+              exportingChapterPack={exportingChapterPack}
             />
           </main>
         )}
@@ -1811,7 +1990,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
       {/* Sticky Bottom Tab Bar for Mobile & Tablet (< 1024px) */}
       <nav
         aria-label="Primary mobile workspace tabs"
-        className="no-print lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[#F7F4ED]/96 backdrop-blur-xl border-t border-[#141821]/14 pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_24px_rgba(20,24,33,0.08)]"
+        className="no-print lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[#0D111A]/96 backdrop-blur-xl border-t border-white/[0.08] pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_24px_rgba(20,24,33,0.08)]"
       >
         <div className="grid grid-cols-3 gap-1 px-2 py-1.5 max-w-lg mx-auto">
           <button
@@ -1821,7 +2000,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
             className={`flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 rounded-xl text-[11px] font-semibold transition-all duration-200 cursor-pointer ${
               workspaceMode === 'exam'
                 ? 'accent-badge border shadow-xs'
-                : 'text-[#525866] hover:text-[#141821] hover:bg-[#141821]/[0.04]'
+                : 'text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-white/[0.08]'
             }`}
           >
             <span className="text-base leading-none" aria-hidden="true">📝</span>
@@ -1835,7 +2014,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
             className={`flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 rounded-xl text-[11px] font-semibold transition-all duration-200 cursor-pointer ${
               workspaceMode === 'lesson'
                 ? 'accent-badge border shadow-xs'
-                : 'text-[#525866] hover:text-[#141821] hover:bg-[#141821]/[0.04]'
+                : 'text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-white/[0.08]'
             }`}
           >
             <span className="text-base leading-none" aria-hidden="true">📅</span>
@@ -1848,8 +2027,8 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
             aria-current={workspaceMode === 'daily_update' ? 'page' : undefined}
             className={`flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 rounded-xl text-[11px] font-semibold transition-all duration-200 cursor-pointer ${
               workspaceMode === 'daily_update'
-                ? 'bg-emerald-50 text-emerald-800 border border-emerald-700/25 shadow-xs'
-                : 'text-[#525866] hover:text-[#141821] hover:bg-[#141821]/[0.04]'
+                ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-400/35 shadow-xs'
+                : 'text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-white/[0.08]'
             }`}
           >
             <span className="text-base leading-none" aria-hidden="true">📊</span>
@@ -1859,14 +2038,14 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
       </nav>
 
       {/* Quiet Warm Archival Footer */}
-      <footer className="no-print relative z-10 border-t border-[#141821]/12 bg-[#F1EEE8] py-8 px-5 sm:px-8 lg:px-12 mt-auto">
-        <div className="max-w-[1600px] mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-[#525866]">
+      <footer className="no-print relative z-10 border-t border-white/[0.08] bg-[#050507] py-8 px-5 sm:px-8 lg:px-12 mt-auto">
+        <div className="max-w-[1600px] mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-[#94A3B8]">
           <div className="flex items-center gap-3">
-            <span className="hw-display font-black text-sm tracking-wide text-[#141821]">PrashnPatra</span>
+            <span className="hw-display font-black text-sm tracking-wide text-[#F1F5F9]">PrashnPatra</span>
             <button
               type="button"
               onClick={() => setPrivacyModalOpen(true)}
-              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 border border-emerald-700/25 text-emerald-800 hover:bg-emerald-100/70 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 hover:bg-emerald-500/15 transition-colors cursor-pointer"
             >
               <Lock className="w-3 h-3" />
               <span>🔒 100% Private &amp; Local</span>
@@ -1882,7 +2061,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
         </div>
       </footer>
 
-      {/* Settings Drawer/Modal (BYOK AI + Spotify + Supabase Cloud Sync + Backup) */}
+      {/* Settings Drawer/Modal (BYOK AI + School Logo/Watermark + Spotify + Supabase Cloud Sync + Backup) */}
       <SettingsModal
         open={settingsOpen}
         initialTab={settingsTab}
@@ -1890,8 +2069,6 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
         aiSettings={aiSettings}
         onSaveAiSettings={handleSaveAiSettings}
         hasServerGeminiKey={hasServerGeminiKey}
-        spotifySettings={spotifySettings}
-        onSaveSpotifySettings={handleSaveSpotifySettings}
         supabaseConfig={supabaseConfig}
         onSaveSupabaseConfig={handleSaveSupabaseConfig}
         onSyncNow={handleSyncNow}
@@ -1901,6 +2078,8 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
         savedQuestionCount={savedQuestions.length}
         confidentialMode={confidentialMode}
         onToggleConfidentialMode={handleToggleConfidentialMode}
+        schoolBranding={schoolBranding}
+        onUpdateSchoolBranding={setSchoolBranding}
       />
 
       {/* 1-Min Free Gemini API Key Setup Modal */}
@@ -1931,15 +2110,11 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
         activeSubject={paper.header.subject}
       />
 
-      {/* Collapsible Floating Bottom-Left Spotify Focus Player (hidden on print) */}
-      <FloatingSpotifyPlayer
-        spotifySettings={spotifySettings}
-        onOpenSpotifySettings={() => {
-          setSettingsTab('spotify');
-          setSettingsOpen(true);
-        }}
-        onShowToast={showToast}
-      />
+      {/* Floating Math, Science & Commerce Symbol Insertion Pill (hidden on print) */}
+      <FloatingSymbolToolbar />
+
+      {/* Collapsible Floating Bottom-Left Zero-Setup Spotify Focus Player (hidden on print) */}
+      <FloatingSpotifyPlayer onShowToast={showToast} />
 
       {/* Toast Feedback */}
       {toast && (
@@ -1948,10 +2123,10 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
           aria-live="polite"
           className={`no-print fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-5 right-4 lg:right-5 z-50 px-4 py-2.5 rounded-xl text-xs font-semibold shadow-xl border animate-modal-in ${
             toast.tone === 'success'
-              ? 'bg-[#059669] text-white border-emerald-700/40'
+              ? 'bg-[#059669] text-white border-emerald-400/35'
               : toast.tone === 'error'
                 ? 'bg-[#BE123C] text-white border-rose-800/40'
-                : 'bg-[#141821] text-[#F1EEE8] border-[#B8893A]/45'
+                : 'bg-[#1A2132] text-[#F1F5F9] border-[#B8893A]/45'
           }`}
         >
           {toast.msg}

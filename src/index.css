@@ -11,23 +11,23 @@
 }
 
 :root {
-  color-scheme: light;
-  --bg-studio: #F1EEE8;
-  --bg-card: #F7F4ED;
-  --text-ink: #141821;
-  --text-muted: #525866;
+  color-scheme: dark;
+  --bg-studio: #050507;
+  --bg-card: #0D111A;
+  --text-ink: #F1F5F9;
+  --text-muted: #94A3B8;
   --accent-primary: #B8893A;
   --accent-hover: #D2A65A;
-  --accent-light: #8A6321;
-  --accent-glow: rgba(184, 137, 58, 0.28);
+  --accent-light: #E2BE79;
+  --accent-glow: rgba(184, 137, 58, 0.30);
   --accent-glow-strong: rgba(184, 137, 58, 0.65);
-  --accent-soft: rgba(184, 137, 58, 0.12);
+  --accent-soft: rgba(184, 137, 58, 0.14);
   --accent-border: rgba(184, 137, 58, 0.42);
-  --accent-veil: rgba(184, 137, 58, 0.16);
+  --accent-veil: rgba(184, 137, 58, 0.18);
   --accent-indigo: var(--accent-primary);
-  --accent-cobalt: #1F3FB0;
-  --accent-emerald: #059669;
-  --border-hairline: rgba(20, 24, 33, 0.14);
+  --accent-cobalt: #60A5FA;
+  --accent-emerald: #34D399;
+  --border-hairline: rgba(255, 255, 255, 0.08);
 }
 
 /* Dynamic Accent Color Utility Classes */
@@ -67,10 +67,26 @@
 html,
 body {
   font-family: var(--font-sans);
-  background-color: var(--bg-studio);
-  color: var(--text-ink);
+  background-color: #050507;
+  color: #F1F5F9;
   accent-color: var(--accent-primary);
-  overflow-x: clip;
+  overflow-x: hidden;
+  max-width: 100vw;
+  width: 100%;
+}
+
+/* Dark Obsidian Form Defaults (never leak into white printable sheets) */
+@layer base {
+  .print-root input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(.exam-inline-editable):not(.keep-paper-input),
+  .print-root select:not(.keep-paper-input),
+  .print-root textarea:not(.exam-inline-editable):not(.keep-paper-input) {
+    color-scheme: dark;
+  }
+
+  .print-root option {
+    background-color: #0D111A;
+    color: #F1F5F9;
+  }
 }
 
 .font-display {
@@ -102,15 +118,16 @@ body {
   font-family: var(--font-sans-paper);
 }
 
-/* Warm Archival Bone-Paper Panel + Subtle Ink Hairline & Brass Spotlight */
+/* Dark Obsidian Smoked-Glass Panel + Hairline Border & Accent Spotlight */
 .studio-card,
 .spotlight-card {
   position: relative;
-  background-color: #F7F4ED;
-  border: 1px solid rgba(20, 24, 33, 0.14);
+  background-color: #0D111A;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #F1F5F9;
   box-shadow:
-    0 6px 20px -10px rgba(20, 24, 33, 0.12),
-    0 1px 0 rgba(255, 255, 255, 0.72) inset;
+    0 18px 42px -20px rgba(0, 0, 0, 0.8),
+    0 1px 0 rgba(255, 255, 255, 0.06) inset;
   transition: border-color 240ms cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
     background-color 240ms ease;
@@ -157,13 +174,13 @@ body {
   z-index: 2;
 }
 
-/* Warm Archival Drafting Paper Desk Stage */
+/* Dark Obsidian Drafting Desk Stage behind the crisp white A4 preview sheet */
 .desk-dot-grid {
-  background-color: #EAE5DA;
+  background-color: #07090F;
   background-image:
-    radial-gradient(ellipse 80% 55% at 50% 0%, rgba(184, 137, 58, 0.08), transparent 72%),
-    radial-gradient(rgba(20, 24, 33, 0.12) 1px, transparent 1px);
-  background-size: 100% 100%, 20px 20px;
+    radial-gradient(ellipse 80% 55% at 50% 0%, rgba(108, 95, 158, 0.12), transparent 72%),
+    radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+  background-size: 100% 100%, 22px 22px;
 }
 
 /* Subtle architectural corner crop marks around the physical A4 paper (hidden on print) */
@@ -176,7 +193,7 @@ body {
   width: 14px;
   height: 14px;
   pointer-events: none;
-  border-color: rgba(20, 24, 33, 0.28);
+  border-color: rgba(255, 255, 255, 0.28);
 }
 
 /* GPU-accelerated ambient Light Veils (transform & opacity only) */
@@ -293,9 +310,9 @@ body {
 .skeleton-shimmer {
   background: linear-gradient(
     90deg,
-    rgba(20, 24, 33, 0.06) 25%,
+    rgba(255, 255, 255, 0.04) 25%,
     var(--accent-soft) 50%,
-    rgba(20, 24, 33, 0.06) 75%
+    rgba(255, 255, 255, 0.04) 75%
   );
   background-size: 200% 100%;
   animation: shimmerSweep 1.35s ease-in-out infinite;
@@ -322,8 +339,8 @@ body {
 /* Bento card with subtle inner radial glow following mouse coordinates */
 .bento-card {
   position: relative;
-  background-color: #F7F4ED;
-  border: 1px solid rgba(20, 24, 33, 0.14);
+  background-color: #0D111A;
+  border: 1px solid rgba(255, 255, 255, 0.08);
   transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
     border-color 300ms cubic-bezier(0.22, 1, 0.36, 1),
     background-color 300ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -353,17 +370,18 @@ body {
   opacity: 1;
 }
 
-/* Authentic crisp white A4 exam sheet resting on the warm archival drafting desk */
+/* Authentic crisp white A4 exam sheet resting on the dark obsidian drafting desk */
 .a4-sheet {
   width: 210mm;
   max-width: 100%;
   min-height: 297mm;
   background-color: #FFFFFF;
   color: #0F172A;
+  color-scheme: light;
   box-shadow:
-    0 22px 48px -18px rgba(20, 24, 33, 0.24),
-    0 6px 16px -6px rgba(20, 24, 33, 0.14),
-    0 0 0 1px rgba(20, 24, 33, 0.10);
+    0 28px 64px -20px rgba(0, 0, 0, 0.85),
+    0 10px 26px -10px rgba(0, 0, 0, 0.6),
+    0 0 0 1px rgba(255, 255, 255, 0.12);
 }
 
 .a4-inner-border {
@@ -402,12 +420,12 @@ body {
 }
 
 .studio-scroll::-webkit-scrollbar-thumb {
-  background-color: rgba(20, 24, 33, 0.18);
+  background-color: rgba(255, 255, 255, 0.16);
   border-radius: 999px;
 }
 
 .studio-scroll::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(20, 24, 33, 0.32);
+  background-color: rgba(255, 255, 255, 0.30);
 }
 
 .devanagari-text {

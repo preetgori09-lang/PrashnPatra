@@ -106,6 +106,8 @@ export interface ExamQuestion {
   bankId?: string;
   subject?: SubjectKey;
   classLevel?: number;
+  diagramSvg?: string;
+  diagramCaption?: string;
 }
 
 export interface SectionBlueprint {

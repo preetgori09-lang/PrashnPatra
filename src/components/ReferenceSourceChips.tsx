@@ -40,7 +40,7 @@ export const ReferenceSourceChips: React.FC<ReferenceSourceChipsProps> = ({
 
   return (
     <div className="space-y-2 pt-1">
-      <div className="flex items-center justify-between gap-2 text-[10.5px] hw-mono text-[#525866]">
+      <div className="flex items-center justify-between gap-2 text-[10.5px] hw-mono text-[#94A3B8]">
         <span className="tabular-nums">
           {items.length} {items.length === 1 ? 'source' : 'sources'} attached
           {totalWords > 0 ? ` · ${totalWords.toLocaleString()} words` : ''}
@@ -50,7 +50,7 @@ export const ReferenceSourceChips: React.FC<ReferenceSourceChipsProps> = ({
           <button
             type="button"
             onClick={onClearAll}
-            className="text-[#525866] hover:text-[#BE123C] font-sans font-medium cursor-pointer transition-colors"
+            className="text-[#94A3B8] hover:text-[#BE123C] font-sans font-medium cursor-pointer transition-colors"
           >
             Clear all
           </button>
@@ -63,7 +63,7 @@ export const ReferenceSourceChips: React.FC<ReferenceSourceChipsProps> = ({
             <span
               key={item.id}
               title={item.sourceUrl || item.name}
-              className={`inline-flex items-center gap-1.5 max-w-full rounded-lg border border-[#141821]/14 bg-white text-[#141821] ${
+              className={`inline-flex items-center gap-1.5 max-w-full rounded-lg border border-white/[0.08] bg-[#141926] text-[#F1F5F9] ${
                 compact ? 'px-2 py-1 text-[10.5px]' : 'px-2.5 py-1.5 text-[11px]'
               }`}
             >
@@ -76,14 +76,14 @@ export const ReferenceSourceChips: React.FC<ReferenceSourceChipsProps> = ({
               )}
               <span className="truncate max-w-[165px] font-medium">{item.name}</span>
               {meta && (
-                <span className="hw-mono text-[10px] text-[#525866] shrink-0 tabular-nums">
+                <span className="hw-mono text-[10px] text-[#94A3B8] shrink-0 tabular-nums">
                   {meta}
                 </span>
               )}
               <button
                 type="button"
                 onClick={() => onRemove(item.id)}
-                className="p-0.5 -mr-0.5 rounded text-[#525866] hover:text-[#BE123C] hover:bg-[#141821]/5 cursor-pointer shrink-0 transition-colors"
+                className="p-0.5 -mr-0.5 rounded text-[#94A3B8] hover:text-[#BE123C] hover:bg-white/[0.08] cursor-pointer shrink-0 transition-colors"
                 aria-label={`Remove ${item.name}`}
               >
                 <X className="w-3 h-3" />

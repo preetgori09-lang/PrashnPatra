@@ -39,14 +39,8 @@ export const FOCUS_MOOD_PLAYLISTS: SpotifyEmbedTarget[] = [
   {
     type: 'playlist',
     id: '37i9dQZF1DWWQRwui0ExPn',
-    title: 'Lo-Fi Beats',
+    title: 'Lo-Fi Focus',
     subtitle: 'Study & Paper Prep',
-  },
-  {
-    type: 'playlist',
-    id: '37i9dQZF1DWZeKCadgRdKQ',
-    title: 'Deep Focus',
-    subtitle: 'Ambient Instrumental',
   },
   {
     type: 'playlist',
@@ -56,9 +50,27 @@ export const FOCUS_MOOD_PLAYLISTS: SpotifyEmbedTarget[] = [
   },
   {
     type: 'playlist',
-    id: '37i9dQZF1DX8NTLI2TtZa6',
-    title: 'Intense Studying',
-    subtitle: 'Exam Checking Flow',
+    id: '37i9dQZF1DX5q67ZpWyRrZ',
+    title: 'Bollywood Chill',
+    subtitle: 'Warm Evening Mix',
+  },
+  {
+    type: 'playlist',
+    id: '37i9dQZF1DX0XUfTFmNBRM',
+    title: 'Indian Instrumental',
+    subtitle: 'Calm Flute & Sitar',
+  },
+  {
+    type: 'playlist',
+    id: '37i9dQZF1DX6z20IXmBjWI',
+    title: 'Cafe Acoustic',
+    subtitle: 'Gentle Guitars',
+  },
+  {
+    type: 'playlist',
+    id: '37i9dQZF1DWZeKCadgRdKQ',
+    title: 'Deep Work',
+    subtitle: 'Ambient Instrumental',
   },
 ];
 

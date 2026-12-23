@@ -2,6 +2,14 @@ import type { TeachingDayKey, WeekdayKey, WeeklyTimetable } from '../types/daily
 
 export const DEFAULT_CLASS_NAME = 'Class VII ROSE';
 export const DEFAULT_SHEET_TITLE = 'Daily Class Updates';
+export const DEFAULT_CLASS_PROFILE_ID = 'default-vii-rose';
+
+export interface ClassTimetableProfile {
+  id: string;
+  name: string;
+  timetable: WeeklyTimetable;
+  updatedAt: string;
+}
 
 export const TEACHING_DAYS: TeachingDayKey[] = [
   'MONDAY',
@@ -46,6 +54,8 @@ export const CLASS_VII_ROSE_TIMETABLE: WeeklyTimetable = {
 };
 
 const TIMETABLE_STORAGE_KEY = 'prashnapatra_daily_timetable_v1';
+const MULTI_TIMETABLES_KEY = 'prashnapatra_multi_timetables_v2';
+const ACTIVE_CLASS_PROFILE_KEY = 'prashnapatra_active_class_profile_v2';
 
 /**
  * Strips any book tags like (TB/NB), (RB), (WB), (ASL), (WS), (Lab Book) cleanly.
@@ -68,18 +78,38 @@ export function cloneDefaultTimetable(): WeeklyTimetable {
   };
 }
 
+export function createBlankTimetable(): WeeklyTimetable {
+  const empty = (): [string, string, string, string, string, string, string, string] => [
+    '—', '—', '—', '—', '—', '—', '—', '—',
+  ];
+  return {
+    MONDAY: empty(),
+    TUESDAY: empty(),
+    WEDNESDAY: empty(),
+    THURSDAY: empty(),
+    FRIDAY: empty(),
+    SATURDAY: empty(),
+  };
+}
+
+function sanitizeTimetable(raw: Partial<WeeklyTimetable> | undefined): WeeklyTimetable {
+  const base = cloneDefaultTimetable();
+  if (!raw) return base;
+  for (const day of TEACHING_DAYS) {
+    if (Array.isArray(raw[day]) && raw[day]!.length === 8) {
+      base[day] = raw[day]!.map(
+        (s) => stripBookTags(String(s || '—')) || '—'
+      ) as WeeklyTimetable[typeof day];
+    }
+  }
+  return base;
+}
+
 export function loadSavedTimetable(): WeeklyTimetable {
   try {
     const raw = localStorage.getItem(TIMETABLE_STORAGE_KEY);
     if (!raw) return cloneDefaultTimetable();
-    const parsed = JSON.parse(raw) as Partial<WeeklyTimetable>;
-    const base = cloneDefaultTimetable();
-    for (const day of TEACHING_DAYS) {
-      if (Array.isArray(parsed[day]) && parsed[day].length === 8) {
-        base[day] = parsed[day].map((s) => stripBookTags(String(s || '—')) || '—') as WeeklyTimetable[typeof day];
-      }
-    }
-    return base;
+    return sanitizeTimetable(JSON.parse(raw) as Partial<WeeklyTimetable>);
   } catch {
     return cloneDefaultTimetable();
   }
@@ -100,6 +130,58 @@ export function resetSavedTimetable(): WeeklyTimetable {
     // Ignore
   }
   return cloneDefaultTimetable();
+}
+
+export function loadClassTimetableProfiles(): ClassTimetableProfile[] {
+  try {
+    const raw = localStorage.getItem(MULTI_TIMETABLES_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as ClassTimetableProfile[];
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed.map((p) => ({
+          id: String(p.id || `cls-${Math.random().toString(36).slice(2, 8)}`),
+          name: String(p.name || DEFAULT_CLASS_NAME),
+          timetable: sanitizeTimetable(p.timetable),
+          updatedAt: p.updatedAt || new Date().toISOString(),
+        }));
+      }
+    }
+  } catch {
+    // Fall through to migration
+  }
+  // Migrate legacy single timetable into Class VII ROSE default profile
+  return [
+    {
+      id: DEFAULT_CLASS_PROFILE_ID,
+      name: DEFAULT_CLASS_NAME,
+      timetable: loadSavedTimetable(),
+      updatedAt: new Date().toISOString(),
+    },
+  ];
+}
+
+export function saveClassTimetableProfiles(profiles: ClassTimetableProfile[]): void {
+  try {
+    localStorage.setItem(MULTI_TIMETABLES_KEY, JSON.stringify(profiles));
+  } catch {
+    // Ignore quota errors
+  }
+}
+
+export function loadActiveClassProfileId(): string {
+  try {
+    return localStorage.getItem(ACTIVE_CLASS_PROFILE_KEY) || DEFAULT_CLASS_PROFILE_ID;
+  } catch {
+    return DEFAULT_CLASS_PROFILE_ID;
+  }
+}
+
+export function saveActiveClassProfileId(id: string): void {
+  try {
+    localStorage.setItem(ACTIVE_CLASS_PROFILE_KEY, id);
+  } catch {
+    // Ignore
+  }
 }
 
 export function toIsoDateInput(date: Date): string {

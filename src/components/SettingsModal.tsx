@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  Building2,
   Check,
   Cloud,
   Copy,
@@ -9,16 +10,22 @@ import {
   KeyRound,
   Music,
   RefreshCw,
+  Trash2,
   Upload,
   X,
 } from 'lucide-react';
 import type { AISettings, AIProvider } from '../types/exam';
 import type { SupabaseConfig } from '../types/database';
 import type { SpotifySettings } from '../utils/spotifySearch';
+import {
+  compressLogoImage,
+  DEFAULT_SCHOOL_BRANDING,
+  type SchoolBranding,
+} from '../utils/schoolBranding';
 import { SUPABASE_SQL_SCHEMA, testSupabaseConnection } from '../db/supabaseSync';
 import { SpringPillTabs } from './SpringPillTabs';
 
-export type SettingsModalTab = 'ai' | 'cloud' | 'spotify';
+export type SettingsModalTab = 'ai' | 'branding' | 'cloud';
 
 interface SettingsModalProps {
   open: boolean;
@@ -27,8 +34,6 @@ interface SettingsModalProps {
   aiSettings: AISettings;
   onSaveAiSettings: (next: AISettings) => void;
   hasServerGeminiKey: boolean;
-  spotifySettings: SpotifySettings;
-  onSaveSpotifySettings: (next: SpotifySettings) => void;
   supabaseConfig: SupabaseConfig;
   onSaveSupabaseConfig: (next: SupabaseConfig) => void;
   onSyncNow: () => Promise<void>;
@@ -38,6 +43,8 @@ interface SettingsModalProps {
   savedQuestionCount: number;
   confidentialMode?: boolean;
   onToggleConfidentialMode?: (enabled: boolean) => void;
+  schoolBranding?: SchoolBranding;
+  onUpdateSchoolBranding?: (next: SchoolBranding) => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -47,8 +54,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   aiSettings,
   onSaveAiSettings,
   hasServerGeminiKey,
-  spotifySettings,
-  onSaveSpotifySettings,
   supabaseConfig,
   onSaveSupabaseConfig,
   onSyncNow,
@@ -58,14 +63,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   savedQuestionCount,
   confidentialMode = false,
   onToggleConfidentialMode,
+  schoolBranding = DEFAULT_SCHOOL_BRANDING,
+  onUpdateSchoolBranding,
 }) => {
   const [tab, setTab] = useState<SettingsModalTab>(initialTab);
   const [testingCloud, setTestingCloud] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [cloudFeedback, setCloudFeedback] = useState<{ kind: 'ok' | 'err'; msg: string } | null>(null);
+  const [logoError, setLogoError] = useState<string | null>(null);
   const [copiedSql, setCopiedSql] = useState(false);
   const [showKey, setShowKey] = useState(false);
-  const [showSpotifySecret, setShowSpotifySecret] = useState(false);
 
   React.useEffect(() => {
     if (open) setTab(initialTab);
@@ -138,7 +145,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#141821]/55 backdrop-blur-sm p-4 no-print"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#050507]/80 backdrop-blur-sm p-4 no-print"
       role="dialog"
       aria-modal="true"
       aria-labelledby="settings-modal-title"
@@ -146,22 +153,22 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     >
       <div
         data-spotlight=""
-        className="spotlight-card w-full max-w-xl text-[#141821] rounded-2xl shadow-[0_24px_64px_-20px_rgba(20,24,33,0.34)] overflow-hidden flex flex-col max-h-[90vh] animate-modal-in"
+        className="spotlight-card w-full max-w-xl text-[#F1F5F9] rounded-2xl shadow-[0_24px_64px_-20px_rgba(20,24,33,0.34)] overflow-hidden flex flex-col max-h-[90vh] animate-modal-in"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="relative z-10 flex items-center justify-between px-6 py-4 border-b border-[#141821]/14 bg-[#EFEAE0]">
+        <div className="relative z-10 flex items-center justify-between px-6 py-4 border-b border-white/[0.08] bg-[#141926]">
           <div>
-            <h2 id="settings-modal-title" className="font-editorial text-2xl font-normal text-[#141821] leading-tight">
+            <h2 id="settings-modal-title" className="font-editorial text-2xl font-normal text-[#F1F5F9] leading-tight">
               Settings &amp; Local Backup
             </h2>
-            <p className="text-xs text-[#525866] mt-0.5">
+            <p className="text-xs text-[#94A3B8] mt-0.5">
               Saved 100% locally in your browser. Bring your own free Gemini API key.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-xl text-[#525866] hover:text-[#141821] hover:bg-[#141821]/[0.05] transition-colors cursor-pointer"
+            className="p-2 rounded-xl text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-white/[0.08] transition-colors cursor-pointer"
             aria-label="Close settings"
           >
             <X className="w-4 h-4" />
@@ -181,16 +188,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 label: (
                   <>
                     <KeyRound className="w-3.5 h-3.5" />
-                    <span>Gemini API Key</span>
+                    <span>Gemini Key</span>
                   </>
                 ),
               },
               {
-                id: 'spotify',
+                id: 'branding',
                 label: (
                   <>
-                    <Music className="w-3.5 h-3.5" />
-                    <span>Focus Player (Spotify)</span>
+                    <Building2 className="w-3.5 h-3.5" />
+                    <span>Logo &amp; Watermark</span>
                   </>
                 ),
               },
@@ -199,7 +206,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 label: (
                   <>
                     <Cloud className="w-3.5 h-3.5" />
-                    <span>Backup &amp; Cloud Sync</span>
+                    <span>Backup</span>
                   </>
                 ),
               },
@@ -210,7 +217,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         <div className="px-6 py-5 overflow-y-auto studio-scroll space-y-5 flex-1">
           {tab === 'ai' ? (
             <>
-              <div className="text-xs text-[#3B4252] bg-white border border-[#141821]/14 rounded-xl px-3.5 py-2.5 flex items-start justify-between gap-3">
+              <div className="text-xs text-[#CBD5E1] bg-[#141926] border border-white/[0.08] rounded-xl px-3.5 py-2.5 flex items-start justify-between gap-3">
                 <span>
                   {hasServerGeminiKey
                     ? 'A Gemini API key is configured. Enter your own key below anytime to override it.'
@@ -228,7 +235,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#2E3440] mb-2">
+                <label className="block text-xs font-semibold text-[#CBD5E1] mb-2">
                   Provider
                 </label>
                 <div className="grid grid-cols-2 gap-2">
@@ -237,12 +244,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     onClick={() => handleProviderChange('gemini')}
                     className={`px-3.5 py-2.5 rounded-xl border text-left text-xs transition-all duration-200 ease-out cursor-pointer active:scale-[0.98] ${
                       aiSettings.provider === 'gemini'
-                        ? 'border-[#B8893A] bg-[#B8893A]/15 text-[#141821] font-semibold ring-1 ring-[#B8893A]/30'
-                        : 'border-[#141821]/14 bg-white text-[#3B4252] hover:border-[#141821]/18'
+                        ? 'border-[#B8893A] bg-[#B8893A]/15 text-[#F1F5F9] font-semibold ring-1 ring-[#B8893A]/30'
+                        : 'border-white/[0.08] bg-[#141926] text-[#CBD5E1] hover:border-white/[0.14]'
                     }`}
                   >
                     <div>Google Gemini</div>
-                    <div className="text-[11px] font-normal text-[#525866] mt-0.5">
+                    <div className="text-[11px] font-normal text-[#94A3B8] mt-0.5">
                       Free AI Studio Key
                     </div>
                   </button>
@@ -251,12 +258,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     onClick={() => handleProviderChange('openai')}
                     className={`px-3.5 py-2.5 rounded-xl border text-left text-xs transition-all duration-200 ease-out cursor-pointer active:scale-[0.98] ${
                       aiSettings.provider === 'openai'
-                        ? 'border-[#B8893A] bg-[#B8893A]/15 text-[#141821] font-semibold ring-1 ring-[#B8893A]/30'
-                        : 'border-[#141821]/14 bg-white text-[#3B4252] hover:border-[#141821]/18'
+                        ? 'border-[#B8893A] bg-[#B8893A]/15 text-[#F1F5F9] font-semibold ring-1 ring-[#B8893A]/30'
+                        : 'border-white/[0.08] bg-[#141926] text-[#CBD5E1] hover:border-white/[0.14]'
                     }`}
                   >
                     <div>OpenAI-Compatible</div>
-                    <div className="text-[11px] font-normal text-[#525866] mt-0.5">
+                    <div className="text-[11px] font-normal text-[#94A3B8] mt-0.5">
                       OpenRouter / Groq / Custom
                     </div>
                   </button>
@@ -265,7 +272,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
               {aiSettings.provider === 'openai' && (
                 <div>
-                  <label className="block text-xs font-semibold text-[#2E3440] mb-1.5">
+                  <label className="block text-xs font-semibold text-[#CBD5E1] mb-1.5">
                     Base URL
                   </label>
                   <input
@@ -273,20 +280,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     value={aiSettings.baseUrl}
                     onChange={(e) => onSaveAiSettings({ ...aiSettings, baseUrl: e.target.value })}
                     placeholder="https://openrouter.ai/api/v1"
-                    className="w-full px-3 py-2 text-sm bg-white text-[#141821] placeholder:text-[#525866] border border-[#141821]/14 rounded-xl focus:outline-none focus:border-[#B8893A] focus:ring-2 focus:ring-[#B8893A]/20"
+                    className="w-full px-3 py-2 text-sm bg-[#141926] text-[#F1F5F9] placeholder:text-[#94A3B8] border border-white/[0.08] rounded-xl focus:outline-none focus:border-[#B8893A] focus:ring-2 focus:ring-[#B8893A]/20"
                   />
                 </div>
               )}
 
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-semibold text-[#2E3440]">
+                  <label className="text-xs font-semibold text-[#CBD5E1]">
                     API Key (saved only in localStorage)
                   </label>
                   <button
                     type="button"
                     onClick={() => setShowKey((s) => !s)}
-                    className="text-[11px] font-semibold text-[#8A6321] hover:text-[#8A6321] hover:underline cursor-pointer"
+                    className="text-[11px] font-semibold text-[var(--accent-light)] hover:text-[var(--accent-light)] hover:underline cursor-pointer"
                   >
                     {showKey ? 'Hide' : 'Show'}
                   </button>
@@ -297,12 +304,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   onChange={(e) => onSaveAiSettings({ ...aiSettings, apiKey: e.target.value })}
                   placeholder={aiSettings.provider === 'gemini' ? 'AIza...' : 'sk-...'}
                   autoComplete="off"
-                  className="w-full px-3 py-2 text-sm font-mono bg-white text-[#141821] placeholder:text-[#525866] border border-[#141821]/14 rounded-xl focus:outline-none focus:border-[#B8893A] focus:ring-2 focus:ring-[#B8893A]/20"
+                  className="w-full px-3 py-2 text-sm font-mono bg-[#141926] text-[#F1F5F9] placeholder:text-[#94A3B8] border border-white/[0.08] rounded-xl focus:outline-none focus:border-[#B8893A] focus:ring-2 focus:ring-[#B8893A]/20"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#2E3440] mb-1.5">
+                <label className="block text-xs font-semibold text-[#CBD5E1] mb-1.5">
                   Model Name
                 </label>
                 <input
@@ -310,93 +317,146 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   value={aiSettings.model}
                   onChange={(e) => onSaveAiSettings({ ...aiSettings, model: e.target.value })}
                   placeholder={aiSettings.provider === 'gemini' ? 'gemini-2.5-flash' : 'gpt-4o-mini'}
-                  className="w-full px-3 py-2 text-sm font-mono bg-white text-[#141821] placeholder:text-[#525866] border border-[#141821]/14 rounded-xl focus:outline-none focus:border-[#B8893A] focus:ring-2 focus:ring-[#B8893A]/20"
+                  className="w-full px-3 py-2 text-sm font-mono bg-[#141926] text-[#F1F5F9] placeholder:text-[#94A3B8] border border-white/[0.08] rounded-xl focus:outline-none focus:border-[#B8893A] focus:ring-2 focus:ring-[#B8893A]/20"
                 />
-                <p className="text-[11px] text-[#525866] mt-1">
-                  Default model: <code className="font-mono text-[#2E3440]">gemini-2.5-flash</code> — calls Google Gemini directly from your browser.
+                <p className="text-[11px] text-[#94A3B8] mt-1">
+                  Default model: <code className="font-mono text-[#CBD5E1]">gemini-2.5-flash</code> — calls Google Gemini directly from your browser.
                 </p>
               </div>
             </>
-          ) : tab === 'spotify' ? (
+          ) : tab === 'branding' ? (
             <>
-              <div className="text-xs text-[#3B4252] bg-white border border-[#141821]/14 rounded-xl px-3.5 py-2.5 flex items-start justify-between gap-3">
-                <span>
-                  Optional: Enter a Spotify Developer app&apos;s Client ID &amp; Secret to search Spotify tracks, playlists, and albums directly inside the Focus Player. Leave blank to use Zero-Config instant song search.
-                </span>
-                <a
-                  href="https://developer.spotify.com/dashboard"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-[#8A6321] hover:text-[#8A6321] hover:underline font-semibold whitespace-nowrap shrink-0"
-                >
-                  Spotify Dashboard
-                  <ExternalLink className="w-3 h-3" />
-                </a>
+              <div className="text-xs text-[#CBD5E1] bg-[#141926] border border-white/[0.08] rounded-xl px-3.5 py-2.5">
+                Upload your school crest or logo once — it automatically appears centered above the School Name on A4 Exam Papers, Visual Lesson Plans, Daily Update Sheets, and Complete Chapter Pack PDFs. Saved 100% locally in your browser.
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-[#2E3440] mb-1.5">
-                  Spotify Client ID (saved in localStorage)
-                </label>
-                <input
-                  type="text"
-                  value={spotifySettings.clientId}
-                  onChange={(e) =>
-                    onSaveSpotifySettings({ ...spotifySettings, clientId: e.target.value })
-                  }
-                  placeholder="e.g. 4f9a1b2c3d..."
-                  autoComplete="off"
-                  className="w-full px-3 py-2 text-sm font-mono bg-white text-[#141821] placeholder:text-[#525866] border border-[#141821]/14 rounded-xl focus:outline-none focus:border-[#B8893A] focus:ring-2 focus:ring-[#B8893A]/20"
-                />
+              <div className="p-4 rounded-xl bg-[#141926] border border-white/[0.08] space-y-3">
+                <div className="text-xs font-semibold text-[#F1F5F9]">
+                  🏫 Official School Logo
+                </div>
+                <div className="flex flex-wrap items-center gap-4">
+                  <div className="w-20 h-20 rounded-xl border border-dashed border-white/[0.14] bg-[#0D111A] flex items-center justify-center overflow-hidden shrink-0">
+                    {schoolBranding.logoDataUrl ? (
+                      <img
+                        src={schoolBranding.logoDataUrl}
+                        alt="School logo preview"
+                        className="w-full h-full object-contain p-1.5"
+                      />
+                    ) : (
+                      <Building2 className="w-7 h-7 text-[#8A919E]" />
+                    )}
+                  </div>
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white accent-btn-primary rounded-xl cursor-pointer active:scale-[0.98]">
+                        <Upload className="w-3.5 h-3.5" />
+                        {schoolBranding.logoDataUrl ? 'Change School Logo' : 'Upload School Logo'}
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                          className="hidden"
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            e.target.value = '';
+                            if (!file || !onUpdateSchoolBranding) return;
+                            setLogoError(null);
+                            try {
+                              const dataUrl = await compressLogoImage(file);
+                              onUpdateSchoolBranding({ ...schoolBranding, logoDataUrl: dataUrl });
+                            } catch (err) {
+                              setLogoError(
+                                err instanceof Error ? err.message : 'Could not load logo image.'
+                              );
+                            }
+                          }}
+                        />
+                      </label>
+                      {schoolBranding.logoDataUrl && onUpdateSchoolBranding && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onUpdateSchoolBranding({ ...schoolBranding, logoDataUrl: '' })
+                          }
+                          className="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold text-rose-300 bg-rose-500/15 border border-rose-400/30 rounded-xl hover:bg-rose-500/15 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          Remove
+                        </button>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-[#94A3B8]">
+                      PNG, JPG, or WebP. Automatically compressed to a crisp 280px print crest.
+                    </p>
+                  </div>
+                </div>
+                {logoError && (
+                  <p className="text-xs text-rose-300 bg-rose-500/15 border border-rose-400/30 rounded-lg px-3 py-2">
+                    {logoError}
+                  </p>
+                )}
               </div>
 
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-semibold text-[#2E3440]">
-                    Spotify Client Secret (saved in localStorage)
+              <div className="p-4 rounded-xl bg-[#141926] border border-white/[0.08] space-y-3">
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <div className="text-xs font-semibold text-[#F1F5F9]">
+                      Print Diagonal Watermark
+                    </div>
+                    <p className="text-[11px] text-[#94A3B8] mt-0.5">
+                      Renders subtly at 6% opacity diagonally across the center of printed A4 sheets.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={schoolBranding.watermarkEnabled}
+                    onClick={() =>
+                      onUpdateSchoolBranding?.({
+                        ...schoolBranding,
+                        watermarkEnabled: !schoolBranding.watermarkEnabled,
+                      })
+                    }
+                    className={`relative inline-flex h-5 w-9 shrink-0 rounded-full p-0.5 transition-colors duration-200 cursor-pointer ${
+                      schoolBranding.watermarkEnabled ? 'accent-pill' : 'bg-[#141926]'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-4 w-4 rounded-full bg-[#141926] shadow-xs transition-transform duration-200 ${
+                        schoolBranding.watermarkEnabled ? 'translate-x-4' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#CBD5E1] mb-1">
+                    Custom Watermark Text
                   </label>
-                  <button
-                    type="button"
-                    onClick={() => setShowSpotifySecret((s) => !s)}
-                    className="text-[11px] font-semibold text-[#8A6321] hover:text-[#8A6321] hover:underline cursor-pointer"
-                  >
-                    {showSpotifySecret ? 'Hide' : 'Show'}
-                  </button>
+                  <input
+                    type="text"
+                    value={schoolBranding.watermarkText}
+                    onChange={(e) =>
+                      onUpdateSchoolBranding?.({
+                        ...schoolBranding,
+                        watermarkText: e.target.value,
+                      })
+                    }
+                    placeholder="CONFIDENTIAL • SCHOOL COPY"
+                    className="w-full px-3 py-2 text-xs font-mono bg-[#141926] text-[#F1F5F9] placeholder:text-[#94A3B8] border border-white/[0.08] rounded-xl focus:outline-none focus:border-[#B8893A] focus:ring-2 focus:ring-[#B8893A]/20"
+                  />
                 </div>
-                <input
-                  type={showSpotifySecret ? 'text' : 'password'}
-                  value={spotifySettings.clientSecret}
-                  onChange={(e) =>
-                    onSaveSpotifySettings({ ...spotifySettings, clientSecret: e.target.value })
-                  }
-                  placeholder="Enter Spotify Client Secret"
-                  autoComplete="off"
-                  className="w-full px-3 py-2 text-sm font-mono bg-white text-[#141821] placeholder:text-[#525866] border border-[#141821]/14 rounded-xl focus:outline-none focus:border-[#B8893A] focus:ring-2 focus:ring-[#B8893A]/20"
-                />
               </div>
-
-              {(spotifySettings.clientId || spotifySettings.clientSecret) && (
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => onSaveSpotifySettings({ clientId: '', clientSecret: '' })}
-                    className="text-xs text-[#525866] hover:text-[#141821] underline cursor-pointer"
-                  >
-                    Clear Spotify Credentials (use Zero-Config Search)
-                  </button>
-                </div>
-              )}
             </>
           ) : (
             <>
               {onToggleConfidentialMode && (
-                <div className="pb-4 border-b border-[#141821]/14">
-                  <div className="flex items-center justify-between gap-4 p-3 rounded-xl bg-[#F1EEE8] border border-[#141821]/14">
+                <div className="pb-4 border-b border-white/[0.08]">
+                  <div className="flex items-center justify-between gap-4 p-3 rounded-xl bg-[#050507] border border-white/[0.08]">
                     <div>
-                      <div className="text-xs font-semibold text-[#141821]">
+                      <div className="text-xs font-semibold text-[#F1F5F9]">
                         🛡️ Confidential Exam Mode (Zero-Save)
                       </div>
-                      <p className="text-[11px] text-[#525866] mt-0.5">
+                      <p className="text-[11px] text-[#94A3B8] mt-0.5">
                         Disables IndexedDB/localStorage auto-save for the active paper and auto-wipes it when the tab closes.
                       </p>
                     </div>
@@ -406,11 +466,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       aria-checked={confidentialMode}
                       onClick={() => onToggleConfidentialMode(!confidentialMode)}
                       className={`relative inline-flex h-5 w-9 shrink-0 rounded-full p-0.5 transition-colors duration-200 cursor-pointer ${
-                        confidentialMode ? 'bg-amber-500' : 'bg-[#E9E4D8]'
+                        confidentialMode ? 'bg-amber-500' : 'bg-[#141926]'
                       }`}
                     >
                       <span
-                        className={`inline-block h-4 w-4 rounded-full bg-white shadow-xs transition-transform duration-200 ${
+                        className={`inline-block h-4 w-4 rounded-full bg-[#141926] shadow-xs transition-transform duration-200 ${
                           confidentialMode ? 'translate-x-4' : 'translate-x-0'
                         }`}
                       />
@@ -418,25 +478,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
                 </div>
               )}
-              <div className="space-y-2.5 pb-4 border-b border-[#141821]/14">
-                <div className="flex items-center gap-2 text-sm font-semibold text-[#141821]">
-                  <Database className="w-4 h-4 text-[#8A6321]" />
+              <div className="space-y-2.5 pb-4 border-b border-white/[0.08]">
+                <div className="flex items-center gap-2 text-sm font-semibold text-[#F1F5F9]">
+                  <Database className="w-4 h-4 text-[var(--accent-light)]" />
                   Local Browser Database (IndexedDB)
                 </div>
-                <p className="text-xs text-[#525866] tabular-nums">
+                <p className="text-xs text-[#94A3B8] tabular-nums">
                   {savedPaperCount} saved papers · {savedQuestionCount} questions in your personal bank. Automatically stored on this computer with zero setup.
                 </p>
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                   <button
                     type="button"
                     onClick={onExportBackup}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#141821] bg-white border border-[#141821]/18 rounded-xl hover:bg-[#E2DCD0] hover:border-[#B8893A]/45 transition-all duration-200 ease-out cursor-pointer active:scale-[0.98]"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#F1F5F9] bg-[#141926] border border-white/[0.14] rounded-xl hover:bg-[#E2DCD0] hover:border-[#B8893A]/45 transition-all duration-200 ease-out cursor-pointer active:scale-[0.98]"
                   >
-                    <Download className="w-3.5 h-3.5 text-[#8A6321]" />
+                    <Download className="w-3.5 h-3.5 text-[var(--accent-light)]" />
                     Export Database (.json)
                   </button>
-                  <label className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#141821] bg-white border border-[#141821]/18 rounded-xl hover:bg-[#E2DCD0] hover:border-emerald-700/30 transition-all duration-200 ease-out cursor-pointer active:scale-[0.98]">
-                    <Upload className="w-3.5 h-3.5 text-emerald-700" />
+                  <label className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#F1F5F9] bg-[#141926] border border-white/[0.14] rounded-xl hover:bg-[#E2DCD0] hover:border-emerald-400/35 transition-all duration-200 ease-out cursor-pointer active:scale-[0.98]">
+                    <Upload className="w-3.5 h-3.5 text-emerald-300" />
                     Import Database (.json)
                     <input
                       type="file"
@@ -455,28 +515,28 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-4">
                   <div>
-                    <div className="text-sm font-semibold text-[#141821]">
+                    <div className="text-sm font-semibold text-[#F1F5F9]">
                       Optional Cloud Sync (Supabase)
                     </div>
-                    <p className="text-xs text-[#525866] mt-0.5">
-                      Connect your free Supabase tables (<code className="text-[#2E3440] font-mono">saved_papers</code> &amp; <code className="text-[#2E3440] font-mono">question_bank</code>) to sync across devices.
+                    <p className="text-xs text-[#94A3B8] mt-0.5">
+                      Connect your free Supabase tables (<code className="text-[#CBD5E1] font-mono">saved_papers</code> &amp; <code className="text-[#CBD5E1] font-mono">question_bank</code>) to sync across devices.
                     </p>
                   </div>
-                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#2E3440] cursor-pointer shrink-0">
+                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#CBD5E1] cursor-pointer shrink-0">
                     <input
                       type="checkbox"
                       checked={supabaseConfig.enabled}
                       onChange={(e) =>
                         onSaveSupabaseConfig({ ...supabaseConfig, enabled: e.target.checked })
                       }
-                      className="rounded border-[#141821]/18 bg-[#F7F4ED] accent-indigo-500"
+                      className="rounded border-white/[0.14] bg-[#0D111A] accent-indigo-500"
                     />
                     Enable
                   </label>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#2E3440] mb-1">
+                  <label className="block text-xs font-semibold text-[#CBD5E1] mb-1">
                     Supabase Project URL
                   </label>
                   <input
@@ -486,12 +546,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       onSaveSupabaseConfig({ ...supabaseConfig, url: e.target.value })
                     }
                     placeholder="https://xyzcompany.supabase.co"
-                    className="w-full px-3 py-2 text-sm bg-white text-[#141821] placeholder:text-[#525866] border border-[#141821]/14 rounded-xl focus:outline-none focus:border-[#B8893A] focus:ring-2 focus:ring-[#B8893A]/20"
+                    className="w-full px-3 py-2 text-sm bg-[#141926] text-[#F1F5F9] placeholder:text-[#94A3B8] border border-white/[0.08] rounded-xl focus:outline-none focus:border-[#B8893A] focus:ring-2 focus:ring-[#B8893A]/20"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#2E3440] mb-1">
+                  <label className="block text-xs font-semibold text-[#CBD5E1] mb-1">
                     Anon Public Key
                   </label>
                   <input
@@ -502,18 +562,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     }
                     placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..."
                     autoComplete="off"
-                    className="w-full px-3 py-2 text-sm font-mono bg-white text-[#141821] placeholder:text-[#525866] border border-[#141821]/14 rounded-xl focus:outline-none focus:border-[#B8893A] focus:ring-2 focus:ring-[#B8893A]/20"
+                    className="w-full px-3 py-2 text-sm font-mono bg-[#141926] text-[#F1F5F9] placeholder:text-[#94A3B8] border border-white/[0.08] rounded-xl focus:outline-none focus:border-[#B8893A] focus:ring-2 focus:ring-[#B8893A]/20"
                   />
                 </div>
 
-                <label className="flex items-center gap-2 text-xs text-[#3B4252] cursor-pointer">
+                <label className="flex items-center gap-2 text-xs text-[#CBD5E1] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={supabaseConfig.autoSync}
                     onChange={(e) =>
                       onSaveSupabaseConfig({ ...supabaseConfig, autoSync: e.target.checked })
                     }
-                    className="rounded border-[#141821]/18 bg-[#F7F4ED] accent-indigo-500"
+                    className="rounded border-white/[0.14] bg-[#0D111A] accent-indigo-500"
                   />
                   Automatically sync when saving papers or questions
                 </label>
@@ -523,7 +583,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     type="button"
                     disabled={testingCloud || !supabaseConfig.url || !supabaseConfig.anonKey}
                     onClick={handleTestCloud}
-                    className="px-3 py-2 text-xs font-semibold border border-[#141821]/18 bg-white rounded-xl text-[#141821] hover:bg-[#E2DCD0] disabled:opacity-40 cursor-pointer"
+                    className="px-3 py-2 text-xs font-semibold border border-white/[0.14] bg-[#141926] rounded-xl text-[#F1F5F9] hover:bg-[#E2DCD0] disabled:opacity-40 cursor-pointer"
                   >
                     {testingCloud ? 'Testing…' : 'Test Connection'}
                   </button>
@@ -537,7 +597,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     {syncing ? 'Syncing…' : 'Sync Now'}
                   </button>
                   {supabaseConfig.lastSyncedAt && (
-                    <span className="text-[11px] text-[#525866]">
+                    <span className="text-[11px] text-[#94A3B8]">
                       Last synced {new Date(supabaseConfig.lastSyncedAt).toLocaleString()}
                     </span>
                   )}
@@ -547,8 +607,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <p
                     className={`text-xs px-3 py-2 rounded-xl border ${
                       cloudFeedback.kind === 'ok'
-                        ? 'bg-emerald-50 border-emerald-700/25 text-emerald-900'
-                        : 'bg-rose-50 border-rose-700/25 text-rose-900'
+                        ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300'
+                        : 'bg-rose-500/15 border-rose-400/35 text-rose-300'
                     }`}
                   >
                     {cloudFeedback.msg}
@@ -556,19 +616,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 )}
 
                 <details className="pt-1">
-                  <summary className="text-xs font-medium text-[#525866] hover:text-[#141821] cursor-pointer">
+                  <summary className="text-xs font-medium text-[#94A3B8] hover:text-[#F1F5F9] cursor-pointer">
                     View one-time Supabase SQL schema (saved_papers &amp; question_bank)
                   </summary>
                   <div className="mt-2 relative">
                     <button
                       type="button"
                       onClick={handleCopySql}
-                      className="absolute right-2 top-2 inline-flex items-center gap-1 px-2 py-1 text-[11px] bg-white border border-[#141821]/18 rounded-lg text-[#141821] hover:border-[#B8893A]/55 cursor-pointer shadow-sm"
+                      className="absolute right-2 top-2 inline-flex items-center gap-1 px-2 py-1 text-[11px] bg-[#141926] border border-white/[0.14] rounded-lg text-[#F1F5F9] hover:border-[#B8893A]/55 cursor-pointer shadow-sm"
                     >
-                      {copiedSql ? <Check className="w-3 h-3 text-emerald-700" /> : <Copy className="w-3 h-3" />}
+                      {copiedSql ? <Check className="w-3 h-3 text-emerald-300" /> : <Copy className="w-3 h-3" />}
                       {copiedSql ? 'Copied' : 'Copy SQL'}
                     </button>
-                    <pre className="p-3 pr-20 text-[11px] bg-white border border-[#141821]/14 rounded-xl overflow-x-auto text-[#2E3440] font-mono max-h-48">
+                    <pre className="p-3 pr-20 text-[11px] bg-[#141926] border border-white/[0.08] rounded-xl overflow-x-auto text-[#CBD5E1] font-mono max-h-48">
                       {SUPABASE_SQL_SCHEMA}
                     </pre>
                   </div>
@@ -578,7 +638,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           )}
         </div>
 
-        <div className="px-6 py-3.5 border-t border-[#141821]/14 flex items-center justify-end gap-2 bg-[#EFEAE0]">
+        <div className="px-6 py-3.5 border-t border-white/[0.08] flex items-center justify-end gap-2 bg-[#141926]">
           <button
             type="button"
             onClick={onClose}

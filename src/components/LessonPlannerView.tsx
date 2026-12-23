@@ -7,11 +7,14 @@ import {
   FileUp,
   Globe,
   KeyRound,
+  Loader2,
+  Package,
   Plus,
   Printer,
   Save,
   Sparkles,
   Trash2,
+  X,
 } from 'lucide-react';
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
@@ -22,6 +25,7 @@ import {
   inferStreamForSubject,
 } from '../data/boards';
 import { SUBJECT_LIST } from '../data/localization';
+import { sanitizeDiagramSvg } from '../data/svgDiagrams';
 import {
   deleteSavedLessonPlan,
   getAllSavedLessonPlans,
@@ -52,12 +56,15 @@ import {
   isMissingGeminiKeyError,
 } from '../utils/geminiDirect';
 import { createStarterLessonPlan } from '../utils/lessonPlanGenerator';
+import { DEFAULT_SCHOOL_BRANDING, type SchoolBranding } from '../utils/schoolBranding';
 import { fetchReferenceFromUrl } from '../utils/webReferenceFetcher';
+import { DiagramPickerModal } from './DiagramPickerModal';
 import { MobileAutoFitSheet } from './MobileAutoFitSheet';
 import { PrivacyBlurOverlay } from './PrivacyBlurOverlay';
 import { ReferenceSourceChips } from './ReferenceSourceChips';
 
 const ACTIVE_LESSON_ID_KEY = 'prashnapatra_active_lesson_id_v1';
+const ACTIVE_LESSON_SNAPSHOT_KEY = 'prashnapatra_active_lesson_snapshot_v1';
 
 interface LessonPlannerViewProps {
   initialSchoolName: string;
@@ -66,7 +73,7 @@ interface LessonPlannerViewProps {
   initialSubject: SubjectKey;
   aiSettings: AISettings;
   hasServerGeminiKey: boolean;
-  onOpenSettings: (tab?: 'ai' | 'cloud' | 'spotify') => void;
+  onOpenSettings: (tab?: 'ai' | 'branding' | 'cloud') => void;
   onRequireGeminiKey: () => void;
   onGenerateExamFromLesson: (plan: LessonPlanState) => void;
   onShowToast: (msg: string, tone?: 'neutral' | 'success' | 'error') => void;
@@ -74,6 +81,9 @@ interface LessonPlannerViewProps {
   onTogglePrivacyBlur?: () => void;
   mobilePane?: 'setup' | 'preview';
   onMobileSwitchToPreview?: () => void;
+  schoolBranding?: SchoolBranding;
+  onExportChapterPack?: (plan: LessonPlanState) => void;
+  exportingChapterPack?: boolean;
 }
 
 const ConceptMindMapSvg: React.FC<{
@@ -377,7 +387,11 @@ const VisualBoxCard: React.FC<{ box: LessonVisualBox }> = ({ box }) => {
   );
 };
 
-const PeriodCard: React.FC<{ period: LessonPeriod }> = ({ period }) => (
+const PeriodCard: React.FC<{
+  period: LessonPeriod;
+  onOpenDiagramPicker: (periodNumber: number) => void;
+  onRemoveDiagram: (periodNumber: number) => void;
+}> = ({ period, onOpenDiagramPicker, onRemoveDiagram }) => (
   <div
     className="lesson-period-card rounded-lg p-3.5 mb-3.5"
     style={{
@@ -402,13 +416,49 @@ const PeriodCard: React.FC<{ period: LessonPeriod }> = ({ period }) => (
           {period.title}
         </h4>
       </div>
-      <span className="text-[11px] font-medium tabular-nums" style={{ color: '#475569' }}>
-        {period.durationMinutes} min · {period.method}
-      </span>
+      <div className="flex items-center gap-2">
+        <span className="text-[11px] font-medium tabular-nums" style={{ color: '#475569' }}>
+          {period.durationMinutes} min · {period.method}
+        </span>
+        <button
+          type="button"
+          onClick={() => onOpenDiagramPicker(period.periodNumber)}
+          title="Insert Diagram / Graph into this period"
+          className="no-print px-2 py-0.5 rounded text-[10px] font-semibold border border-white/[0.10] bg-white/[0.06] text-slate-200 hover:bg-amber-500/15 hover:border-amber-400 cursor-pointer"
+        >
+          📐 Diagram
+        </button>
+      </div>
     </div>
 
     {/* Visual Box (Blackboard / Formula / T-Account / Schedule) */}
     <VisualBoxCard box={period.visualBox} />
+
+    {/* Optional Printable SVG Diagram / Graph */}
+    {period.diagramSvg && (
+      <div
+        className="relative my-2.5 p-2 rounded inline-block max-w-full"
+        style={{ border: '1px solid #cbd5e1', backgroundColor: '#ffffff' }}
+      >
+        <button
+          type="button"
+          onClick={() => onRemoveDiagram(period.periodNumber)}
+          title="Remove diagram"
+          className="no-print absolute top-1 right-1 p-1 rounded bg-[#141926] border border-white/[0.10] text-rose-600 cursor-pointer"
+        >
+          <X className="w-3 h-3" />
+        </button>
+        <div
+          className="max-w-[340px] [&>svg]:w-full [&>svg]:h-auto"
+          dangerouslySetInnerHTML={{ __html: sanitizeDiagramSvg(period.diagramSvg) }}
+        />
+        {period.diagramCaption && (
+          <div className="text-[10.5px] font-medium text-center mt-1" style={{ color: '#475569' }}>
+            {period.diagramCaption}
+          </div>
+        )}
+      </div>
+    )}
 
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[11.5px] mt-2">
       <div>
@@ -462,6 +512,9 @@ export const LessonPlannerView: React.FC<LessonPlannerViewProps> = ({
   onTogglePrivacyBlur,
   mobilePane = 'setup',
   onMobileSwitchToPreview,
+  schoolBranding = DEFAULT_SCHOOL_BRANDING,
+  onExportChapterPack,
+  exportingChapterPack = false,
 }) => {
   const [schoolName, setSchoolName] = useState(initialSchoolName);
   const [board, setBoard] = useState<BoardType>(initialBoard);
@@ -484,6 +537,7 @@ export const LessonPlannerView: React.FC<LessonPlannerViewProps> = ({
   const [extractingFile, setExtractingFile] = useState(false);
   const [generatingAi, setGeneratingAi] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
+  const [diagramTargetPeriod, setDiagramTargetPeriod] = useState<number | null>(null);
   const [savedPlans, setSavedPlans] = useState<LessonPlanState[]>([]);
   const [lessonDbHydrated, setLessonDbHydrated] = useState(false);
 
@@ -547,6 +601,15 @@ export const LessonPlannerView: React.FC<LessonPlannerViewProps> = ({
       active = false;
     };
   }, []);
+
+  // Persist lightweight snapshot of the active plan so Exam Studio's Chapter Pack PDF uses it
+  useEffect(() => {
+    try {
+      localStorage.setItem(ACTIVE_LESSON_SNAPSHOT_KEY, JSON.stringify(plan));
+    } catch {
+      // Ignore quota errors
+    }
+  }, [plan]);
 
   // Safe debounced auto-save for the exact active plan ID (never overwrites other saved plans)
   useEffect(() => {
@@ -885,23 +948,23 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
   const hasConfiguredKey = Boolean(aiSettings.apiKey.trim()) || hasServerGeminiKey;
 
   return (
-    <main className="print-workspace max-w-[1600px] mx-auto rounded-2xl overflow-hidden border border-[#141821]/14 shadow-[0_18px_48px_-20px_rgba(20,24,33,0.18)] flex flex-col lg:flex-row bg-[#F7F4ED] backdrop-blur-xl">
+    <main className="print-workspace max-w-[1600px] mx-auto rounded-2xl overflow-hidden border border-white/[0.08] shadow-[0_18px_48px_-20px_rgba(20,24,33,0.18)] flex flex-col lg:flex-row bg-[#0D111A] backdrop-blur-xl">
       {/* Left Control Studio (38%) */}
       <aside
-        className={`no-print w-full lg:w-[38%] lg:min-w-[370px] lg:max-w-[520px] bg-[#EFEAE0] border-b lg:border-b-0 lg:border-r border-[#141821]/14 flex-col ${
+        className={`no-print w-full lg:w-[38%] lg:min-w-[370px] lg:max-w-[520px] bg-[#141926] border-b lg:border-b-0 lg:border-r border-white/[0.08] flex-col ${
           mobilePane === 'preview' ? 'hidden lg:flex' : 'flex'
         }`}
       >
-        <div className="px-5 py-4 bg-[#F1EEE8] backdrop-blur-xl border-b border-[#141821]/14 flex items-center justify-between gap-3">
+        <div className="px-5 py-4 bg-[#050507] backdrop-blur-xl border-b border-white/[0.08] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <span className="w-7 h-7 rounded-lg bg-[#B8893A]/12 border border-[#B8893A]/35 flex items-center justify-center shrink-0">
-              <BookOpen className="w-3.5 h-3.5 text-[#8A6321]" />
+              <BookOpen className="w-3.5 h-3.5 text-[var(--accent-light)]" />
             </span>
             <div>
-              <h3 className="font-display text-sm font-bold text-[#141821] leading-tight">
+              <h3 className="font-display text-sm font-bold text-[#F1F5F9] leading-tight">
                 Lesson Plan Studio
               </h3>
-              <p className="text-[10.5px] text-[#525866]">Visual mind map &amp; pacing sheets</p>
+              <p className="text-[10.5px] text-[#94A3B8]">Visual mind map &amp; pacing sheets</p>
             </div>
           </div>
           <div className="flex items-center gap-1.5">
@@ -918,7 +981,7 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
               type="button"
               onClick={handleCreateNewPlan}
               title="Create a new lesson plan draft with a fresh ID"
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-[#2E3440] bg-white border border-[#141821]/18 hover:bg-[#E2DCD0] rounded-lg cursor-pointer active:scale-[0.98]"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-[#CBD5E1] bg-[#141926] border border-white/[0.14] hover:bg-[#E2DCD0] rounded-lg cursor-pointer active:scale-[0.98]"
             >
               <Plus className="w-3 h-3" />
               New
@@ -930,7 +993,7 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
           {/* Card 1: Chapter & Curriculum */}
           <div data-spotlight="" className="studio-card rounded-2xl p-4 space-y-3.5">
             <div>
-              <label className="block text-[11px] font-semibold text-[#525866] mb-1.5">
+              <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1.5">
                 Chapter / Unit Title
               </label>
               <input
@@ -938,15 +1001,15 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
                 value={chapterTitle}
                 onChange={(e) => setChapterTitle(e.target.value)}
                 placeholder="e.g., Accounting for Partnership, Money & Banking"
-                className="w-full px-3 py-2 text-xs bg-white text-[#141821] placeholder:text-[#8A919E] border border-[#141821]/14 rounded-xl focus:outline-none focus:border-[#B8893A] focus:ring-2 focus:ring-[#B8893A]/20 transition-all"
+                className="w-full px-3 py-2 text-xs bg-[#141926] text-[#F1F5F9] placeholder:text-[#8A919E] border border-white/[0.08] rounded-xl focus:outline-none focus:border-[#B8893A] focus:ring-2 focus:ring-[#B8893A]/20 transition-all"
               />
               {(() => {
                 const curr = getCurriculumForSelection(board, classLevel, subject);
                 return (
                   <div className="mt-2 space-y-1.5">
-                    <div className="text-[10.5px] text-[#525866] truncate">
+                    <div className="text-[10.5px] text-[#94A3B8] truncate">
                       Prescribed Book:{' '}
-                      <span className="font-medium text-[#2E3440]">{curr.textbooks[0]}</span>
+                      <span className="font-medium text-[#CBD5E1]">{curr.textbooks[0]}</span>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                       {curr.chapters.slice(0, 3).map((ch) => (
@@ -957,7 +1020,7 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
                           className={`px-2.5 py-1 text-[10.5px] rounded-full border transition-all duration-200 cursor-pointer truncate max-w-[210px] active:scale-[0.98] ${
                             chapterTitle === ch.title
                               ? 'bg-[#B8893A] text-white border-[#B8893A] font-medium shadow-sm shadow-[#B8893A]/25'
-                              : 'bg-white border-[#141821]/14 text-[#3B4252] hover:border-[#B8893A]/55 hover:text-[#8A6321]'
+                              : 'bg-[#141926] border-white/[0.08] text-[#CBD5E1] hover:border-[#B8893A]/55 hover:text-[var(--accent-light)]'
                           }`}
                           title={ch.title}
                         >
@@ -972,19 +1035,19 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
 
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="block text-[11px] font-semibold text-[#525866] mb-1">
+                <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
                   Subject
                 </label>
                 <select
                   value={subject}
                   onChange={(e) => setSubject(e.target.value as SubjectKey)}
-                  className="w-full px-2.5 py-2 text-xs bg-white text-[#141821] border border-[#141821]/14 rounded-xl focus:outline-none focus:border-[#B8893A] focus:ring-2 focus:ring-[#B8893A]/20 [color-scheme:light]"
+                  className="w-full px-2.5 py-2 text-xs bg-[#141926] text-[#F1F5F9] border border-white/[0.08] rounded-xl focus:outline-none focus:border-[#B8893A] focus:ring-2 focus:ring-[#B8893A]/20 [color-scheme:light]"
                 >
                   {getSubjectsForGradeAndStream(
                     classLevel,
                     classLevel >= 11 ? inferStreamForSubject(subject) : undefined
                   ).map((s) => (
-                    <option key={s.key} value={s.key} className="bg-white text-[#141821]">
+                    <option key={s.key} value={s.key} className="bg-[#141926] text-[#F1F5F9]">
                       {s.label}
                     </option>
                   ))}
@@ -992,14 +1055,14 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
                     classLevel,
                     classLevel >= 11 ? inferStreamForSubject(subject) : undefined
                   ).some((s) => s.key === subject) && (
-                    <option value={subject} className="bg-white text-[#141821]">
+                    <option value={subject} className="bg-[#141926] text-[#F1F5F9]">
                       {SUBJECT_LIST.find((s) => s.key === subject)?.label || subject}
                     </option>
                   )}
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-[#525866] mb-1">
+                <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
                   Class
                 </label>
                 <select
@@ -1015,10 +1078,10 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
                       setSubject(valid[0].key);
                     }
                   }}
-                  className="w-full px-2.5 py-2 text-xs bg-white text-[#141821] border border-[#141821]/14 rounded-xl focus:outline-none focus:border-[#B8893A] focus:ring-2 focus:ring-[#B8893A]/20 [color-scheme:light]"
+                  className="w-full px-2.5 py-2 text-xs bg-[#141926] text-[#F1F5F9] border border-white/[0.08] rounded-xl focus:outline-none focus:border-[#B8893A] focus:ring-2 focus:ring-[#B8893A]/20 [color-scheme:light]"
                 >
                   {Array.from({ length: 12 }, (_, i) => i + 1).map((lvl) => (
-                    <option key={lvl} value={lvl} className="bg-white text-[#141821]">
+                    <option key={lvl} value={lvl} className="bg-[#141926] text-[#F1F5F9]">
                       Class {lvl}
                     </option>
                   ))}
@@ -1028,23 +1091,23 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
 
             <div className="grid grid-cols-3 gap-2">
               <div>
-                <label className="block text-[11px] font-semibold text-[#525866] mb-1">
+                <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
                   Board
                 </label>
                 <select
                   value={board}
                   onChange={(e) => setBoard(e.target.value as BoardType)}
-                  className="w-full px-2 py-1.5 text-xs bg-white text-[#141821] border border-[#141821]/14 rounded-xl focus:outline-none focus:border-[#B8893A] [color-scheme:light]"
+                  className="w-full px-2 py-1.5 text-xs bg-[#141926] text-[#F1F5F9] border border-white/[0.08] rounded-xl focus:outline-none focus:border-[#B8893A] [color-scheme:light]"
                 >
                   {ALL_BOARDS.map((b) => (
-                    <option key={b.id} value={b.id} className="bg-white text-[#141821]">
+                    <option key={b.id} value={b.id} className="bg-[#141926] text-[#F1F5F9]">
                       {b.label}
                     </option>
                   ))}
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-[#525866] mb-1">
+                <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
                   Periods
                 </label>
                 <input
@@ -1053,11 +1116,11 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
                   max={6}
                   value={periodCount}
                   onChange={(e) => setPeriodCount(Math.max(2, Math.min(6, Number(e.target.value) || 4)))}
-                  className="w-full px-2.5 py-1.5 text-xs font-mono bg-white text-[#141821] border border-[#141821]/14 rounded-xl tabular-nums focus:outline-none focus:border-[#B8893A] focus:ring-2 focus:ring-[#B8893A]/20"
+                  className="w-full px-2.5 py-1.5 text-xs font-mono bg-[#141926] text-[#F1F5F9] border border-white/[0.08] rounded-xl tabular-nums focus:outline-none focus:border-[#B8893A] focus:ring-2 focus:ring-[#B8893A]/20"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-[#525866] mb-1">
+                <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
                   Min / Period
                 </label>
                 <input
@@ -1068,32 +1131,32 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
                   onChange={(e) =>
                     setPeriodDuration(Math.max(25, Math.min(90, Number(e.target.value) || 40)))
                   }
-                  className="w-full px-2.5 py-1.5 text-xs font-mono bg-white text-[#141821] border border-[#141821]/14 rounded-xl tabular-nums focus:outline-none focus:border-[#B8893A] focus:ring-2 focus:ring-[#B8893A]/20"
+                  className="w-full px-2.5 py-1.5 text-xs font-mono bg-[#141926] text-[#F1F5F9] border border-white/[0.08] rounded-xl tabular-nums focus:outline-none focus:border-[#B8893A] focus:ring-2 focus:ring-[#B8893A]/20"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="block text-[11px] font-semibold text-[#525866] mb-1">
+                <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
                   School Name
                 </label>
                 <input
                   type="text"
                   value={schoolName}
                   onChange={(e) => setSchoolName(e.target.value)}
-                  className="w-full px-2.5 py-1.5 text-xs bg-white text-[#141821] border border-[#141821]/14 rounded-xl focus:outline-none focus:border-[#B8893A] focus:ring-2 focus:ring-[#B8893A]/20"
+                  className="w-full px-2.5 py-1.5 text-xs bg-[#141926] text-[#F1F5F9] border border-white/[0.08] rounded-xl focus:outline-none focus:border-[#B8893A] focus:ring-2 focus:ring-[#B8893A]/20"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-[#525866] mb-1">
+                <label className="block text-[11px] font-semibold text-[#94A3B8] mb-1">
                   Teacher Name
                 </label>
                 <input
                   type="text"
                   value={teacherName}
                   onChange={(e) => setTeacherName(e.target.value)}
-                  className="w-full px-2.5 py-1.5 text-xs bg-white text-[#141821] border border-[#141821]/14 rounded-xl focus:outline-none focus:border-[#B8893A] focus:ring-2 focus:ring-[#B8893A]/20"
+                  className="w-full px-2.5 py-1.5 text-xs bg-[#141926] text-[#F1F5F9] border border-white/[0.08] rounded-xl focus:outline-none focus:border-[#B8893A] focus:ring-2 focus:ring-[#B8893A]/20"
                 />
               </div>
             </div>
@@ -1102,7 +1165,7 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
           {/* Card 2: Multi-Format File Upload + Multi-Link eBook Import */}
           <div data-spotlight="" className="studio-card rounded-2xl p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-[#141821]">
+              <span className="text-xs font-semibold text-[#F1F5F9]">
                 Reference Notes / Chapters (Multi)
               </span>
               <label className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold accent-badge border rounded-lg hover:opacity-90 cursor-pointer transition-opacity whitespace-nowrap shrink-0">
@@ -1125,7 +1188,7 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
 
             <div className="flex items-center gap-1.5">
               <div className="relative flex-1">
-                <Globe className="w-3.5 h-3.5 text-[#525866] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Globe className="w-3.5 h-3.5 text-[#94A3B8] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   inputMode="url"
@@ -1138,7 +1201,7 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
                     }
                   }}
                   placeholder="Paste eBook / Web Link (auto https://)"
-                  className="w-full pl-8 pr-2.5 py-1.5 text-xs bg-white text-[#141821] placeholder:text-[#525866] border border-[#141821]/14 rounded-xl accent-focus"
+                  className="w-full pl-8 pr-2.5 py-1.5 text-xs bg-[#141926] text-[#F1F5F9] placeholder:text-[#94A3B8] border border-white/[0.08] rounded-xl accent-focus"
                 />
               </div>
               <button
@@ -1172,16 +1235,16 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
               value={referenceNotes}
               onChange={(e) => setReferenceNotes(e.target.value)}
               placeholder="Optional: Paste extra notes (merged with uploaded files & links above)…"
-              className="w-full px-3 py-2 text-xs bg-white text-[#141821] placeholder:text-[#525866] border border-[#141821]/14 rounded-xl accent-focus"
+              className="w-full px-3 py-2 text-xs bg-[#141926] text-[#F1F5F9] placeholder:text-[#94A3B8] border border-white/[0.08] rounded-xl accent-focus"
             />
           </div>
 
           {/* Card 3: Actions */}
           <div data-spotlight="" className="studio-card rounded-2xl p-4 space-y-2.5">
             {!hasConfiguredKey && (
-              <div className="text-[11px] text-amber-900 bg-amber-50 border border-amber-500/35 rounded-xl px-3 py-2.5 space-y-1.5">
+              <div className="text-[11px] text-amber-300 bg-amber-500/15 border border-amber-500/35 rounded-xl px-3 py-2.5 space-y-1.5">
                 <div className="font-semibold flex items-center gap-1.5">
-                  <KeyRound className="w-3.5 h-3.5 text-amber-700" />
+                  <KeyRound className="w-3.5 h-3.5 text-amber-300" />
                   Get Free Gemini Key (1-Min Setup)
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
@@ -1196,7 +1259,7 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
                     href={GEMINI_KEY_SETUP_URL}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-amber-900 hover:text-[#141821] underline font-medium"
+                    className="inline-flex items-center gap-1 text-amber-300 hover:text-[#F1F5F9] underline font-medium"
                   >
                     Google AI Studio
                     <ExternalLink className="w-3 h-3" />
@@ -1220,7 +1283,7 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
             <button
               type="button"
               onClick={() => onGenerateExamFromLesson(plan)}
-              className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-semibold text-[#141821] bg-white border border-[#141821]/14 hover:border-[#B8893A]/55 hover:text-[#141821] rounded-xl transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98]"
+              className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-semibold text-[#F1F5F9] bg-[#141926] border border-white/[0.08] hover:border-[#B8893A]/55 hover:text-[#F1F5F9] rounded-xl transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98]"
             >
               <ArrowRightCircle className="w-4 h-4 accent-text" />
               Generate Exam / Worksheet from This Lesson
@@ -1231,13 +1294,13 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
           {savedPlans.length > 0 && (
             <div data-spotlight="" className="studio-card rounded-2xl p-4 space-y-2">
               <div className="flex items-center justify-between text-[11px]">
-                <span className="font-semibold text-[#2E3440]">
+                <span className="font-semibold text-[#CBD5E1]">
                   Saved Lesson Plans ({savedPlans.length})
                 </span>
                 <button
                   type="button"
                   onClick={() => onOpenSettings('ai')}
-                  className="text-[#525866] hover:text-[#2E3440] cursor-pointer"
+                  className="text-[#94A3B8] hover:text-[#CBD5E1] cursor-pointer"
                 >
                   Key Settings
                 </button>
@@ -1251,7 +1314,7 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
                       className={`flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border text-xs transition-colors ${
                         isActive
                           ? 'accent-badge font-semibold'
-                          : 'bg-white border-[#141821]/14 text-[#3B4252] hover:border-[#141821]/18'
+                          : 'bg-[#141926] border-white/[0.08] text-[#CBD5E1] hover:border-white/[0.14]'
                       }`}
                     >
                       <button
@@ -1267,7 +1330,7 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
                       <button
                         type="button"
                         onClick={() => handleDeletePlan(lp.id)}
-                        className="p-1 text-[#525866] hover:text-rose-700 rounded cursor-pointer shrink-0"
+                        className="p-1 text-[#94A3B8] hover:text-rose-300 rounded cursor-pointer shrink-0"
                         title="Delete saved lesson plan"
                         aria-label={`Delete ${lp.chapterTitle}`}
                       >
@@ -1303,11 +1366,11 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
               data-spotlight=""
               className="spotlight-card shadow-[0_10px_28px_-8px_rgba(20,24,33,0.16)] rounded-2xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2.5"
             >
-              <div className="relative z-10 flex items-center gap-2 text-xs text-[#3B4252]">
-                <span className="font-semibold text-[#141821]">
+              <div className="relative z-10 flex items-center gap-2 text-xs text-[#CBD5E1]">
+                <span className="font-semibold text-[#F1F5F9]">
                   {plan.periods.length}-Period Visual Lesson Plan
                 </span>
-                <span className="font-mono text-[10.5px] px-2 py-0.5 rounded-md bg-white border border-[#141821]/14 text-[#8A6321] tabular-nums">
+                <span className="font-mono text-[10.5px] px-2 py-0.5 rounded-md bg-[#141926] border border-white/[0.08] text-[var(--accent-light)] tabular-nums">
                   {pages.length} A4 Pages
                 </span>
               </div>
@@ -1317,9 +1380,9 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
                   type="button"
                   onClick={() => onGenerateExamFromLesson(plan)}
                   title="Convert this lesson plan into an Exam Question Paper"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#141821] bg-white border border-[#141821]/14 rounded-xl hover:bg-[#141821]/[0.05] hover:border-[#B8893A]/55 transition-all duration-200 ease-out cursor-pointer whitespace-nowrap shrink-0 hover:-translate-y-0.5 active:scale-[0.98]"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#F1F5F9] bg-[#141926] border border-white/[0.08] rounded-xl hover:bg-white/[0.08] hover:border-[#B8893A]/55 transition-all duration-200 ease-out cursor-pointer whitespace-nowrap shrink-0 hover:-translate-y-0.5 active:scale-[0.98]"
                 >
-                  <ArrowRightCircle className="w-3.5 h-3.5 text-[#8A6321]" />
+                  <ArrowRightCircle className="w-3.5 h-3.5 text-[var(--accent-light)]" />
                   Create Exam
                 </button>
 
@@ -1333,6 +1396,23 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
                   <Download className="w-3.5 h-3.5" />
                   {exportingPdf ? 'Building PDF…' : 'Download PDF'}
                 </button>
+
+                {onExportChapterPack && (
+                  <button
+                    type="button"
+                    disabled={exportingChapterPack}
+                    onClick={() => onExportChapterPack(plan)}
+                    title="Bundle Cover + Lesson Plan + Question Paper + Answer Key into one PDF"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-amber-300 bg-amber-500/15 border border-amber-400/30 hover:bg-amber-500/15 rounded-xl transition-all disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    {exportingChapterPack ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Package className="w-3.5 h-3.5" />
+                    )}
+                    {exportingChapterPack ? 'Bundling…' : 'Chapter Pack PDF'}
+                  </button>
+                )}
 
                 <button
                   type="button"
@@ -1375,7 +1455,7 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
                 ref={(el) => {
                   pageRefs.current[page.pageIndex] = el;
                 }}
-                className={`a4-sheet sheet-scale-in ${page.pageIndex > 0 ? 'print-page-break-before' : ''}`}
+                className={`a4-sheet sheet-scale-in relative ${page.pageIndex > 0 ? 'print-page-break-before' : ''}`}
                 style={{
                   backgroundColor: '#ffffff',
                   color: '#1e293b',
@@ -1386,7 +1466,22 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
                   fontFamily: 'Inter, Noto Sans Devanagari, sans-serif',
                 }}
               >
-              <div>
+                {/* Subtle Print Diagonal Watermark */}
+                {schoolBranding.watermarkEnabled && schoolBranding.watermarkText.trim() && (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none select-none absolute inset-0 flex items-center justify-center overflow-hidden z-0"
+                  >
+                    <span
+                      className="text-4xl font-extrabold tracking-[0.16em] uppercase whitespace-nowrap"
+                      style={{ color: '#0f172a', opacity: 0.06, transform: 'rotate(-32deg)' }}
+                    >
+                      {schoolBranding.watermarkText}
+                    </span>
+                  </div>
+                )}
+
+              <div className="relative z-10">
                 {page.isFirst ? (
                   <>
                     {/* Lesson Plan Official Header */}
@@ -1398,6 +1493,15 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
                         pageBreakInside: 'avoid',
                       }}
                     >
+                      {schoolBranding.logoDataUrl && (
+                        <div className="flex justify-center mb-2">
+                          <img
+                            src={schoolBranding.logoDataUrl}
+                            alt="School logo"
+                            style={{ maxHeight: '52px', maxWidth: '130px', objectFit: 'contain' }}
+                          />
+                        </div>
+                      )}
                       <div className="flex items-start justify-between gap-4">
                         <div>
                           <div
@@ -1536,7 +1640,21 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
                 {/* Period Cards on This Page */}
                 <div>
                   {page.periods.map((period) => (
-                    <PeriodCard key={period.periodNumber} period={period} />
+                    <PeriodCard
+                      key={period.periodNumber}
+                      period={period}
+                      onOpenDiagramPicker={(pNum) => setDiagramTargetPeriod(pNum)}
+                      onRemoveDiagram={(pNum) =>
+                        setPlan((prev) => ({
+                          ...prev,
+                          periods: prev.periods.map((item) =>
+                            item.periodNumber === pNum
+                              ? { ...item, diagramSvg: undefined, diagramCaption: undefined }
+                              : item
+                          ),
+                        }))
+                      }
+                    />
                   ))}
                 </div>
 
@@ -1601,6 +1719,26 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
           ))}
         </div>
       </section>
+
+      <DiagramPickerModal
+        open={diagramTargetPeriod !== null}
+        onClose={() => setDiagramTargetPeriod(null)}
+        onInsertDiagram={(svg, caption) => {
+          if (diagramTargetPeriod === null) return;
+          setPlan((prev) => ({
+            ...prev,
+            periods: prev.periods.map((p) =>
+              p.periodNumber === diagramTargetPeriod
+                ? { ...p, diagramSvg: svg, diagramCaption: caption }
+                : p
+            ),
+          }));
+          onShowToast('Inserted diagram into Period ' + diagramTargetPeriod, 'success');
+        }}
+        aiSettings={aiSettings}
+        onRequireGeminiKey={onRequireGeminiKey}
+        onShowToast={onShowToast}
+      />
     </main>
   );
 };
