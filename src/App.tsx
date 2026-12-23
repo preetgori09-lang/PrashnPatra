@@ -177,6 +177,7 @@ export default function App() {
   const [confidentialMode, setConfidentialMode] = useState(false);
   const [accentTheme, setAccentTheme] = useState<AccentThemeId>(() => loadSavedAccentTheme());
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mobilePane, setMobilePane] = useState<'setup' | 'preview'>('setup');
 
   const [aiGenerating, setAiGenerating] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
@@ -718,6 +719,7 @@ export default function App() {
     const basePaper = paperOverride || paper;
     setAiError(null);
     setAiGenerating(true);
+    setMobilePane('preview');
     try {
       const langDesc =
         basePaper.language === 'hi'
@@ -1132,9 +1134,20 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
     }
   };
 
-  const scrollToStudio = (tab?: StudioTab, mode: WorkspaceMode = 'exam') => {
+  const switchMobilePane = useCallback((pane: 'setup' | 'preview') => {
+    setMobilePane(pane);
+    window.setTimeout(() => {
+      const el = document.getElementById('studio-top') || document.getElementById('studio');
+      if (el && window.innerWidth < 1024) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }, 30);
+  }, []);
+
+  const scrollToStudio = (tab?: StudioTab, mode: WorkspaceMode = 'exam', nextMobilePane?: 'setup' | 'preview') => {
     setWorkspaceMode(mode);
     if (tab) setStudioTab(tab);
+    if (nextMobilePane) setMobilePane(nextMobilePane);
     setMobileMenuOpen(false);
     window.setTimeout(() => {
       const el = document.getElementById('studio-top') || document.getElementById('studio');
@@ -1148,27 +1161,13 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
   };
 
   return (
-    <div className="print-root relative min-h-screen flex flex-col bg-[#070A11] text-slate-100">
-      {/* Subtle Ambient Light Veils + Ultra-Fine Noise Grain behind workspace (no-print) */}
+    <div className="print-root relative min-h-screen flex flex-col bg-[#F1EEE8] text-[#141821]">
+      {/* Subtle Archival Bone-Paper Grain Texture behind workspace (no-print) */}
       <div
         aria-hidden="true"
         className="no-print fixed inset-0 pointer-events-none overflow-hidden z-0"
       >
-        <div
-          className="light-veil-indigo absolute -top-40 -left-24 w-[780px] h-[580px] rounded-full blur-3xl opacity-35 transition-colors duration-300"
-          style={{
-            background:
-              'radial-gradient(circle at 40% 40%, var(--accent-veil) 0%, var(--accent-soft) 48%, transparent 74%)',
-          }}
-        />
-        <div
-          className="light-veil-emerald absolute -bottom-44 -right-24 w-[740px] h-[560px] rounded-full blur-3xl opacity-35"
-          style={{
-            background:
-              'radial-gradient(circle at 55% 50%, rgba(15, 118, 110, 0.2) 0%, rgba(30, 58, 138, 0.14) 50%, transparent 74%)',
-          }}
-        />
-        <div className="film-grain-overlay absolute inset-0 opacity-[0.03]" />
+        <div className="film-grain-overlay absolute inset-0 opacity-[0.025]" />
       </div>
 
       {/* Scroll-Driven "Harlow & Sons" Staffroom Walk-In Hero & Bone-Paper Overview (no-print) */}
@@ -1177,8 +1176,8 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
         studioAnchorId="studio-top"
       />
 
-      {/* Sticky Frosted-Glass Command Bar (leads directly into main PrashnPatra Workspace) */}
-      <header id="studio-top" className="no-print sticky top-0 z-40 h-[64px] px-4 sm:px-6 lg:px-10 bg-[#070A11]/85 backdrop-blur-xl border-b border-white/[0.08] shadow-[0_4px_28px_rgba(0,0,0,0.55)]">
+      {/* Sticky Frosted Bone-Paper Command Bar (leads seamlessly into main PrashnPatra Workspace) */}
+      <header id="studio-top" className="no-print sticky top-0 z-40 h-[64px] px-4 sm:px-6 lg:px-10 bg-[#F1EEE8]/92 backdrop-blur-xl border-b border-[#141821]/14 shadow-[0_2px_18px_rgba(20,24,33,0.06)]">
         <div className="max-w-[1600px] mx-auto h-full flex items-center justify-between gap-3">
           {/* Zone 1: Custom Geometric PrashnPatra Monogram + Wordmark */}
           <a
@@ -1191,7 +1190,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
           >
             <span
               aria-hidden="true"
-              className="w-8 h-8 rounded-xl accent-badge border flex items-center justify-center shadow-sm transition-colors duration-300"
+              className="w-8 h-8 rounded-lg accent-badge border flex items-center justify-center shadow-xs transition-colors duration-300"
             >
               <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none">
                 <path
@@ -1208,19 +1207,19 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
                 />
                 <path
                   d="M8.5 13h7M8.5 16.5h4.5"
-                  stroke="#A5B4FC"
+                  stroke="currentColor"
                   strokeWidth="1.75"
                   strokeLinecap="round"
                 />
               </svg>
             </span>
-            <span className="font-display text-[17px] font-bold tracking-tight text-slate-100">
+            <span className="hw-display text-[15px] font-black tracking-wide text-[#141821]">
               PrashnPatra
             </span>
           </a>
 
-          {/* Zone 2: Liquid Spring-Physics Workspace Tabs */}
-          <div className="hidden md:flex">
+          {/* Zone 2: Liquid Spring-Physics Workspace Tabs (Desktop lg+) */}
+          <div className="hidden lg:flex">
             <SpringPillTabs<WorkspaceMode>
               ariaLabel="Primary workspace navigation"
               value={workspaceMode}
@@ -1260,11 +1259,11 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
             />
           </div>
 
-          {/* Zone 3: Accent Color Dots + Staffroom Privacy Blur + 100% Private Badge + Settings */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            {/* Compact 6-Dot Live Accent Color Switcher */}
+          {/* Zone 3: Desktop Actions (lg+) + Single Slim Mobile Menu Button (< 1024px) */}
+          <div className="flex items-center gap-2 shrink-0">
+            {/* Compact 6-Dot Live Accent Color Switcher (Desktop lg+) */}
             <div
-              className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-[#0D121F]/90 border border-white/[0.08]"
+              className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-[#F7F4ED] border border-[#141821]/14"
               role="group"
               aria-label="Accent color theme"
             >
@@ -1284,7 +1283,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
                     style={{ backgroundColor: preset.primary }}
                     className={`w-3.5 h-3.5 rounded-full transition-all duration-300 cursor-pointer ${
                       isSelected
-                        ? 'ring-2 ring-white ring-offset-2 ring-offset-[#070A11] scale-110'
+                        ? 'ring-2 ring-[#141821] ring-offset-2 ring-offset-[#F7F4ED] scale-110'
                         : 'opacity-80 hover:opacity-100 hover:scale-110'
                     }`}
                   />
@@ -1292,16 +1291,16 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
               })}
             </div>
 
-            {/* 1-Click Staffroom Privacy Blur Button (Alt+H) */}
+            {/* 1-Click Staffroom Privacy Blur Button (Alt+H, Desktop lg+) */}
             <button
               type="button"
               onClick={() => setPrivacyBlur((prev) => !prev)}
               aria-pressed={privacyBlur}
               title="Staffroom Privacy Blur — hide preview pane when students walk by (Alt+H)"
-              className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-semibold border transition-all duration-300 hover:-translate-y-0.5 active:scale-[0.98] whitespace-nowrap cursor-pointer ${
+              className={`hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all duration-300 hover:-translate-y-0.5 active:scale-[0.98] whitespace-nowrap cursor-pointer ${
                 privacyBlur
-                  ? 'accent-btn-primary text-white border-white/25'
-                  : 'bg-[#0D121F]/90 border-white/[0.08] text-slate-200 hover:text-white hover:border-white/20'
+                  ? 'accent-btn-primary text-white border-transparent'
+                  : 'bg-[#F7F4ED] border-[#141821]/14 text-[#141821] hover:border-[#B8893A]/60'
               }`}
             >
               {privacyBlur ? (
@@ -1309,17 +1308,15 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
               ) : (
                 <Eye className="w-3.5 h-3.5" />
               )}
-              <span className="hidden sm:inline">
-                {privacyBlur ? '👁️ Blur ON' : '👁️ Privacy Blur'}
-              </span>
+              <span>{privacyBlur ? '👁️ Blur ON' : '👁️ Privacy Blur'}</span>
             </button>
 
-            {/* 100% Private & Local Trust Badge */}
+            {/* 100% Private & Local Trust Badge (Desktop xl+) */}
             <button
               type="button"
               onClick={() => setPrivacyModalOpen(true)}
               title="Teacher Privacy & Data Guarantee — 100% Local in Your Browser"
-              className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/20 transition-colors duration-200 whitespace-nowrap cursor-pointer"
+              className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-semibold bg-emerald-50 border border-emerald-700/25 text-emerald-800 hover:bg-emerald-100/70 transition-colors duration-200 whitespace-nowrap cursor-pointer"
             >
               <Lock className="w-3 h-3" />
               <span>🔒 100% Private &amp; Local</span>
@@ -1331,7 +1328,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
               onClick={() => scrollToStudio('questions', 'exam')}
               title={`Question Bank (${savedQuestions.length} saved)`}
               aria-label="Open Question Bank"
-              className="spotlight-card hidden sm:inline-flex items-center justify-center w-9 h-9 rounded-full text-slate-300 hover:text-white transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
+              className="spotlight-card hidden lg:inline-flex items-center justify-center w-9 h-9 rounded-full text-[#141821] hover:border-[#B8893A]/50 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
             >
               <Database className="w-4 h-4 relative z-10" />
             </button>
@@ -1345,7 +1342,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
               }}
               title="Settings, AI Keys & Cloud Sync"
               aria-label="Open Settings"
-              className="spotlight-card hidden sm:inline-flex items-center justify-center w-9 h-9 rounded-full text-slate-300 hover:text-white transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
+              className="spotlight-card hidden lg:inline-flex items-center justify-center w-9 h-9 rounded-full text-[#141821] hover:border-[#B8893A]/50 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
             >
               <Settings className="w-4 h-4 relative z-10" />
             </button>
@@ -1360,148 +1357,223 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
               <span className="relative z-10 w-6 h-6 rounded-full accent-pill text-white text-[11px] font-bold flex items-center justify-center transition-colors duration-300">
                 <UserCheck className="w-3.5 h-3.5" />
               </span>
-              <span className="relative z-10 text-xs font-semibold text-slate-100">
+              <span className="relative z-10 text-xs font-semibold text-[#141821]">
                 Teacher Desk
               </span>
             </button>
 
+            {/* Mobile / Tablet (< 1024px) single clean Menu button */}
             <button
               type="button"
-              onClick={() => setMobileMenuOpen((o) => !o)}
-              className="md:hidden p-2 rounded-xl text-slate-100 border border-white/[0.08] bg-[#0D121F]/90 hover:bg-white/[0.06] transition-all duration-200 active:scale-[0.98] cursor-pointer"
-              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              onClick={() => setMobileMenuOpen(true)}
+              className="lg:hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#141821] border border-[#141821]/14 bg-[#F7F4ED] hover:bg-white transition-all duration-200 active:scale-[0.98] cursor-pointer whitespace-nowrap"
+              aria-label="Open navigation menu"
               aria-expanded={mobileMenuOpen}
             >
-              {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+              <Menu className="w-4 h-4" />
+              <span>Menu</span>
             </button>
           </div>
         </div>
       </header>
 
-      {/* Mobile Drawer Menu */}
+      {/* Mobile / Tablet Slide-Over Utility Drawer (< 1024px) */}
       {mobileMenuOpen && (
         <div
-          className="no-print md:hidden fixed inset-x-0 top-[64px] z-30 bg-[#0F172A]/95 backdrop-blur-xl border-b border-slate-800 px-5 py-4 space-y-2.5 shadow-2xl animate-modal-in"
+          className="no-print lg:hidden fixed inset-0 z-50 flex justify-end"
           role="dialog"
-          aria-label="Mobile navigation"
+          aria-modal="true"
+          aria-label="Menu & Quick Tools"
         >
-          <button
-            type="button"
-            onClick={() => scrollToStudio('builder', 'exam')}
-            className={`flex items-center justify-between w-full text-left px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
-              workspaceMode === 'exam'
-                ? 'accent-badge border'
-                : 'text-slate-200 hover:bg-slate-800/80'
-            }`}
-          >
-            <span>📝 Exam Studio</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => scrollToStudio('builder', 'lesson')}
-            className={`flex items-center justify-between w-full text-left px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
-              workspaceMode === 'lesson'
-                ? 'accent-badge border'
-                : 'text-slate-200 hover:bg-slate-800/80'
-            }`}
-          >
-            <span>📅 Visual Lesson Planner</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => scrollToStudio('builder', 'daily_update')}
-            className={`flex items-center justify-between w-full text-left px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
-              workspaceMode === 'daily_update'
-                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                : 'text-slate-200 hover:bg-slate-800/80'
-            }`}
-          >
-            <span>📊 Daily Update</span>
-          </button>
-
-          {/* Mobile Accent Picker + Privacy Notice */}
-          <div className="pt-2 border-t border-slate-800 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              {ACCENT_THEMES.map((preset) => {
-                const isSelected = accentTheme === preset.id;
-                return (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    onClick={() => setAccentTheme(preset.id)}
-                    aria-label={`${preset.label} accent`}
-                    style={{ backgroundColor: preset.primary }}
-                    className={`w-4 h-4 rounded-full transition-all duration-300 cursor-pointer ${
-                      isSelected ? 'ring-2 ring-white ring-offset-2 ring-offset-[#0F172A] scale-110' : 'opacity-80'
-                    }`}
-                  />
-                );
-              })}
+          <div
+            className="absolute inset-0 bg-[#141821]/40 backdrop-blur-[2px]"
+            onClick={() => setMobileMenuOpen(false)}
+          />
+          <aside className="relative w-[min(86vw,340px)] h-full bg-[#F7F4ED] border-l border-[#141821]/16 shadow-2xl flex flex-col animate-modal-in overflow-y-auto">
+            <div className="h-[64px] px-5 border-b border-[#141821]/14 flex items-center justify-between bg-[#F1EEE8] shrink-0">
+              <div className="flex items-center gap-2">
+                <span className="hw-display text-sm font-black tracking-wide text-[#141821]">
+                  PrashnPatra
+                </span>
+                <span className="text-[10px] hw-mono uppercase tracking-wider text-[#8A6321] font-semibold">
+                  Menu
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                aria-label="Close menu"
+                className="p-2 rounded-xl text-[#141821] bg-white border border-[#141821]/14 hover:bg-[#E9E4D8] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                setMobileMenuOpen(false);
-                setPrivacyModalOpen(true);
-              }}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/10 border border-emerald-500/30 text-emerald-300"
-            >
-              <Lock className="w-3 h-3" />
-              <span>100% Private</span>
-            </button>
-          </div>
 
-          <div className="pt-2 border-t border-slate-800 grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => scrollToStudio('questions', 'exam')}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-semibold text-slate-200 bg-slate-800/90 border border-slate-700 rounded-xl"
-            >
-              <Database className="w-3.5 h-3.5 accent-text" />
-              Question Bank
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMobileMenuOpen(false);
-                setSettingsTab('ai');
-                setSettingsOpen(true);
-              }}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-semibold text-slate-200 bg-slate-800/90 border border-slate-700 rounded-xl"
-            >
-              <Settings className="w-3.5 h-3.5 text-slate-300" />
-              Settings
-            </button>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setMobileMenuOpen(false);
-              handlePrintSingle();
-            }}
-            className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-white accent-btn-primary rounded-xl"
-          >
-            <Printer className="w-3.5 h-3.5" />
-            Print / PDF
-          </button>
+            <div className="flex-1 p-5 space-y-5">
+              {/* Privacy Blur Quick Action */}
+              <div className="space-y-2">
+                <div className="text-[10.5px] hw-mono uppercase tracking-wider text-[#525866]">
+                  Staffroom Privacy
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPrivacyBlur((prev) => !prev);
+                    setMobileMenuOpen(false);
+                  }}
+                  aria-pressed={privacyBlur}
+                  className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                    privacyBlur
+                      ? 'accent-btn-primary text-white border-transparent'
+                      : 'bg-white border-[#141821]/14 text-[#141821]'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    {privacyBlur ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    <span>{privacyBlur ? 'Privacy Blur is ON' : '👁️ Privacy Blur'}</span>
+                  </span>
+                  <span className="text-[10px] hw-mono opacity-75">Alt+H</span>
+                </button>
+              </div>
+
+              {/* Accent Color Switcher */}
+              <div className="space-y-2.5 pt-4 border-t border-[#141821]/12">
+                <div className="text-[10.5px] hw-mono uppercase tracking-wider text-[#525866]">
+                  Accent Theme
+                </div>
+                <div className="grid grid-cols-6 gap-2 bg-white border border-[#141821]/14 rounded-xl p-2.5">
+                  {ACCENT_THEMES.map((preset) => {
+                    const isSelected = accentTheme === preset.id;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => {
+                          setAccentTheme(preset.id);
+                          showToast(`Accent theme: ${preset.label}`, 'neutral');
+                        }}
+                        aria-label={`${preset.label} accent color`}
+                        title={preset.label}
+                        style={{ backgroundColor: preset.primary }}
+                        className={`w-6 h-6 mx-auto rounded-full transition-all duration-200 cursor-pointer ${
+                          isSelected
+                            ? 'ring-2 ring-[#141821] ring-offset-2 ring-offset-white scale-110'
+                            : 'opacity-80 hover:opacity-100'
+                        }`}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Workspace Shortcuts */}
+              <div className="space-y-2 pt-4 border-t border-[#141821]/12">
+                <div className="text-[10.5px] hw-mono uppercase tracking-wider text-[#525866]">
+                  Teacher Desk &amp; Tools
+                </div>
+                <button
+                  type="button"
+                  onClick={() => scrollToStudio('papers', 'exam', 'setup')}
+                  className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-[#141821] bg-white border border-[#141821]/14 hover:bg-[#EFEAE0] cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <UserCheck className="w-4 h-4 accent-text" />
+                    <span>Saved Papers</span>
+                  </span>
+                  <span className="hw-mono text-[10.5px] text-[#525866] tabular-nums">
+                    {savedPapers.length}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scrollToStudio('questions', 'exam', 'setup')}
+                  className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-[#141821] bg-white border border-[#141821]/14 hover:bg-[#EFEAE0] cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Database className="w-4 h-4 accent-text" />
+                    <span>Question Bank</span>
+                  </span>
+                  <span className="hw-mono text-[10.5px] text-[#525866] tabular-nums">
+                    {savedQuestions.length}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setSettingsTab('ai');
+                    setSettingsOpen(true);
+                  }}
+                  className="w-full flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-[#141821] bg-white border border-[#141821]/14 hover:bg-[#EFEAE0] cursor-pointer"
+                >
+                  <Settings className="w-4 h-4 text-[#525866]" />
+                  <span>Settings &amp; Gemini API Key</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setSettingsTab('cloud');
+                    setSettingsOpen(true);
+                  }}
+                  className="w-full flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-[#141821] bg-white border border-[#141821]/14 hover:bg-[#EFEAE0] cursor-pointer"
+                >
+                  <Database className="w-4 h-4 text-[#525866]" />
+                  <span>Backup &amp; Cloud Sync</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleReplayStaffroomIntro}
+                  className="w-full flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-[#8A6321] bg-white border border-[#B8893A]/35 hover:bg-[#EFEAE0] cursor-pointer"
+                >
+                  <span>↑ Replay Staffroom Intro</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="p-5 pt-4 border-t border-[#141821]/12 bg-[#F1EEE8] space-y-2.5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setPrivacyModalOpen(true);
+                }}
+                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-[11px] font-semibold bg-emerald-50 border border-emerald-700/25 text-emerald-800 cursor-pointer"
+              >
+                <Lock className="w-3.5 h-3.5" />
+                <span>🔒 100% Private &amp; Local Guarantee</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  handlePrintSingle();
+                }}
+                className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-white accent-btn-primary rounded-xl cursor-pointer"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>Print / Save A4 PDF</span>
+              </button>
+            </div>
+          </aside>
         </div>
       )}
 
-      {/* Interactive Split-Screen Studio on Architectural Obsidian Canvas (#070A11) */}
+      {/* Interactive Split-Screen Studio on Warm Archival Bone-Paper Canvas (#F1EEE8) */}
       <section
         id="studio"
-        className="print-workspace relative z-10 pt-8 pb-16 px-4 sm:px-6 lg:px-8 text-slate-100"
+        className="print-workspace hw-bone-grain relative z-10 pt-6 lg:pt-8 pb-24 lg:pb-16 px-4 sm:px-6 lg:px-8 text-[#141821]"
       >
-        <div className="no-print max-w-[1600px] mx-auto mb-6 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+        <div className="no-print max-w-[1600px] mx-auto mb-4 lg:mb-6 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           <div className="space-y-1.5">
             <div className="mask-reveal-wrap">
               <div
                 key={`kicker-${workspaceMode}`}
                 className="mask-reveal-line flex items-center gap-2 text-xs font-medium accent-text"
               >
-                <span>Editorial Workspace</span>
-                <span aria-hidden="true" className="text-slate-600">·</span>
-                <span className="font-mono text-[11px] text-slate-400 tabular-nums">
+                <span className="hw-mono uppercase tracking-wider text-[11px]">Editorial Workspace</span>
+                <span aria-hidden="true" className="text-[#141821]/30">·</span>
+                <span className="hw-mono text-[11px] text-[#525866] tabular-nums">
                   {workspaceMode === 'exam'
                     ? `Class ${paper.header.classLevel} · ${paper.header.board}`
                     : workspaceMode === 'lesson'
@@ -1514,7 +1586,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
               <div className="mask-reveal-wrap">
                 <h2
                   key={`heading-${workspaceMode}`}
-                  className="mask-reveal-line font-editorial text-4xl sm:text-5xl font-normal tracking-tight text-slate-50 leading-none"
+                  className="mask-reveal-line font-editorial italic text-3xl sm:text-4xl lg:text-5xl font-normal tracking-tight text-[#141821] leading-none"
                 >
                   {workspaceMode === 'exam'
                     ? 'Exam Studio'
@@ -1524,50 +1596,52 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
                 </h2>
               </div>
 
-              <SpringPillTabs<WorkspaceMode>
-                ariaLabel="Workspace mode"
-                value={workspaceMode}
-                onChange={setWorkspaceMode}
-                className="rounded-full shadow-xs"
-                tabClassName="px-3.5 py-1.5 text-xs rounded-full"
-                items={[
-                  {
-                    id: 'exam',
-                    label: (
-                      <>
-                        <FileText className="w-3.5 h-3.5" />
-                        <span>Exam Studio</span>
-                      </>
-                    ),
-                  },
-                  {
-                    id: 'lesson',
-                    label: (
-                      <>
-                        <BookOpen className="w-3.5 h-3.5" />
-                        <span>Lesson Planner</span>
-                      </>
-                    ),
-                  },
-                  {
-                    id: 'daily_update',
-                    pillClassName: 'bg-[#059669] shadow-sm shadow-emerald-500/30',
-                    label: (
-                      <>
-                        <CalendarDays className="w-3.5 h-3.5" />
-                        <span>Daily Update</span>
-                      </>
-                    ),
-                  },
-                ]}
-              />
+              <div className="hidden lg:flex">
+                <SpringPillTabs<WorkspaceMode>
+                  ariaLabel="Workspace mode"
+                  value={workspaceMode}
+                  onChange={setWorkspaceMode}
+                  className="rounded-full shadow-xs"
+                  tabClassName="px-3.5 py-1.5 text-xs rounded-full"
+                  items={[
+                    {
+                      id: 'exam',
+                      label: (
+                        <>
+                          <FileText className="w-3.5 h-3.5" />
+                          <span>Exam Studio</span>
+                        </>
+                      ),
+                    },
+                    {
+                      id: 'lesson',
+                      label: (
+                        <>
+                          <BookOpen className="w-3.5 h-3.5" />
+                          <span>Lesson Planner</span>
+                        </>
+                      ),
+                    },
+                    {
+                      id: 'daily_update',
+                      pillClassName: 'bg-[#059669] shadow-sm shadow-emerald-700/20',
+                      label: (
+                        <>
+                          <CalendarDays className="w-3.5 h-3.5" />
+                          <span>Daily Update</span>
+                        </>
+                      ),
+                    },
+                  ]}
+                />
+              </div>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400">
+          <div className="hidden lg:flex flex-wrap items-center gap-2.5 text-xs text-[#525866]">
             {workspaceMode === 'exam' && confidentialMode && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-950/50 border border-amber-500/40 text-amber-200 font-semibold">
-                <ShieldAlert className="w-3.5 h-3.5 text-amber-400" />
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-700/25 text-amber-900 font-semibold">
+                <ShieldAlert className="w-3.5 h-3.5 text-amber-700" />
                 Confidential Zero-Save Active
               </span>
             )}
@@ -1576,7 +1650,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
               data-spotlight=""
               onClick={handleReplayStaffroomIntro}
               title="Replay the Staffroom Walk-In Intro"
-              className="spotlight-card inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[#D2A65A] hover:text-white shadow-xs transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer whitespace-nowrap"
+              className="spotlight-card inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[#8A6321] hover:text-[#141821] font-medium transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer whitespace-nowrap"
             >
               <span className="relative z-10">↑ Staffroom Intro</span>
             </button>
@@ -1587,7 +1661,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
                 setSettingsTab('ai');
                 setSettingsOpen(true);
               }}
-              className="spotlight-card inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-slate-300 hover:text-white shadow-xs transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
+              className="spotlight-card inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[#141821] hover:border-[#B8893A]/50 font-medium transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
             >
               <span className="relative z-10">AI Settings</span>
             </button>
@@ -1598,11 +1672,27 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
                 setSettingsTab('cloud');
                 setSettingsOpen(true);
               }}
-              className="spotlight-card inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-slate-300 hover:text-white shadow-xs transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
+              className="spotlight-card inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[#141821] hover:border-[#B8893A]/50 font-medium transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
             >
               <span className="relative z-10">Backup &amp; Cloud Sync</span>
             </button>
           </div>
+        </div>
+
+        {/* Sticky Mobile / Tablet Segmented Switcher: Setup & Inputs vs Live Preview & Export */}
+        <div className="lg:hidden sticky top-[64px] z-30 no-print -mx-4 sm:-mx-6 px-4 sm:px-6 py-2.5 mb-4 bg-[#F1EEE8]/95 backdrop-blur-xl border-y border-[#141821]/12">
+          <SpringPillTabs<'setup' | 'preview'>
+            ariaLabel="Mobile workspace view switcher"
+            value={mobilePane}
+            onChange={(pane) => switchMobilePane(pane)}
+            fullWidth
+            className="rounded-xl shadow-xs"
+            tabClassName="py-2 px-3 text-xs rounded-lg"
+            items={[
+              { id: 'setup', label: '⚙️ Setup & Inputs' },
+              { id: 'preview', label: '📄 Live Preview & Export' },
+            ]}
+          />
         </div>
 
         {workspaceMode === 'daily_update' ? (
@@ -1617,6 +1707,8 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
             onShowToast={showToast}
             privacyBlur={privacyBlur}
             onTogglePrivacyBlur={() => setPrivacyBlur((v) => !v)}
+            mobilePane={mobilePane}
+            onMobileSwitchToPreview={() => switchMobilePane('preview')}
           />
         ) : workspaceMode === 'lesson' ? (
           <LessonPlannerView
@@ -1635,9 +1727,11 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
             onShowToast={showToast}
             privacyBlur={privacyBlur}
             onTogglePrivacyBlur={() => setPrivacyBlur((v) => !v)}
+            mobilePane={mobilePane}
+            onMobileSwitchToPreview={() => switchMobilePane('preview')}
           />
         ) : (
-          <main className="print-workspace max-w-[1600px] mx-auto rounded-2xl overflow-hidden border border-white/[0.08] shadow-[0_25px_70px_-15px_rgba(0,0,0,0.75)] flex flex-col lg:flex-row bg-[#0D121F]/85 backdrop-blur-xl">
+          <main className="print-workspace max-w-[1600px] mx-auto rounded-2xl overflow-hidden border border-[#141821]/14 shadow-[0_18px_48px_-20px_rgba(20,24,33,0.18)] flex flex-col lg:flex-row bg-[#F7F4ED]">
             <TeacherStudio
               studioTab={studioTab}
               onStudioTabChange={setStudioTab}
@@ -1686,6 +1780,8 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
               confidentialMode={confidentialMode}
               onToggleConfidentialMode={handleToggleConfidentialMode}
               onOpenPrivacyModal={() => setPrivacyModalOpen(true)}
+              mobilePane={mobilePane}
+              onMobileSwitchToPreview={() => switchMobilePane('preview')}
             />
 
             <A4PaperPreview
@@ -1706,26 +1802,77 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
               isGenerating={aiGenerating}
               privacyBlur={privacyBlur}
               onTogglePrivacyBlur={() => setPrivacyBlur((v) => !v)}
+              mobilePane={mobilePane}
             />
           </main>
         )}
       </section>
 
-      {/* Quiet Obsidian Editorial Footer */}
-      <footer className="no-print relative z-10 border-t border-white/[0.08] bg-[#070A11]/90 py-8 px-5 sm:px-8 lg:px-12 mt-auto">
-        <div className="max-w-[1600px] mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-slate-400">
+      {/* Sticky Bottom Tab Bar for Mobile & Tablet (< 1024px) */}
+      <nav
+        aria-label="Primary mobile workspace tabs"
+        className="no-print lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[#F7F4ED]/96 backdrop-blur-xl border-t border-[#141821]/14 pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_24px_rgba(20,24,33,0.08)]"
+      >
+        <div className="grid grid-cols-3 gap-1 px-2 py-1.5 max-w-lg mx-auto">
+          <button
+            type="button"
+            onClick={() => scrollToStudio('builder', 'exam')}
+            aria-current={workspaceMode === 'exam' ? 'page' : undefined}
+            className={`flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 rounded-xl text-[11px] font-semibold transition-all duration-200 cursor-pointer ${
+              workspaceMode === 'exam'
+                ? 'accent-badge border shadow-xs'
+                : 'text-[#525866] hover:text-[#141821] hover:bg-[#141821]/[0.04]'
+            }`}
+          >
+            <span className="text-base leading-none" aria-hidden="true">📝</span>
+            <span>Exam</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => scrollToStudio('builder', 'lesson')}
+            aria-current={workspaceMode === 'lesson' ? 'page' : undefined}
+            className={`flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 rounded-xl text-[11px] font-semibold transition-all duration-200 cursor-pointer ${
+              workspaceMode === 'lesson'
+                ? 'accent-badge border shadow-xs'
+                : 'text-[#525866] hover:text-[#141821] hover:bg-[#141821]/[0.04]'
+            }`}
+          >
+            <span className="text-base leading-none" aria-hidden="true">📅</span>
+            <span>Planner</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => scrollToStudio('builder', 'daily_update')}
+            aria-current={workspaceMode === 'daily_update' ? 'page' : undefined}
+            className={`flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 rounded-xl text-[11px] font-semibold transition-all duration-200 cursor-pointer ${
+              workspaceMode === 'daily_update'
+                ? 'bg-emerald-50 text-emerald-800 border border-emerald-700/25 shadow-xs'
+                : 'text-[#525866] hover:text-[#141821] hover:bg-[#141821]/[0.04]'
+            }`}
+          >
+            <span className="text-base leading-none" aria-hidden="true">📊</span>
+            <span>Daily Update</span>
+          </button>
+        </div>
+      </nav>
+
+      {/* Quiet Warm Archival Footer */}
+      <footer className="no-print relative z-10 border-t border-[#141821]/12 bg-[#F1EEE8] py-8 px-5 sm:px-8 lg:px-12 mt-auto">
+        <div className="max-w-[1600px] mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-[#525866]">
           <div className="flex items-center gap-3">
-            <span className="font-display font-bold text-sm text-slate-100">PrashnPatra</span>
+            <span className="hw-display font-black text-sm tracking-wide text-[#141821]">PrashnPatra</span>
             <button
               type="button"
               onClick={() => setPrivacyModalOpen(true)}
-              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 hover:bg-emerald-500/20 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 border border-emerald-700/25 text-emerald-800 hover:bg-emerald-100/70 transition-colors cursor-pointer"
             >
               <Lock className="w-3 h-3" />
               <span>🔒 100% Private &amp; Local</span>
             </button>
           </div>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1 hw-mono text-[11px]">
             <span>BYOK Gemini 2.5 Flash</span>
             <span aria-hidden="true">·</span>
             <span>English, हिंदी &amp; मराठी</span>
@@ -1799,12 +1946,12 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
         <div
           role="status"
           aria-live="polite"
-          className={`no-print fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl text-xs font-semibold shadow-xl border animate-modal-in ${
+          className={`no-print fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-5 right-4 lg:right-5 z-50 px-4 py-2.5 rounded-xl text-xs font-semibold shadow-xl border animate-modal-in ${
             toast.tone === 'success'
-              ? 'bg-[#059669] text-white border-emerald-400/50'
+              ? 'bg-[#059669] text-white border-emerald-700/40'
               : toast.tone === 'error'
-                ? 'bg-red-600 text-white border-red-400/50'
-                : 'bg-slate-900 text-slate-100 border-indigo-500/30'
+                ? 'bg-[#BE123C] text-white border-rose-800/40'
+                : 'bg-[#141821] text-[#F1EEE8] border-[#B8893A]/45'
           }`}
         >
           {toast.msg}

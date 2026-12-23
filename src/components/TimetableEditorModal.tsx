@@ -62,7 +62,7 @@ export const TimetableEditorModal: React.FC<TimetableEditorModalProps> = ({
 
   return (
     <div
-      className="no-print fixed inset-0 z-50 bg-[#04060B]/80 backdrop-blur-md flex items-center justify-center p-4"
+      className="no-print fixed inset-0 z-50 bg-[#141821]/55 backdrop-blur-sm flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Timetable Editor"
@@ -70,21 +70,21 @@ export const TimetableEditorModal: React.FC<TimetableEditorModalProps> = ({
       <form
         onSubmit={handleSave}
         data-spotlight=""
-        className="spotlight-card w-full max-w-4xl max-h-[90vh] flex flex-col rounded-2xl shadow-[0_25px_70px_-15px_rgba(0,0,0,0.85)] overflow-hidden text-slate-100 animate-modal-in"
+        className="spotlight-card w-full max-w-4xl max-h-[90vh] flex flex-col rounded-2xl shadow-[0_24px_64px_-20px_rgba(20,24,33,0.34)] overflow-hidden text-[#141821] animate-modal-in"
       >
-        <div className="relative z-10 px-6 py-4 border-b border-white/[0.08] bg-[#070A11]/60 flex items-center justify-between gap-4">
+        <div className="relative z-10 px-6 py-4 border-b border-[#141821]/14 bg-[#EFEAE0] flex items-center justify-between gap-4">
           <div>
-            <h3 className="font-editorial text-2xl font-normal text-slate-50 leading-tight">
+            <h3 className="font-editorial text-2xl font-normal text-[#141821] leading-tight">
               Class VII ROSE Weekly Timetable Editor
             </h3>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-[#525866] mt-0.5">
               Update any lecture period across Monday–Saturday. Book tags like (TB/NB) or (RB) are stripped automatically.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/[0.06] cursor-pointer transition-colors"
+            className="p-2 rounded-xl text-[#525866] hover:text-[#141821] hover:bg-[#141821]/[0.05] cursor-pointer transition-colors"
             aria-label="Close timetable editor"
           >
             <X className="w-4 h-4" />
@@ -92,17 +92,17 @@ export const TimetableEditorModal: React.FC<TimetableEditorModalProps> = ({
         </div>
 
         <div className="relative z-10 flex-1 overflow-auto studio-scroll p-5">
-          <div className="overflow-x-auto rounded-xl border border-white/[0.08]">
+          <div className="overflow-x-auto rounded-xl border border-[#141821]/14">
             <table className="w-full border-collapse text-xs tabular-nums min-w-[680px]">
               <thead>
-                <tr className="bg-[#070A11]/80 text-slate-400">
-                  <th className="border-b border-r border-slate-800 px-3 py-2.5 text-left font-semibold">
+                <tr className="bg-[#F1EEE8] text-[#525866]">
+                  <th className="border-b border-r border-[#141821]/14 px-3 py-2.5 text-left font-semibold">
                     Day
                   </th>
                   {[1, 2, 3, 4, 5, 6, 7, 8].map((lec) => (
                     <th
                       key={lec}
-                      className="border-b border-r last:border-r-0 border-slate-800 px-2 py-2.5 text-center font-mono font-semibold"
+                      className="border-b border-r last:border-r-0 border-[#141821]/14 px-2 py-2.5 text-center font-mono font-semibold"
                     >
                       Lec {lec}
                     </th>
@@ -111,17 +111,17 @@ export const TimetableEditorModal: React.FC<TimetableEditorModalProps> = ({
               </thead>
               <tbody>
                 {TEACHING_DAYS.map((day) => (
-                  <tr key={day} className="hover:bg-slate-800/40 border-b last:border-b-0 border-slate-800">
-                    <td className="border-r border-slate-800 px-3 py-2 font-semibold text-indigo-400 whitespace-nowrap bg-slate-950/50">
+                  <tr key={day} className="hover:bg-[#E9E4D8]/40 border-b last:border-b-0 border-[#141821]/14">
+                    <td className="border-r border-[#141821]/14 px-3 py-2 font-semibold text-[#8A6321] whitespace-nowrap bg-[#F1EEE8]">
                       {DAY_DISPLAY_LABELS[day]}
                     </td>
                     {draft[day].map((subj, idx) => (
-                      <td key={idx} className="border-r last:border-r-0 border-slate-800 p-1">
+                      <td key={idx} className="border-r last:border-r-0 border-[#141821]/14 p-1">
                         <input
                           type="text"
                           value={subj}
                           onChange={(e) => updateCell(day, idx, e.target.value)}
-                          className="w-full px-2 py-1.5 text-center text-xs bg-slate-950 text-slate-100 border border-slate-800 rounded-lg focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-colors"
+                          className="w-full px-2 py-1.5 text-center text-xs bg-white text-[#141821] border border-[#141821]/14 rounded-lg focus:outline-none focus:border-[#B8893A] focus:ring-2 focus:ring-[#B8893A]/20 transition-colors"
                           aria-label={`${DAY_DISPLAY_LABELS[day]} Lecture ${idx + 1}`}
                         />
                       </td>
@@ -133,14 +133,14 @@ export const TimetableEditorModal: React.FC<TimetableEditorModalProps> = ({
           </div>
         </div>
 
-        <div className="px-6 py-4 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-slate-950/60">
+        <div className="px-6 py-4 border-t border-[#141821]/14 flex flex-wrap items-center justify-between gap-3 bg-[#EFEAE0]">
           <button
             type="button"
             onClick={() => {
               onResetDefault();
               onClose();
             }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-300 hover:text-white bg-slate-800 border border-slate-700 rounded-xl hover:border-slate-600 cursor-pointer transition-all active:scale-[0.98]"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#3B4252] hover:text-[#141821] bg-white border border-[#141821]/18 rounded-xl hover:border-[#141821]/22 cursor-pointer transition-all active:scale-[0.98]"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             Reset to Class VII ROSE Default
@@ -150,13 +150,13 @@ export const TimetableEditorModal: React.FC<TimetableEditorModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-xs font-semibold text-slate-400 hover:text-white cursor-pointer"
+              className="px-4 py-2 text-xs font-semibold text-[#525866] hover:text-[#141821] cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#4F46E5] hover:bg-indigo-500 shadow-lg shadow-indigo-500/25 rounded-xl cursor-pointer transition-all active:scale-[0.98]"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#B8893A] hover:bg-[#D2A65A] shadow-lg shadow-[#B8893A]/25 rounded-xl cursor-pointer transition-all active:scale-[0.98]"
             >
               <Save className="w-3.5 h-3.5" />
               Save Timetable

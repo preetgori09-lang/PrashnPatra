@@ -2,32 +2,32 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-display: "Plus Jakarta Sans", "Noto Sans Devanagari", system-ui, sans-serif;
+  --font-display: "Archivo", "Plus Jakarta Sans", "Noto Sans Devanagari", system-ui, sans-serif;
   --font-editorial: "Instrument Serif", "Source Serif 4", "Noto Serif Devanagari", Georgia, serif;
-  --font-sans: "Plus Jakarta Sans", "Noto Sans Devanagari", system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-sans: "Inter", "Plus Jakarta Sans", "Noto Sans Devanagari", system-ui, -apple-system, sans-serif;
+  --font-mono: "DM Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
   --font-serif-paper: "Source Serif 4", "Noto Serif Devanagari", Georgia, Cambria, serif;
-  --font-sans-paper: "Plus Jakarta Sans", "Noto Sans Devanagari", system-ui, sans-serif;
+  --font-sans-paper: "Inter", "Plus Jakarta Sans", "Noto Sans Devanagari", system-ui, sans-serif;
 }
 
 :root {
-  color-scheme: dark;
-  --bg-studio: #070A11;
-  --bg-card: rgba(13, 18, 31, 0.85);
-  --text-ink: #F1F5F9;
-  --text-muted: #94A3B8;
-  --accent-primary: #4F46E5;
-  --accent-hover: #6366F1;
-  --accent-light: #A5B4FC;
-  --accent-glow: rgba(79, 70, 229, 0.34);
-  --accent-glow-strong: rgba(129, 140, 248, 0.85);
-  --accent-soft: rgba(79, 70, 229, 0.16);
-  --accent-border: rgba(99, 102, 241, 0.42);
-  --accent-veil: rgba(79, 70, 229, 0.24);
+  color-scheme: light;
+  --bg-studio: #F1EEE8;
+  --bg-card: #F7F4ED;
+  --text-ink: #141821;
+  --text-muted: #525866;
+  --accent-primary: #B8893A;
+  --accent-hover: #D2A65A;
+  --accent-light: #8A6321;
+  --accent-glow: rgba(184, 137, 58, 0.28);
+  --accent-glow-strong: rgba(184, 137, 58, 0.65);
+  --accent-soft: rgba(184, 137, 58, 0.12);
+  --accent-border: rgba(184, 137, 58, 0.42);
+  --accent-veil: rgba(184, 137, 58, 0.16);
   --accent-indigo: var(--accent-primary);
-  --accent-cobalt: var(--accent-hover);
+  --accent-cobalt: #1F3FB0;
   --accent-emerald: #059669;
-  --border-hairline: rgba(255, 255, 255, 0.08);
+  --border-hairline: rgba(20, 24, 33, 0.14);
 }
 
 /* Dynamic Accent Color Utility Classes */
@@ -102,19 +102,18 @@ body {
   font-family: var(--font-sans-paper);
 }
 
-/* GetLayers / MotionSites Architectural Obsidian-Navy Glass Panel + Spotlight Border */
+/* Warm Archival Bone-Paper Panel + Subtle Ink Hairline & Brass Spotlight */
 .studio-card,
 .spotlight-card {
   position: relative;
-  background-color: rgba(13, 18, 31, 0.85);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background-color: #F7F4ED;
+  border: 1px solid rgba(20, 24, 33, 0.14);
   box-shadow:
-    0 12px 36px -10px rgba(0, 0, 0, 0.68),
-    inset 0 1px 0 rgba(255, 255, 255, 0.04);
-  transition: border-color 260ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1);
+    0 6px 20px -10px rgba(20, 24, 33, 0.12),
+    0 1px 0 rgba(255, 255, 255, 0.72) inset;
+  transition: border-color 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 240ms ease;
 }
 
 .studio-card::before,
@@ -129,7 +128,7 @@ body {
     transparent 74%
   );
   opacity: var(--spotlight-opacity, 0);
-  transition: opacity 260ms cubic-bezier(0.22, 1, 0.36, 1), background 300ms ease;
+  transition: opacity 240ms cubic-bezier(0.22, 1, 0.36, 1), background 300ms ease;
   pointer-events: none;
   z-index: 0;
 }
@@ -153,18 +152,18 @@ body {
   -webkit-mask-composite: xor;
   mask-composite: exclude;
   opacity: var(--spotlight-opacity, 0);
-  transition: opacity 260ms cubic-bezier(0.22, 1, 0.36, 1), background 300ms ease;
+  transition: opacity 240ms cubic-bezier(0.22, 1, 0.36, 1), background 300ms ease;
   pointer-events: none;
   z-index: 2;
 }
 
-/* Architectural Obsidian Paper Desk Stage */
+/* Warm Archival Drafting Paper Desk Stage */
 .desk-dot-grid {
-  background-color: #070A11;
+  background-color: #EAE5DA;
   background-image:
-    radial-gradient(ellipse 80% 55% at 50% 0%, var(--accent-soft), transparent 70%),
-    radial-gradient(rgba(148, 163, 184, 0.1) 1px, transparent 1px);
-  background-size: 100% 100%, 22px 22px;
+    radial-gradient(ellipse 80% 55% at 50% 0%, rgba(184, 137, 58, 0.08), transparent 72%),
+    radial-gradient(rgba(20, 24, 33, 0.12) 1px, transparent 1px);
+  background-size: 100% 100%, 20px 20px;
 }
 
 /* Subtle architectural corner crop marks around the physical A4 paper (hidden on print) */
@@ -177,7 +176,7 @@ body {
   width: 14px;
   height: 14px;
   pointer-events: none;
-  border-color: rgba(148, 163, 184, 0.32);
+  border-color: rgba(20, 24, 33, 0.28);
 }
 
 /* GPU-accelerated ambient Light Veils (transform & opacity only) */
@@ -294,9 +293,9 @@ body {
 .skeleton-shimmer {
   background: linear-gradient(
     90deg,
-    rgba(13, 18, 31, 0.75) 25%,
+    rgba(20, 24, 33, 0.06) 25%,
     var(--accent-soft) 50%,
-    rgba(13, 18, 31, 0.75) 75%
+    rgba(20, 24, 33, 0.06) 75%
   );
   background-size: 200% 100%;
   animation: shimmerSweep 1.35s ease-in-out infinite;
@@ -323,10 +322,8 @@ body {
 /* Bento card with subtle inner radial glow following mouse coordinates */
 .bento-card {
   position: relative;
-  background-color: rgba(13, 18, 31, 0.85);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background-color: #F7F4ED;
+  border: 1px solid rgba(20, 24, 33, 0.14);
   transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
     border-color 300ms cubic-bezier(0.22, 1, 0.36, 1),
     background-color 300ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -356,7 +353,7 @@ body {
   opacity: 1;
 }
 
-/* Authentic crisp white A4 exam sheet resting on the obsidian studio desk */
+/* Authentic crisp white A4 exam sheet resting on the warm archival drafting desk */
 .a4-sheet {
   width: 210mm;
   max-width: 100%;
@@ -364,9 +361,9 @@ body {
   background-color: #FFFFFF;
   color: #0F172A;
   box-shadow:
-    0 25px 70px -15px rgba(0, 0, 0, 0.75),
-    0 8px 24px -4px rgba(0, 0, 0, 0.52),
-    0 0 0 1px rgba(255, 255, 255, 0.08);
+    0 22px 48px -18px rgba(20, 24, 33, 0.24),
+    0 6px 16px -6px rgba(20, 24, 33, 0.14),
+    0 0 0 1px rgba(20, 24, 33, 0.10);
 }
 
 .a4-inner-border {
@@ -405,12 +402,12 @@ body {
 }
 
 .studio-scroll::-webkit-scrollbar-thumb {
-  background-color: rgba(148, 163, 184, 0.22);
+  background-color: rgba(20, 24, 33, 0.18);
   border-radius: 999px;
 }
 
 .studio-scroll::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(148, 163, 184, 0.38);
+  background-color: rgba(20, 24, 33, 0.32);
 }
 
 .devanagari-text {

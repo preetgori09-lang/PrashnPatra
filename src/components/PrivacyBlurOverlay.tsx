@@ -21,22 +21,22 @@ export const PrivacyBlurOverlay: React.FC<PrivacyBlurOverlayProps> = ({ active, 
         }
       }}
       aria-label="Screen Hidden for Student Privacy. Click or Press Alt+H to Resume"
-      className="no-print absolute inset-0 z-30 flex items-center justify-center p-6 bg-[#070A11]/60 backdrop-blur-md cursor-pointer animate-modal-in"
+      className="no-print absolute inset-0 z-30 flex items-center justify-center p-6 bg-[#F1EEE8]/75 backdrop-blur-md cursor-pointer animate-modal-in"
     >
       <div
         data-spotlight=""
-        className="spotlight-card max-w-md w-full rounded-2xl p-6 sm:p-7 text-center shadow-[0_25px_70px_-15px_rgba(0,0,0,0.85)] space-y-4"
+        className="spotlight-card max-w-md w-full rounded-2xl p-6 sm:p-7 text-center shadow-[0_24px_60px_-20px_rgba(20,24,33,0.28)] space-y-4"
       >
         <div className="relative z-10 mx-auto w-12 h-12 rounded-2xl accent-badge border flex items-center justify-center">
           <Lock className="w-5 h-5" />
         </div>
         <div className="relative z-10 space-y-1.5">
-          <h3 className="font-editorial text-2xl font-normal text-slate-50 leading-tight">
+          <h3 className="font-editorial italic text-2xl sm:text-3xl font-normal text-[#141821] leading-tight">
             🔒 Screen Hidden for Student Privacy
           </h3>
-          <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+          <p className="text-xs sm:text-sm text-[#525866] leading-relaxed">
             Click anywhere here or press{' '}
-            <kbd className="font-mono px-1.5 py-0.5 text-[11px] rounded bg-[#070A11] border border-white/[0.14] text-slate-100">
+            <kbd className="hw-mono px-1.5 py-0.5 text-[11px] rounded bg-white border border-[#141821]/20 text-[#141821]">
               Alt + H
             </kbd>{' '}
             to Resume

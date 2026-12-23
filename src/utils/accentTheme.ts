@@ -1,10 +1,10 @@
 export type AccentThemeId =
-  | 'indigo'
+  | 'brass'
+  | 'cobalt'
   | 'emerald'
   | 'rose'
-  | 'amber'
-  | 'cyan'
-  | 'violet';
+  | 'indigo'
+  | 'ink';
 
 export interface AccentThemePreset {
   id: AccentThemeId;
@@ -19,80 +19,80 @@ export interface AccentThemePreset {
   veil: string;
 }
 
-export const ACCENT_THEME_STORAGE_KEY = 'prashnapatra_accent_theme_v1';
+export const ACCENT_THEME_STORAGE_KEY = 'prashnapatra_accent_theme_v2';
 
 export const ACCENT_THEMES: AccentThemePreset[] = [
   {
-    id: 'indigo',
-    label: 'Royal Indigo',
-    primary: '#4F46E5',
-    hover: '#6366F1',
-    light: '#A5B4FC',
-    glow: 'rgba(79, 70, 229, 0.34)',
-    glowStrong: 'rgba(129, 140, 248, 0.85)',
-    soft: 'rgba(79, 70, 229, 0.16)',
-    border: 'rgba(99, 102, 241, 0.42)',
-    veil: 'rgba(79, 70, 229, 0.24)',
+    id: 'brass',
+    label: 'Warm Brass',
+    primary: '#B8893A',
+    hover: '#D2A65A',
+    light: '#8A6321',
+    glow: 'rgba(184, 137, 58, 0.28)',
+    glowStrong: 'rgba(184, 137, 58, 0.65)',
+    soft: 'rgba(184, 137, 58, 0.12)',
+    border: 'rgba(184, 137, 58, 0.42)',
+    veil: 'rgba(184, 137, 58, 0.16)',
+  },
+  {
+    id: 'cobalt',
+    label: 'Royal Cobalt',
+    primary: '#1F3FB0',
+    hover: '#2B51D4',
+    light: '#1B3696',
+    glow: 'rgba(31, 63, 176, 0.24)',
+    glowStrong: 'rgba(31, 63, 176, 0.58)',
+    soft: 'rgba(31, 63, 176, 0.10)',
+    border: 'rgba(31, 63, 176, 0.36)',
+    veil: 'rgba(31, 63, 176, 0.12)',
   },
   {
     id: 'emerald',
-    label: 'Emerald Mint',
-    primary: '#10B981',
-    hover: '#34D399',
-    light: '#6EE7B7',
-    glow: 'rgba(16, 185, 129, 0.34)',
-    glowStrong: 'rgba(52, 211, 153, 0.85)',
-    soft: 'rgba(16, 185, 129, 0.16)',
-    border: 'rgba(16, 185, 129, 0.42)',
-    veil: 'rgba(16, 185, 129, 0.22)',
+    label: 'Forest Emerald',
+    primary: '#059669',
+    hover: '#047857',
+    light: '#065F46',
+    glow: 'rgba(5, 150, 105, 0.24)',
+    glowStrong: 'rgba(5, 150, 105, 0.56)',
+    soft: 'rgba(5, 150, 105, 0.11)',
+    border: 'rgba(5, 150, 105, 0.36)',
+    veil: 'rgba(5, 150, 105, 0.12)',
   },
   {
     id: 'rose',
-    label: 'Rose Pink',
-    primary: '#F43F5E',
-    hover: '#FB7185',
-    light: '#FDA4AF',
-    glow: 'rgba(244, 63, 94, 0.34)',
-    glowStrong: 'rgba(251, 113, 133, 0.85)',
-    soft: 'rgba(244, 63, 94, 0.16)',
-    border: 'rgba(244, 63, 94, 0.42)',
-    veil: 'rgba(244, 63, 94, 0.22)',
+    label: 'Crimson Rose',
+    primary: '#BE123C',
+    hover: '#9F1239',
+    light: '#9F1239',
+    glow: 'rgba(190, 18, 60, 0.22)',
+    glowStrong: 'rgba(190, 18, 60, 0.52)',
+    soft: 'rgba(190, 18, 60, 0.10)',
+    border: 'rgba(190, 18, 60, 0.36)',
+    veil: 'rgba(190, 18, 60, 0.12)',
   },
   {
-    id: 'amber',
-    label: 'Amber Gold',
-    primary: '#F59E0B',
-    hover: '#FBBF24',
-    light: '#FDE68A',
-    glow: 'rgba(245, 158, 11, 0.34)',
-    glowStrong: 'rgba(251, 191, 36, 0.85)',
-    soft: 'rgba(245, 158, 11, 0.16)',
-    border: 'rgba(245, 158, 11, 0.42)',
-    veil: 'rgba(245, 158, 11, 0.2)',
+    id: 'indigo',
+    label: 'Academic Indigo',
+    primary: '#4338CA',
+    hover: '#4F46E5',
+    light: '#3730A3',
+    glow: 'rgba(67, 56, 202, 0.24)',
+    glowStrong: 'rgba(67, 56, 202, 0.56)',
+    soft: 'rgba(67, 56, 202, 0.10)',
+    border: 'rgba(67, 56, 202, 0.36)',
+    veil: 'rgba(67, 56, 202, 0.12)',
   },
   {
-    id: 'cyan',
-    label: 'Electric Cyan',
-    primary: '#06B6D4',
-    hover: '#22D3EE',
-    light: '#67E8F9',
-    glow: 'rgba(6, 182, 212, 0.34)',
-    glowStrong: 'rgba(34, 211, 238, 0.85)',
-    soft: 'rgba(6, 182, 212, 0.16)',
-    border: 'rgba(6, 182, 212, 0.42)',
-    veil: 'rgba(6, 182, 212, 0.22)',
-  },
-  {
-    id: 'violet',
-    label: 'Royal Violet',
-    primary: '#8B5CF6',
-    hover: '#A78BFA',
-    light: '#C4B5FD',
-    glow: 'rgba(139, 92, 246, 0.34)',
-    glowStrong: 'rgba(167, 139, 250, 0.85)',
-    soft: 'rgba(139, 92, 246, 0.16)',
-    border: 'rgba(139, 92, 246, 0.42)',
-    veil: 'rgba(139, 92, 246, 0.24)',
+    id: 'ink',
+    label: 'Charcoal Ink',
+    primary: '#141821',
+    hover: '#2B3242',
+    light: '#141821',
+    glow: 'rgba(20, 24, 33, 0.20)',
+    glowStrong: 'rgba(20, 24, 33, 0.45)',
+    soft: 'rgba(20, 24, 33, 0.08)',
+    border: 'rgba(20, 24, 33, 0.32)',
+    veil: 'rgba(20, 24, 33, 0.08)',
   },
 ];
 
@@ -105,7 +105,7 @@ export function loadSavedAccentTheme(): AccentThemeId {
   } catch {
     // Ignore storage access restrictions
   }
-  return 'indigo';
+  return 'brass';
 }
 
 export function saveAccentTheme(id: AccentThemeId): void {

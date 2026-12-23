@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { toBlob, toPng } from 'html-to-image';
 import {
   AlertCircle,
   Calendar,
@@ -59,6 +60,7 @@ import {
   GEMINI_KEY_SETUP_URL,
   isMissingGeminiKeyError,
 } from '../utils/geminiDirect';
+import { MobileAutoFitSheet } from './MobileAutoFitSheet';
 import { PrivacyBlurOverlay } from './PrivacyBlurOverlay';
 import { ReferenceSourceChips } from './ReferenceSourceChips';
 import { TimetableEditorModal } from './TimetableEditorModal';
@@ -71,6 +73,8 @@ interface DailyUpdateViewProps {
   onShowToast: (msg: string, tone?: 'neutral' | 'success' | 'error') => void;
   privacyBlur?: boolean;
   onTogglePrivacyBlur?: () => void;
+  mobilePane?: 'setup' | 'preview';
+  onMobileSwitchToPreview?: () => void;
 }
 
 type CellEditsMap = Record<string, string>;
@@ -135,6 +139,8 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
   onShowToast,
   privacyBlur = false,
   onTogglePrivacyBlur,
+  mobilePane = 'setup',
+  onMobileSwitchToPreview,
 }) => {
   const [selectedIsoDate, setSelectedIsoDate] = useState<string>(() => toIsoDateInput(new Date()));
   const [manualDayOverride, setManualDayOverride] = useState<WeekdayKey | null>(null);
@@ -150,6 +156,9 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
     Record<string, { topic?: string; classwork?: string; practiceWork?: string }>
   >({});
   const [exportingXlsx, setExportingXlsx] = useState(false);
+  const dailyTableExportRef = useRef<HTMLDivElement | null>(null);
+  const [exportingPng, setExportingPng] = useState(false);
+  const [copyingImage, setCopyingImage] = useState(false);
 
   // Multi-file Handwritten Page & Document Scan state
   const scanInputRef = useRef<HTMLInputElement | null>(null);
@@ -298,6 +307,234 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
     }
   };
 
+  const getScreenshotFilename = () => {
+    const safeClass = (classTitle.trim() || DEFAULT_CLASS_NAME)
+      .replace(/[^a-zA-Z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '');
+    const safeDate = dateFormatted.replace(/\//g, '-');
+    return `Daily_Update_${safeClass || 'Class'}_${safeDate}.png`;
+  };
+
+  const triggerBlobDownload = (blob: Blob, filename: string) => {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+  };
+
+  const triggerDataUrlDownload = (dataUrl: string, filename: string) => {
+    const link = document.createElement('a');
+    link.href = dataUrl;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const withCleanExportNode = async <T,>(
+    renderFn: (node: HTMLElement) => Promise<T>
+  ): Promise<T> => {
+    const target = dailyTableExportRef.current;
+    if (!target) {
+      throw new Error('Daily Update table is not ready yet.');
+    }
+
+    // Clear active focus/caret inside the live table so no edit cursor or focus ring shows
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && target.contains(active)) {
+      active.blur();
+    }
+
+    const liveInputs = Array.from(target.querySelectorAll('input'));
+    const exportWidth = Math.max(820, Math.ceil(target.scrollWidth));
+
+    // Build an offscreen clone with wrapped static text nodes (no mic icons, no borders/shadows, no clipping)
+    const offscreenHost = document.createElement('div');
+    offscreenHost.style.position = 'fixed';
+    offscreenHost.style.left = '-12000px';
+    offscreenHost.style.top = '0';
+    offscreenHost.style.width = `${exportWidth}px`;
+    offscreenHost.style.backgroundColor = '#ffffff';
+    offscreenHost.style.pointerEvents = 'none';
+    offscreenHost.style.zIndex = '-1';
+
+    const clone = target.cloneNode(true) as HTMLElement;
+    clone.removeAttribute('data-capturing-screenshot');
+    clone.classList.remove('sheet-scale-in', 'overflow-x-auto', 'rounded-xl', 'border');
+    clone.style.overflow = 'visible';
+    clone.style.boxShadow = 'none';
+    clone.style.border = 'none';
+    clone.style.borderRadius = '0px';
+    clone.style.backgroundColor = '#ffffff';
+    clone.style.padding = '16px';
+    clone.style.margin = '0';
+    clone.style.width = `${exportWidth}px`;
+    clone.style.maxWidth = 'none';
+    clone.style.animation = 'none';
+    clone.style.transform = 'none';
+    clone.style.opacity = '1';
+
+    // Omit interactive mic buttons and any no-print controls from the screenshot
+    clone.querySelectorAll('.no-print').forEach((el) => {
+      el.remove();
+    });
+
+    const clonedTable = clone.querySelector('table');
+    if (clonedTable instanceof HTMLTableElement) {
+      clonedTable.style.width = '100%';
+      clonedTable.style.minWidth = '0px';
+      clonedTable.style.tableLayout = 'fixed';
+      clonedTable.style.borderCollapse = 'collapse';
+      clonedTable.style.backgroundColor = '#ffffff';
+      clonedTable.style.fontFamily = 'Calibri, "Noto Serif Devanagari", Inter, Arial, sans-serif';
+    }
+
+    // Replace <input> controls with wrapped <div> nodes carrying live values so long entries never clip
+    const clonedInputs = Array.from(clone.querySelectorAll('input'));
+    clonedInputs.forEach((clonedInput, idx) => {
+      const liveInput = liveInputs[idx];
+      const value = liveInput ? liveInput.value : clonedInput.value;
+      const parentTd = clonedInput.closest('td');
+      const isHeaderCell = parentTd?.getAttribute('colspan') === '5';
+      const isSubjectCell =
+        clonedInput.getAttribute('aria-label')?.endsWith('Subject') ?? false;
+
+      const replacement = document.createElement('div');
+      replacement.textContent = value;
+      replacement.style.fontFamily = 'Calibri, "Noto Serif Devanagari", Inter, Arial, sans-serif';
+      replacement.style.fontSize =
+        parentTd?.style.fontSize || (isHeaderCell ? '15px' : isSubjectCell ? '13px' : '12.5px');
+      replacement.style.fontWeight = isHeaderCell
+        ? '700'
+        : isSubjectCell
+          ? '500'
+          : '400';
+      replacement.style.color = '#000000';
+      replacement.style.textAlign = isHeaderCell || isSubjectCell ? 'center' : 'left';
+      replacement.style.lineHeight = '1.35';
+      replacement.style.padding = isHeaderCell ? '2px 4px' : '5px 6px';
+      replacement.style.minHeight = isHeaderCell ? '22px' : '28px';
+      replacement.style.width = '100%';
+      replacement.style.boxSizing = 'border-box';
+      replacement.style.whiteSpace = 'pre-wrap';
+      replacement.style.wordBreak = 'break-word';
+      replacement.style.backgroundColor = 'transparent';
+      replacement.style.border = 'none';
+      replacement.style.outline = 'none';
+
+      clonedInput.replaceWith(replacement);
+    });
+
+    offscreenHost.appendChild(clone);
+    document.body.appendChild(offscreenHost);
+
+    // Wait one paint frame so the browser computes exact layout before SVG rasterization
+    await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+
+    try {
+      return await renderFn(clone);
+    } finally {
+      offscreenHost.remove();
+    }
+  };
+
+  const captureDailyTablePng = async (): Promise<string> =>
+    withCleanExportNode(async (node) => {
+      try {
+        return await toPng(node, {
+          pixelRatio: 3,
+          backgroundColor: '#ffffff',
+        });
+      } catch {
+        // Fallback if remote webfont CSS cannot be fetched for embedding
+        return await toPng(node, {
+          pixelRatio: 3,
+          backgroundColor: '#ffffff',
+          skipFonts: true,
+        });
+      }
+    });
+
+  const captureDailyTableBlob = async (): Promise<Blob> =>
+    withCleanExportNode(async (node) => {
+      let blob: Blob | null = null;
+      try {
+        blob = await toBlob(node, {
+          pixelRatio: 3,
+          backgroundColor: '#ffffff',
+        });
+      } catch {
+        blob = await toBlob(node, {
+          pixelRatio: 3,
+          backgroundColor: '#ffffff',
+          skipFonts: true,
+        });
+      }
+      if (!blob) {
+        throw new Error('Could not generate PNG image blob.');
+      }
+      return blob;
+    });
+
+  const handleDownloadScreenshotPng = async () => {
+    setExportingPng(true);
+    try {
+      const dataUrl = await captureDailyTablePng();
+      const filename = getScreenshotFilename();
+      triggerDataUrlDownload(dataUrl, filename);
+      onShowToast(`Saved ${filename}`, 'success');
+    } catch (err) {
+      onShowToast(
+        err instanceof Error ? `Screenshot failed: ${err.message}` : 'Failed to capture PNG screenshot.',
+        'error'
+      );
+    } finally {
+      setExportingPng(false);
+    }
+  };
+
+  const handleCopyScreenshotImage = async () => {
+    setCopyingImage(true);
+    try {
+      const blob = await captureDailyTableBlob();
+      const filename = getScreenshotFilename();
+
+      if (
+        typeof ClipboardItem !== 'undefined' &&
+        typeof navigator !== 'undefined' &&
+        navigator.clipboard &&
+        typeof navigator.clipboard.write === 'function'
+      ) {
+        try {
+          await navigator.clipboard.write([
+            new ClipboardItem({ 'image/png': blob }),
+          ]);
+          onShowToast('✅ Screenshot copied! Press Ctrl+V in WhatsApp to send.', 'success');
+          return;
+        } catch {
+          // Mobile/restricted browser fallback: download PNG instead
+        }
+      }
+
+      triggerBlobDownload(blob, filename);
+      onShowToast(
+        `Clipboard image copy unavailable on this browser — downloaded ${filename} instead.`,
+        'neutral'
+      );
+    } catch (err) {
+      onShowToast(
+        err instanceof Error ? `Could not copy image: ${err.message}` : 'Failed to capture screenshot image.',
+        'error'
+      );
+    } finally {
+      setCopyingImage(false);
+    }
+  };
+
   const handleSaveEditedTimetable = (next: WeeklyTimetable) => {
     setTimetable(next);
     saveTimetable(next);
@@ -416,6 +653,7 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
     setScanError(null);
     setScanSucceeded(false);
     setNeedsKeyBanner(false);
+    onMobileSwitchToPreview?.();
 
     const timetableRows = rows.map((r) => ({ lecture: r.lecture, subject: r.subject }));
     const merged = mergeReferenceSources(
@@ -553,19 +791,23 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
     Object.keys(contentEdits).length > 0 || Object.keys(subjectOverrides).length > 0;
 
   return (
-    <main className="print-workspace max-w-[1600px] mx-auto rounded-2xl overflow-hidden border border-white/[0.08] shadow-[0_25px_70px_-15px_rgba(0,0,0,0.75)] flex flex-col lg:flex-row bg-[#0D121F]/85 backdrop-blur-xl">
+    <main className="print-workspace max-w-[1600px] mx-auto rounded-2xl overflow-hidden border border-[#141821]/14 shadow-[0_18px_48px_-20px_rgba(20,24,33,0.18)] flex flex-col lg:flex-row bg-[#F7F4ED] backdrop-blur-xl">
       {/* Left Panel (38%): Daily Update Controls & Export Studio */}
-      <aside className="no-print w-full lg:w-[38%] lg:min-w-[360px] lg:max-w-[500px] bg-[#070A11]/60 border-b lg:border-b-0 lg:border-r border-white/[0.08] flex flex-col">
-        <div className="px-5 py-4 bg-[#0D121F]/80 backdrop-blur-xl border-b border-white/[0.08] flex items-center justify-between gap-3">
+      <aside
+        className={`no-print w-full lg:w-[38%] lg:min-w-[360px] lg:max-w-[500px] bg-[#EFEAE0] border-b lg:border-b-0 lg:border-r border-[#141821]/14 flex-col ${
+          mobilePane === 'preview' ? 'hidden lg:flex' : 'flex'
+        }`}
+      >
+        <div className="px-5 py-4 bg-[#F1EEE8] backdrop-blur-xl border-b border-[#141821]/14 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="w-7 h-7 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shrink-0">
-              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400" />
+            <span className="w-7 h-7 rounded-lg bg-emerald-50 border border-emerald-700/25 flex items-center justify-center shrink-0">
+              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700" />
             </span>
             <div className="min-w-0">
-              <div className="font-display text-sm font-bold text-slate-100 truncate leading-tight">
+              <div className="font-display text-sm font-bold text-[#141821] truncate leading-tight">
                 Daily Class Updates
               </div>
-              <div className="text-[10.5px] text-slate-400 truncate">
+              <div className="text-[10.5px] text-[#525866] truncate">
                 Timetable-linked Google Sheets maker
               </div>
             </div>
@@ -573,9 +815,9 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
           <button
             type="button"
             onClick={() => setEditorOpen(true)}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-semibold text-slate-100 bg-[#070A11]/85 border border-white/[0.08] rounded-xl hover:bg-white/[0.06] hover:border-indigo-400/50 hover:text-white transition-all duration-200 cursor-pointer whitespace-nowrap shrink-0 hover:-translate-y-0.5 active:scale-[0.98]"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-semibold text-[#141821] bg-white border border-[#141821]/14 rounded-xl hover:bg-[#141821]/[0.05] hover:border-[#B8893A]/55 hover:text-[#141821] transition-all duration-200 cursor-pointer whitespace-nowrap shrink-0 hover:-translate-y-0.5 active:scale-[0.98]"
           >
-            <Settings2 className="w-3.5 h-3.5 text-indigo-400" />
+            <Settings2 className="w-3.5 h-3.5 text-[#8A6321]" />
             Timetable
           </button>
         </div>
@@ -584,14 +826,14 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
           {/* Card 1: Date & Day Controls */}
           <div data-spotlight="" className="studio-card rounded-2xl p-4 space-y-3.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-100 flex items-center gap-1.5">
-                <Calendar className="w-3.5 h-3.5 text-indigo-400" />
+              <span className="text-xs font-semibold text-[#141821] flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5 text-[#8A6321]" />
                 Date &amp; Day Selection
               </span>
               <button
                 type="button"
                 onClick={handleResetToToday}
-                className="inline-flex items-center gap-1 text-[11px] text-indigo-400 hover:text-indigo-300 hover:underline font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1 text-[11px] text-[#8A6321] hover:text-[#8A6321] hover:underline font-semibold cursor-pointer"
               >
                 <RotateCcw className="w-3 h-3" />
                 Today
@@ -601,14 +843,14 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
             <div className="space-y-2.5">
               <div className="flex flex-col sm:flex-row sm:items-end gap-2">
                 <div className="flex-1 min-w-0">
-                  <label className="block text-[11px] font-semibold text-slate-400 mb-1">
-                    Date <span className="font-mono text-slate-200">({dateFormatted})</span>
+                  <label className="block text-[11px] font-semibold text-[#525866] mb-1">
+                    Date <span className="font-mono text-[#2E3440]">({dateFormatted})</span>
                   </label>
                   <input
                     type="date"
                     value={selectedIsoDate}
                     onChange={(e) => handleDateChange(e.target.value)}
-                    className="w-full px-2.5 py-2 text-xs font-mono bg-slate-950 text-slate-100 border border-slate-800 rounded-xl focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 tabular-nums [color-scheme:dark]"
+                    className="w-full px-2.5 py-2 text-xs font-mono bg-white text-[#141821] border border-[#141821]/14 rounded-xl focus:outline-none focus:border-[#B8893A] focus:ring-2 focus:ring-[#B8893A]/20 tabular-nums [color-scheme:light]"
                   />
                 </div>
 
@@ -671,23 +913,23 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
               )}
 
               <div>
-                <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+                <label className="block text-[11px] font-semibold text-[#525866] mb-1">
                   Day of Week
                 </label>
                 <select
                   value={activeDayKey}
                   onChange={(e) => setManualDayOverride(e.target.value as WeekdayKey)}
-                  className="w-full px-2.5 py-2 text-xs bg-slate-950 text-slate-100 border border-slate-800 rounded-xl focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 [color-scheme:dark]"
+                  className="w-full px-2.5 py-2 text-xs bg-white text-[#141821] border border-[#141821]/14 rounded-xl focus:outline-none focus:border-[#B8893A] focus:ring-2 focus:ring-[#B8893A]/20 [color-scheme:light]"
                 >
                   {ALL_WEEKDAYS.map((d) => (
-                    <option key={d} value={d} className="bg-slate-950 text-slate-100">
+                    <option key={d} value={d} className="bg-white text-[#141821]">
                       {DAY_DISPLAY_LABELS[d]}
                     </option>
                   ))}
                 </select>
               </div>
 
-              <div className="flex items-center justify-between gap-2 text-[11px] text-slate-300 bg-slate-950/80 border border-slate-800 rounded-xl px-2.5 py-1.5">
+              <div className="flex items-center justify-between gap-2 text-[11px] text-[#3B4252] bg-white border border-[#141821]/14 rounded-xl px-2.5 py-1.5">
                 <span>
                   {hasAiKeyConfigured
                     ? 'Gemini 2.5 Flash Vision · 🎤 Mic dictation active'
@@ -707,7 +949,7 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
 
             {/* Quick Mon–Sat Switcher */}
             <div>
-              <div className="text-[11px] font-semibold text-slate-400 mb-1.5">
+              <div className="text-[11px] font-semibold text-[#525866] mb-1.5">
                 Quick Jump (Mon–Sat)
               </div>
               <SpringPillTabs<string>
@@ -729,30 +971,30 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
           <div data-spotlight="" className="studio-card rounded-2xl p-4 space-y-3">
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+                <label className="block text-[11px] font-semibold text-[#525866] mb-1">
                   Class Header (Row 1)
                 </label>
                 <input
                   type="text"
                   value={classTitle}
                   onChange={(e) => setClassTitle(e.target.value)}
-                  className="w-full px-2.5 py-2 text-xs bg-[#070A11]/90 text-slate-100 border border-white/[0.08] rounded-xl focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+                  className="w-full px-2.5 py-2 text-xs bg-white text-[#141821] border border-[#141821]/14 rounded-xl focus:outline-none focus:border-[#B8893A] focus:ring-2 focus:ring-[#B8893A]/20"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+                <label className="block text-[11px] font-semibold text-[#525866] mb-1">
                   Sheet Title (Row 2)
                 </label>
                 <input
                   type="text"
                   value={sheetTitle}
                   onChange={(e) => setSheetTitle(e.target.value)}
-                  className="w-full px-2.5 py-2 text-xs bg-[#070A11]/90 text-slate-100 border border-white/[0.08] rounded-xl focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+                  className="w-full px-2.5 py-2 text-xs bg-white text-[#141821] border border-[#141821]/14 rounded-xl focus:outline-none focus:border-[#B8893A] focus:ring-2 focus:ring-[#B8893A]/20"
                 />
               </div>
             </div>
 
-            <p className="text-[11px] text-slate-400 leading-relaxed">
+            <p className="text-[11px] text-[#525866] leading-relaxed">
               Subjects auto-fill cleanly from your Class VII ROSE (2026–27) timetable (book tags stripped). TOPIC, CLASSWORK/ACTIVITIES, and PRACTICE WORK export strictly blank unless typed inline.
             </p>
           </div>
@@ -769,22 +1011,56 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
               {exportingXlsx ? 'Building Workbook…' : 'Download for Google Sheets (.xlsx)'}
             </button>
 
+            <div className="space-y-2">
+              <button
+                type="button"
+                disabled={exportingPng || copyingImage}
+                onClick={handleDownloadScreenshotPng}
+                className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-3 text-xs font-semibold text-[#141821] bg-white border border-[#141821]/18 hover:bg-[#E9E4D8] hover:border-[#B8893A]/65 rounded-xl transition-all duration-200 disabled:opacity-50 cursor-pointer active:scale-[0.98]"
+              >
+                {exportingPng ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#8A6321]" />
+                    Capturing PNG…
+                  </>
+                ) : (
+                  '📸 Download Screenshot (PNG)'
+                )}
+              </button>
+
+              <button
+                type="button"
+                disabled={copyingImage || exportingPng}
+                onClick={handleCopyScreenshotImage}
+                className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-3 text-xs font-semibold text-white accent-btn-primary rounded-xl transition-all duration-200 disabled:opacity-50 cursor-pointer active:scale-[0.98]"
+              >
+                {copyingImage ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    Copying Image…
+                  </>
+                ) : (
+                  '🖼️ Copy Image (Paste in WhatsApp)'
+                )}
+              </button>
+            </div>
+
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={handleCopyForGoogleSheets}
-                className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 text-xs font-semibold text-slate-100 bg-slate-800/80 border border-slate-700 hover:bg-slate-800 hover:border-emerald-500/40 rounded-xl transition-all cursor-pointer whitespace-nowrap shrink-0 active:scale-[0.98]"
+                className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 text-xs font-semibold text-[#141821] bg-white border border-[#141821]/18 hover:bg-[#E9E4D8] hover:border-emerald-700/30 rounded-xl transition-all cursor-pointer whitespace-nowrap shrink-0 active:scale-[0.98]"
               >
-                <Copy className="w-3.5 h-3.5 text-emerald-400" />
+                <Copy className="w-3.5 h-3.5 text-emerald-700" />
                 Copy Table
               </button>
 
               <button
                 type="button"
                 onClick={handleDownloadCsv}
-                className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 text-xs font-semibold text-slate-100 bg-slate-800/80 border border-slate-700 hover:bg-slate-800 hover:border-indigo-500/40 rounded-xl transition-all cursor-pointer whitespace-nowrap shrink-0 active:scale-[0.98]"
+                className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 text-xs font-semibold text-[#141821] bg-white border border-[#141821]/18 hover:bg-[#E9E4D8] hover:border-[#B8893A]/45 rounded-xl transition-all cursor-pointer whitespace-nowrap shrink-0 active:scale-[0.98]"
               >
-                <Download className="w-3.5 h-3.5 text-indigo-400" />
+                <Download className="w-3.5 h-3.5 text-[#8A6321]" />
                 Download .csv
               </button>
             </div>
@@ -793,7 +1069,7 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
               <button
                 type="button"
                 onClick={handleClearBlankColumns}
-                className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 text-xs font-medium text-slate-300 hover:text-white bg-slate-950 border border-slate-800 hover:border-slate-700 rounded-xl transition-colors cursor-pointer active:scale-[0.98]"
+                className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 text-xs font-medium text-[#3B4252] hover:text-[#141821] bg-white border border-[#141821]/14 hover:border-[#141821]/18 rounded-xl transition-colors cursor-pointer active:scale-[0.98]"
               >
                 <Eraser className="w-3.5 h-3.5" />
                 Reset Proxy &amp; Blank Columns (C–E)
@@ -804,7 +1080,11 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
       </aside>
 
       {/* Right Panel (62%): Live Spreadsheet-Style Preview */}
-      <section className="print-preview-pane relative flex-1 min-w-0 desk-dot-grid flex flex-col">
+      <section
+        className={`print-preview-pane relative flex-1 min-w-0 desk-dot-grid flex-col ${
+          mobilePane === 'setup' ? 'hidden lg:flex' : 'flex'
+        }`}
+      >
         <PrivacyBlurOverlay
           active={privacyBlur}
           onResume={() => onTogglePrivacyBlur?.()}
@@ -819,14 +1099,14 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
           <div className="no-print sticky top-3 z-20 w-full max-w-[920px] mb-5">
             <div
               data-spotlight=""
-              className="spotlight-card shadow-[0_14px_40px_rgba(0,0,0,0.7)] rounded-2xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2.5"
+              className="spotlight-card shadow-[0_10px_28px_-8px_rgba(20,24,33,0.16)] rounded-2xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2.5"
             >
-              <div className="relative z-10 flex items-center gap-2 text-xs text-slate-300 flex-wrap">
-                <span className="font-semibold text-slate-100">{classTitle}</span>
-                <span className="font-mono text-[10.5px] px-2 py-0.5 rounded-md bg-[#070A11]/85 border border-white/[0.08] text-slate-200 tabular-nums">
+              <div className="relative z-10 flex items-center gap-2 text-xs text-[#3B4252] flex-wrap">
+                <span className="font-semibold text-[#141821]">{classTitle}</span>
+                <span className="font-mono text-[10.5px] px-2 py-0.5 rounded-md bg-white border border-[#141821]/14 text-[#2E3440] tabular-nums">
                   {dateFormatted}
                 </span>
-                <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[11px] font-semibold">
+                <span className="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-700/25 text-emerald-800 text-[11px] font-semibold">
                   {dayDisplay}
                 </span>
               </div>
@@ -836,9 +1116,9 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
                   type="button"
                   onClick={handleCopyForGoogleSheets}
                   title="Copy styled table to paste directly into Google Sheets"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-100 bg-[#070A11]/85 border border-white/[0.08] rounded-xl hover:bg-white/[0.06] hover:border-emerald-400/50 transition-all duration-200 cursor-pointer whitespace-nowrap shrink-0 hover:-translate-y-0.5 active:scale-[0.98]"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#141821] bg-white border border-[#141821]/14 rounded-xl hover:bg-[#141821]/[0.05] hover:border-emerald-700/45 transition-all duration-200 cursor-pointer whitespace-nowrap shrink-0 hover:-translate-y-0.5 active:scale-[0.98]"
                 >
-                  <Copy className="w-3.5 h-3.5 text-emerald-400" />
+                  <Copy className="w-3.5 h-3.5 text-emerald-700" />
                   Copy for Sheets
                 </button>
 
@@ -855,6 +1135,36 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
 
                 <button
                   type="button"
+                  disabled={exportingPng || copyingImage}
+                  onClick={handleDownloadScreenshotPng}
+                  title="Download high-resolution PNG screenshot for WhatsApp"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#141821] bg-white border border-[#141821]/14 rounded-xl hover:bg-[#141821]/[0.05] hover:border-[#B8893A]/55 transition-all duration-200 disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0 hover:-translate-y-0.5 active:scale-[0.98]"
+                >
+                  {exportingPng ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#8A6321]" />
+                  ) : (
+                    <span aria-hidden="true">📸</span>
+                  )}
+                  PNG
+                </button>
+
+                <button
+                  type="button"
+                  disabled={copyingImage || exportingPng}
+                  onClick={handleCopyScreenshotImage}
+                  title="Copy screenshot image to clipboard for pasting into WhatsApp"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#141821] bg-white border border-[#141821]/14 rounded-xl hover:bg-[#141821]/[0.05] hover:border-emerald-700/45 transition-all duration-200 disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0 hover:-translate-y-0.5 active:scale-[0.98]"
+                >
+                  {copyingImage ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-700" />
+                  ) : (
+                    <span aria-hidden="true">🖼️</span>
+                  )}
+                  Copy Image
+                </button>
+
+                <button
+                  type="button"
                   onClick={() => window.print()}
                   title="Print Daily Update sheet"
                   className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white accent-btn-primary rounded-xl cursor-pointer whitespace-nowrap shrink-0 hover:-translate-y-0.5 active:scale-[0.98]"
@@ -867,19 +1177,19 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
           </div>
 
           {isSunday && (
-            <div className="no-print w-full max-w-[920px] mb-5 rounded-2xl bg-amber-950/40 border border-amber-500/30 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-lg">
+            <div className="no-print w-full max-w-[920px] mb-5 rounded-2xl bg-amber-50 border border-amber-700/25 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-lg">
               <div>
-                <div className="text-xs sm:text-sm font-semibold text-amber-200">
+                <div className="text-xs sm:text-sm font-semibold text-amber-900">
                   Sunday — Holiday (No Scheduled Lectures)
                 </div>
-                <p className="text-xs text-amber-300/85 mt-0.5">
+                <p className="text-xs text-amber-800 mt-0.5">
                   Switch the date picker above to Monday–Saturday, or jump straight to Monday below to prepare tomorrow&apos;s sheet.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => handleJumpToTeachingDay('MONDAY')}
-                className="px-3.5 py-1.5 text-xs font-semibold text-white bg-[#4F46E5] hover:bg-indigo-500 rounded-xl cursor-pointer whitespace-nowrap active:scale-[0.98]"
+                className="px-3.5 py-1.5 text-xs font-semibold text-white bg-[#B8893A] hover:bg-[#D2A65A] rounded-xl cursor-pointer whitespace-nowrap active:scale-[0.98]"
               >
                 Jump to Monday
               </button>
@@ -887,10 +1197,10 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
           )}
 
           {needsKeyBanner && !hasAiKeyConfigured && (
-            <div className="no-print w-full max-w-[920px] mb-5 rounded-2xl bg-indigo-950/50 border border-indigo-500/30 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-lg">
+            <div className="no-print w-full max-w-[920px] mb-5 rounded-2xl bg-[#EFEAE0] border border-[#B8893A]/35 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-lg">
               <div className="flex items-start gap-2.5 min-w-0 flex-1">
                 <KeyRound className="w-4 h-4 accent-text shrink-0 mt-0.5" />
-                <p className="text-xs sm:text-sm text-indigo-100 leading-relaxed">
+                <p className="text-xs sm:text-sm text-[#141821] leading-relaxed">
                   Add a free Gemini 2.5 Flash API key to auto-read uploaded register pages &amp; PDFs — or tap 🎤 Mic on any row below to dictate directly.
                 </p>
               </div>
@@ -899,7 +1209,7 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
                   href={GEMINI_KEY_SETUP_URL}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-indigo-200 hover:text-white bg-white/[0.06] border border-white/[0.1] rounded-xl whitespace-nowrap"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-[#2E3440] hover:text-[#141821] bg-[#EFEAE0] border border-[#141821]/14 rounded-xl whitespace-nowrap"
                 >
                   AI Studio
                   <ExternalLink className="w-3 h-3" />
@@ -915,7 +1225,7 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
                   type="button"
                   onClick={() => setNeedsKeyBanner(false)}
                   aria-label="Dismiss banner"
-                  className="p-1.5 text-indigo-300 hover:text-white rounded-lg cursor-pointer"
+                  className="p-1.5 text-[#8A6321] hover:text-[#141821] rounded-lg cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -924,9 +1234,9 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
           )}
 
           {listeningCellKey && (
-            <div className="no-print w-full max-w-[920px] mb-4 rounded-2xl bg-red-950/50 border border-red-500/30 px-4 py-2.5 flex items-center justify-between gap-3 shadow-lg">
-              <div className="flex items-center gap-2 text-xs text-red-200 font-medium">
-                <Mic className="w-3.5 h-3.5 text-red-400 animate-pulse" />
+            <div className="no-print w-full max-w-[920px] mb-4 rounded-2xl bg-rose-50 border border-rose-700/25 px-4 py-2.5 flex items-center justify-between gap-3 shadow-lg">
+              <div className="flex items-center gap-2 text-xs text-rose-900 font-medium">
+                <Mic className="w-3.5 h-3.5 text-rose-700 animate-pulse" />
                 <span>Listening… Speak clearly, then tap the red Mic button again or pause to finish.</span>
               </div>
               <button
@@ -955,10 +1265,10 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="text-xs font-semibold text-slate-100 truncate">
+                    <div className="text-xs font-semibold text-[#141821] truncate">
                       Attached Register Photos ({imageSources.length})
                     </div>
-                    <div className="text-[11px] text-slate-400 truncate">
+                    <div className="text-[11px] text-[#525866] truncate">
                       {uploadedSources.length} total source{uploadedSources.length === 1 ? '' : 's'} ready to merge
                     </div>
                   </div>
@@ -967,7 +1277,7 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
                       type="button"
                       onClick={() => setThumbnailExpanded((v) => !v)}
                       title={thumbnailExpanded ? 'Shrink preview' : 'Enlarge preview'}
-                      className="p-1.5 text-slate-300 hover:text-white bg-slate-800 border border-slate-700 rounded-lg cursor-pointer"
+                      className="p-1.5 text-[#3B4252] hover:text-[#141821] bg-white border border-[#141821]/18 rounded-lg cursor-pointer"
                     >
                       {thumbnailExpanded ? (
                         <Minimize2 className="w-3.5 h-3.5" />
@@ -979,7 +1289,7 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
                       type="button"
                       onClick={handleClearSources}
                       title="Clear all attached sources"
-                      className="p-1.5 text-slate-300 hover:text-white bg-slate-800 border border-slate-700 rounded-lg cursor-pointer"
+                      className="p-1.5 text-[#3B4252] hover:text-[#141821] bg-white border border-[#141821]/18 rounded-lg cursor-pointer"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -990,17 +1300,17 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
                   {imageSources.map((item, idx) => (
                     <div
                       key={item.source.id}
-                      className="rounded-xl overflow-hidden border border-slate-800 bg-slate-950"
+                      className="rounded-xl overflow-hidden border border-[#141821]/14 bg-white"
                     >
-                      <div className="px-2.5 py-1.5 flex items-center justify-between gap-2 border-b border-slate-800/80 bg-slate-900/70">
-                        <span className="text-[10.5px] font-medium text-slate-300 truncate">
+                      <div className="px-2.5 py-1.5 flex items-center justify-between gap-2 border-b border-[#141821]/12 bg-[#EFEAE0]">
+                        <span className="text-[10.5px] font-medium text-[#3B4252] truncate">
                           Page {idx + 1} · {item.source.name}
                         </span>
                         <button
                           type="button"
                           onClick={() => handleRemoveSource(item.source.id)}
                           aria-label={`Remove ${item.source.name}`}
-                          className="p-0.5 text-slate-400 hover:text-red-400 cursor-pointer shrink-0"
+                          className="p-0.5 text-[#525866] hover:text-rose-700 cursor-pointer shrink-0"
                         >
                           <X className="w-3 h-3" />
                         </button>
@@ -1017,7 +1327,7 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
                 </div>
 
                 {scanning && (
-                  <div className="space-y-2 text-xs text-indigo-300 bg-indigo-950/50 border border-indigo-500/30 rounded-xl px-3 py-2.5">
+                  <div className="space-y-2 text-xs text-[#8A6321] bg-[#EFEAE0] border border-[#B8893A]/35 rounded-xl px-3 py-2.5">
                     <div className="flex items-center gap-2 font-medium">
                       <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
                       <span>
@@ -1030,16 +1340,16 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
                 )}
 
                 {scanError && !scanning && (
-                  <div className="rounded-xl bg-red-950/50 border border-red-500/30 p-2.5 space-y-2">
-                    <div className="flex items-start gap-2 text-[11px] text-red-200">
-                      <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-red-400" />
+                  <div className="rounded-xl bg-rose-50 border border-rose-700/25 p-2.5 space-y-2">
+                    <div className="flex items-start gap-2 text-[11px] text-rose-900">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-rose-700" />
                       <span>{scanError}</span>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                       <button
                         type="button"
                         onClick={() => runHandwritingScan(uploadedSources)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium bg-slate-800 text-slate-100 border border-slate-700 rounded-lg hover:border-indigo-500 cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium bg-white text-[#141821] border border-[#141821]/18 rounded-lg hover:border-[#B8893A] cursor-pointer"
                       >
                         <RefreshCw className="w-3 h-3" />
                         Retry
@@ -1057,8 +1367,8 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
                 )}
 
                 {!scanning && !scanError && scanSucceeded && (
-                  <div className="rounded-xl bg-emerald-950/50 border border-emerald-500/30 px-3 py-2 text-[11px] text-emerald-200 flex items-start gap-2">
-                    <Sparkles className="w-3.5 h-3.5 shrink-0 mt-0.5 text-emerald-400" />
+                  <div className="rounded-xl bg-emerald-50 border border-emerald-700/25 px-3 py-2 text-[11px] text-emerald-900 flex items-start gap-2">
+                    <Sparkles className="w-3.5 h-3.5 shrink-0 mt-0.5 text-emerald-700" />
                     <span>
                       Merged {uploadedSources.length} source{uploadedSources.length === 1 ? '' : 's'} into {dayDisplay} Lectures 1–8. Click any cell or tap 🎤 Mic to refine.
                     </span>
@@ -1066,7 +1376,7 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
                 )}
 
                 {!scanning && !scanError && !scanSucceeded && !hasAiKeyConfigured && (
-                  <div className="rounded-xl bg-amber-950/40 border border-amber-500/30 px-3 py-2.5 space-y-2 text-[11px] text-amber-200">
+                  <div className="rounded-xl bg-amber-50 border border-amber-700/25 px-3 py-2.5 space-y-2 text-[11px] text-amber-900">
                     <p className="leading-relaxed">
                       Photos loaded! Add a free Gemini 2.5 Flash API key to extract all rows automatically, or tap 🎤 Mic inside any table cell.
                     </p>
@@ -1086,7 +1396,7 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
                     type="button"
                     disabled={scanning}
                     onClick={() => scanInputRef.current?.click()}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 px-2.5 text-[11px] font-medium text-slate-100 bg-slate-800 border border-slate-700 hover:bg-slate-700/80 rounded-xl cursor-pointer disabled:opacity-50"
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 px-2.5 text-[11px] font-medium text-[#141821] bg-white border border-[#141821]/18 hover:bg-[#E2DCD0] rounded-xl cursor-pointer disabled:opacity-50"
                   >
                     <Plus className="w-3 h-3" />
                     Add More
@@ -1095,7 +1405,7 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
                     type="button"
                     disabled={scanning}
                     onClick={() => runHandwritingScan(uploadedSources)}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 px-2.5 text-[11px] font-medium text-slate-100 bg-slate-800 border border-slate-700 hover:border-indigo-500/50 rounded-xl cursor-pointer disabled:opacity-50"
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 px-2.5 text-[11px] font-medium text-[#141821] bg-white border border-[#141821]/18 hover:border-[#B8893A]/55 rounded-xl cursor-pointer disabled:opacity-50"
                   >
                     <RefreshCw className="w-3 h-3" />
                     Re-scan All
@@ -1104,25 +1414,35 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
               </div>
             )}
 
-            {/* Crisp White Official Spreadsheet Card with Corner Crop Marks */}
-            <div className="a4-crop-frame w-full max-w-[920px] flex-1 min-w-0">
-              <span
-                aria-hidden="true"
-                className="no-print a4-crop-mark -top-2.5 -left-2.5 border-t-2 border-l-2 rounded-tl-[2px]"
-              />
-              <span
-                aria-hidden="true"
-                className="no-print a4-crop-mark -top-2.5 -right-2.5 border-t-2 border-r-2 rounded-tr-[2px]"
-              />
-              <span
-                aria-hidden="true"
-                className="no-print a4-crop-mark -bottom-2.5 -left-2.5 border-b-2 border-l-2 rounded-bl-[2px]"
-              />
-              <span
-                aria-hidden="true"
-                className="no-print a4-crop-mark -bottom-2.5 -right-2.5 border-b-2 border-r-2 rounded-br-[2px]"
-              />
-              <div className="sheet-scale-in w-full bg-white p-4 sm:p-6 rounded-xl border border-white/[0.1] shadow-[0_25px_70px_-15px_rgba(0,0,0,0.75)] overflow-x-auto">
+            {/* Crisp White Official Spreadsheet Card with Corner Crop Marks & Mobile Auto-Fit */}
+            <div className="w-full max-w-[920px] flex-1 min-w-0">
+              <MobileAutoFitSheet
+                naturalWidth={760}
+                minScale={0.42}
+                horizontalPadding={8}
+              >
+                <div className="a4-crop-frame w-full max-w-[920px]">
+                  <span
+                    aria-hidden="true"
+                    className="no-print a4-crop-mark -top-2.5 -left-2.5 border-t-2 border-l-2 rounded-tl-[2px]"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="no-print a4-crop-mark -top-2.5 -right-2.5 border-t-2 border-r-2 rounded-tr-[2px]"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="no-print a4-crop-mark -bottom-2.5 -left-2.5 border-b-2 border-l-2 rounded-bl-[2px]"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="no-print a4-crop-mark -bottom-2.5 -right-2.5 border-b-2 border-r-2 rounded-br-[2px]"
+                  />
+                  <div
+                    ref={dailyTableExportRef}
+                    data-daily-export-root="true"
+                    className="sheet-scale-in w-full bg-white p-4 sm:p-6 rounded-xl border border-[#141821]/14 shadow-[0_18px_48px_-20px_rgba(20,24,33,0.18)] overflow-x-auto"
+                  >
             <table
               className="w-full border-collapse min-w-[700px]"
               style={{
@@ -1328,7 +1648,7 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
                               className={`no-print w-6 h-6 shrink-0 inline-flex items-center justify-center rounded transition-colors cursor-pointer ${
                                 isListening
                                   ? 'bg-red-100 text-red-600 ring-1 ring-red-400'
-                                  : 'text-slate-400 hover:text-amber-700 hover:bg-amber-100/70'
+                                  : 'text-[#525866] hover:text-amber-700 hover:bg-amber-100/70'
                               }`}
                             >
                               {isListening ? (
@@ -1345,7 +1665,9 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
                 ))}
               </tbody>
             </table>
-            </div>
+                  </div>
+                </div>
+              </MobileAutoFitSheet>
             </div>
           </div>
         </div>

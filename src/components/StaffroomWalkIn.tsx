@@ -547,18 +547,28 @@ export const StaffroomWalkIn: React.FC<StaffroomWalkInProps> = ({
         style={{ height: '280vh' }}
       >
         <div className="sticky top-0 w-full h-[100dvh] overflow-hidden bg-[#0F141E]">
-          {/* Direct HTML5 Scroll-Scrubbed Video */}
+          {/* Direct HTML5 Scroll-Scrubbed Video (scaled 1.09 to cleanly crop bottom-right preview watermark) */}
           <video
             ref={videoRef}
             muted
             playsInline
             preload="auto"
             onLoadedMetadata={handleVideoLoadedMetadata}
-            className="w-full h-full object-cover"
+            className="w-full h-full object-cover scale-[1.09] origin-center will-change-transform"
             style={{ objectPosition: '50% 50%' }}
           >
             <source src="/assets/aistudio/staffroom-walk_51dd524e.mp4" type="video/mp4" />
           </video>
+
+          {/* Subtle bottom vignette to cleanly blend lower edge & frame staffroom table */}
+          <div
+            aria-hidden="true"
+            className="absolute inset-x-0 bottom-0 h-full pointer-events-none"
+            style={{
+              background:
+                'linear-gradient(to top, rgba(15, 20, 30, 0.65) 0%, transparent 18%)',
+            }}
+          />
 
           {/* Top gentle scrim so white nav stays legible across bright doorway highlights */}
           <div
@@ -951,17 +961,22 @@ export const StaffroomWalkIn: React.FC<StaffroomWalkInProps> = ({
           </div>
         </section>
 
-        {/* Smooth transition band into the Dark Midnight-Blue PrashnPatra Workspace */}
-        <div className="bg-gradient-to-b from-[#F1EEE8] via-[#262B35] to-[#070A11] py-12 px-5 text-center">
-          <button
-            type="button"
-            onClick={() => onLaunchStudio('exam')}
-            className="hw-display font-bold inline-flex items-center gap-2.5 px-7 py-3.5 bg-[#B8893A] hover:bg-[#D2A65A] text-[#0F141E] transition-colors cursor-pointer active:scale-[0.98]"
-            style={{ fontSize: 'max(12px, calc(13 * var(--u)))', letterSpacing: '0.08em' }}
-          >
-            <span>Enter PrashnPatra Workspace</span>
-            <ChevronDown className="w-4 h-4" />
-          </button>
+        {/* Seamless warm bone-paper transition directly into the PrashnPatra Workspace */}
+        <div className="max-w-[1380px] mx-auto px-5 sm:px-10 lg:px-14 pb-10">
+          <div className="border-t border-[#141821]/15 pt-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <span className="hw-mono text-xs text-[#5B6270] tracking-wider uppercase">
+              Ready to print · English, हिंदी &amp; मराठी
+            </span>
+            <button
+              type="button"
+              onClick={() => onLaunchStudio('exam')}
+              className="hw-display font-bold inline-flex items-center gap-2.5 px-7 py-3.5 bg-[#B8893A] hover:bg-[#D2A65A] text-white transition-colors cursor-pointer active:scale-[0.98]"
+              style={{ fontSize: 'max(12px, calc(13 * var(--u)))', letterSpacing: '0.08em' }}
+            >
+              <span>Enter PrashnPatra Workspace</span>
+              <ChevronDown className="w-4 h-4" />
+            </button>
+          </div>
         </div>
       </div>
     </div>

@@ -53,6 +53,7 @@ import {
 } from '../utils/geminiDirect';
 import { createStarterLessonPlan } from '../utils/lessonPlanGenerator';
 import { fetchReferenceFromUrl } from '../utils/webReferenceFetcher';
+import { MobileAutoFitSheet } from './MobileAutoFitSheet';
 import { PrivacyBlurOverlay } from './PrivacyBlurOverlay';
 import { ReferenceSourceChips } from './ReferenceSourceChips';
 
@@ -71,6 +72,8 @@ interface LessonPlannerViewProps {
   onShowToast: (msg: string, tone?: 'neutral' | 'success' | 'error') => void;
   privacyBlur?: boolean;
   onTogglePrivacyBlur?: () => void;
+  mobilePane?: 'setup' | 'preview';
+  onMobileSwitchToPreview?: () => void;
 }
 
 const ConceptMindMapSvg: React.FC<{
@@ -457,6 +460,8 @@ export const LessonPlannerView: React.FC<LessonPlannerViewProps> = ({
   onShowToast,
   privacyBlur = false,
   onTogglePrivacyBlur,
+  mobilePane = 'setup',
+  onMobileSwitchToPreview,
 }) => {
   const [schoolName, setSchoolName] = useState(initialSchoolName);
   const [board, setBoard] = useState<BoardType>(initialBoard);
@@ -691,6 +696,7 @@ export const LessonPlannerView: React.FC<LessonPlannerViewProps> = ({
     }
 
     setGeneratingAi(true);
+    onMobileSwitchToPreview?.();
     try {
       const subjectLabel = SUBJECT_LIST.find((s) => s.key === subject)?.label || subject;
       const { combinedText, attachments } = mergeReferenceSources(
@@ -879,19 +885,23 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
   const hasConfiguredKey = Boolean(aiSettings.apiKey.trim()) || hasServerGeminiKey;
 
   return (
-    <main className="print-workspace max-w-[1600px] mx-auto rounded-2xl overflow-hidden border border-white/[0.08] shadow-[0_25px_70px_-15px_rgba(0,0,0,0.75)] flex flex-col lg:flex-row bg-[#0D121F]/85 backdrop-blur-xl">
+    <main className="print-workspace max-w-[1600px] mx-auto rounded-2xl overflow-hidden border border-[#141821]/14 shadow-[0_18px_48px_-20px_rgba(20,24,33,0.18)] flex flex-col lg:flex-row bg-[#F7F4ED] backdrop-blur-xl">
       {/* Left Control Studio (38%) */}
-      <aside className="no-print w-full lg:w-[38%] lg:min-w-[370px] lg:max-w-[520px] bg-[#070A11]/60 border-b lg:border-b-0 lg:border-r border-white/[0.08] flex flex-col">
-        <div className="px-5 py-4 bg-[#0D121F]/80 backdrop-blur-xl border-b border-white/[0.08] flex items-center justify-between gap-3">
+      <aside
+        className={`no-print w-full lg:w-[38%] lg:min-w-[370px] lg:max-w-[520px] bg-[#EFEAE0] border-b lg:border-b-0 lg:border-r border-[#141821]/14 flex-col ${
+          mobilePane === 'preview' ? 'hidden lg:flex' : 'flex'
+        }`}
+      >
+        <div className="px-5 py-4 bg-[#F1EEE8] backdrop-blur-xl border-b border-[#141821]/14 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <span className="w-7 h-7 rounded-lg bg-indigo-500/15 border border-indigo-400/30 flex items-center justify-center shrink-0">
-              <BookOpen className="w-3.5 h-3.5 text-indigo-400" />
+            <span className="w-7 h-7 rounded-lg bg-[#B8893A]/12 border border-[#B8893A]/35 flex items-center justify-center shrink-0">
+              <BookOpen className="w-3.5 h-3.5 text-[#8A6321]" />
             </span>
             <div>
-              <h3 className="font-display text-sm font-bold text-slate-100 leading-tight">
+              <h3 className="font-display text-sm font-bold text-[#141821] leading-tight">
                 Lesson Plan Studio
               </h3>
-              <p className="text-[10.5px] text-slate-400">Visual mind map &amp; pacing sheets</p>
+              <p className="text-[10.5px] text-[#525866]">Visual mind map &amp; pacing sheets</p>
             </div>
           </div>
           <div className="flex items-center gap-1.5">
@@ -908,7 +918,7 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
               type="button"
               onClick={handleCreateNewPlan}
               title="Create a new lesson plan draft with a fresh ID"
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-slate-200 bg-slate-800 border border-slate-700 hover:bg-slate-700/80 rounded-lg cursor-pointer active:scale-[0.98]"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-[#2E3440] bg-white border border-[#141821]/18 hover:bg-[#E2DCD0] rounded-lg cursor-pointer active:scale-[0.98]"
             >
               <Plus className="w-3 h-3" />
               New
@@ -920,7 +930,7 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
           {/* Card 1: Chapter & Curriculum */}
           <div data-spotlight="" className="studio-card rounded-2xl p-4 space-y-3.5">
             <div>
-              <label className="block text-[11px] font-semibold text-slate-400 mb-1.5">
+              <label className="block text-[11px] font-semibold text-[#525866] mb-1.5">
                 Chapter / Unit Title
               </label>
               <input
@@ -928,15 +938,15 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
                 value={chapterTitle}
                 onChange={(e) => setChapterTitle(e.target.value)}
                 placeholder="e.g., Accounting for Partnership, Money & Banking"
-                className="w-full px-3 py-2 text-xs bg-[#070A11]/90 text-slate-100 placeholder:text-slate-500 border border-white/[0.08] rounded-xl focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all"
+                className="w-full px-3 py-2 text-xs bg-white text-[#141821] placeholder:text-[#8A919E] border border-[#141821]/14 rounded-xl focus:outline-none focus:border-[#B8893A] focus:ring-2 focus:ring-[#B8893A]/20 transition-all"
               />
               {(() => {
                 const curr = getCurriculumForSelection(board, classLevel, subject);
                 return (
                   <div className="mt-2 space-y-1.5">
-                    <div className="text-[10.5px] text-slate-400 truncate">
+                    <div className="text-[10.5px] text-[#525866] truncate">
                       Prescribed Book:{' '}
-                      <span className="font-medium text-slate-200">{curr.textbooks[0]}</span>
+                      <span className="font-medium text-[#2E3440]">{curr.textbooks[0]}</span>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                       {curr.chapters.slice(0, 3).map((ch) => (
@@ -946,8 +956,8 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
                           onClick={() => setChapterTitle(ch.title)}
                           className={`px-2.5 py-1 text-[10.5px] rounded-full border transition-all duration-200 cursor-pointer truncate max-w-[210px] active:scale-[0.98] ${
                             chapterTitle === ch.title
-                              ? 'bg-[#4F46E5] text-white border-indigo-500 font-medium shadow-sm shadow-indigo-500/25'
-                              : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-indigo-500/50 hover:text-indigo-300'
+                              ? 'bg-[#B8893A] text-white border-[#B8893A] font-medium shadow-sm shadow-[#B8893A]/25'
+                              : 'bg-white border-[#141821]/14 text-[#3B4252] hover:border-[#B8893A]/55 hover:text-[#8A6321]'
                           }`}
                           title={ch.title}
                         >
@@ -962,19 +972,19 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
 
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+                <label className="block text-[11px] font-semibold text-[#525866] mb-1">
                   Subject
                 </label>
                 <select
                   value={subject}
                   onChange={(e) => setSubject(e.target.value as SubjectKey)}
-                  className="w-full px-2.5 py-2 text-xs bg-slate-950 text-slate-100 border border-slate-800 rounded-xl focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 [color-scheme:dark]"
+                  className="w-full px-2.5 py-2 text-xs bg-white text-[#141821] border border-[#141821]/14 rounded-xl focus:outline-none focus:border-[#B8893A] focus:ring-2 focus:ring-[#B8893A]/20 [color-scheme:light]"
                 >
                   {getSubjectsForGradeAndStream(
                     classLevel,
                     classLevel >= 11 ? inferStreamForSubject(subject) : undefined
                   ).map((s) => (
-                    <option key={s.key} value={s.key} className="bg-slate-950 text-slate-100">
+                    <option key={s.key} value={s.key} className="bg-white text-[#141821]">
                       {s.label}
                     </option>
                   ))}
@@ -982,14 +992,14 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
                     classLevel,
                     classLevel >= 11 ? inferStreamForSubject(subject) : undefined
                   ).some((s) => s.key === subject) && (
-                    <option value={subject} className="bg-slate-950 text-slate-100">
+                    <option value={subject} className="bg-white text-[#141821]">
                       {SUBJECT_LIST.find((s) => s.key === subject)?.label || subject}
                     </option>
                   )}
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+                <label className="block text-[11px] font-semibold text-[#525866] mb-1">
                   Class
                 </label>
                 <select
@@ -1005,10 +1015,10 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
                       setSubject(valid[0].key);
                     }
                   }}
-                  className="w-full px-2.5 py-2 text-xs bg-slate-950 text-slate-100 border border-slate-800 rounded-xl focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 [color-scheme:dark]"
+                  className="w-full px-2.5 py-2 text-xs bg-white text-[#141821] border border-[#141821]/14 rounded-xl focus:outline-none focus:border-[#B8893A] focus:ring-2 focus:ring-[#B8893A]/20 [color-scheme:light]"
                 >
                   {Array.from({ length: 12 }, (_, i) => i + 1).map((lvl) => (
-                    <option key={lvl} value={lvl} className="bg-slate-950 text-slate-100">
+                    <option key={lvl} value={lvl} className="bg-white text-[#141821]">
                       Class {lvl}
                     </option>
                   ))}
@@ -1018,23 +1028,23 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
 
             <div className="grid grid-cols-3 gap-2">
               <div>
-                <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+                <label className="block text-[11px] font-semibold text-[#525866] mb-1">
                   Board
                 </label>
                 <select
                   value={board}
                   onChange={(e) => setBoard(e.target.value as BoardType)}
-                  className="w-full px-2 py-1.5 text-xs bg-slate-950 text-slate-100 border border-slate-800 rounded-xl focus:outline-none focus:border-indigo-500 [color-scheme:dark]"
+                  className="w-full px-2 py-1.5 text-xs bg-white text-[#141821] border border-[#141821]/14 rounded-xl focus:outline-none focus:border-[#B8893A] [color-scheme:light]"
                 >
                   {ALL_BOARDS.map((b) => (
-                    <option key={b.id} value={b.id} className="bg-slate-950 text-slate-100">
+                    <option key={b.id} value={b.id} className="bg-white text-[#141821]">
                       {b.label}
                     </option>
                   ))}
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+                <label className="block text-[11px] font-semibold text-[#525866] mb-1">
                   Periods
                 </label>
                 <input
@@ -1043,11 +1053,11 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
                   max={6}
                   value={periodCount}
                   onChange={(e) => setPeriodCount(Math.max(2, Math.min(6, Number(e.target.value) || 4)))}
-                  className="w-full px-2.5 py-1.5 text-xs font-mono bg-slate-950 text-slate-100 border border-slate-800 rounded-xl tabular-nums focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+                  className="w-full px-2.5 py-1.5 text-xs font-mono bg-white text-[#141821] border border-[#141821]/14 rounded-xl tabular-nums focus:outline-none focus:border-[#B8893A] focus:ring-2 focus:ring-[#B8893A]/20"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+                <label className="block text-[11px] font-semibold text-[#525866] mb-1">
                   Min / Period
                 </label>
                 <input
@@ -1058,32 +1068,32 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
                   onChange={(e) =>
                     setPeriodDuration(Math.max(25, Math.min(90, Number(e.target.value) || 40)))
                   }
-                  className="w-full px-2.5 py-1.5 text-xs font-mono bg-slate-950 text-slate-100 border border-slate-800 rounded-xl tabular-nums focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+                  className="w-full px-2.5 py-1.5 text-xs font-mono bg-white text-[#141821] border border-[#141821]/14 rounded-xl tabular-nums focus:outline-none focus:border-[#B8893A] focus:ring-2 focus:ring-[#B8893A]/20"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+                <label className="block text-[11px] font-semibold text-[#525866] mb-1">
                   School Name
                 </label>
                 <input
                   type="text"
                   value={schoolName}
                   onChange={(e) => setSchoolName(e.target.value)}
-                  className="w-full px-2.5 py-1.5 text-xs bg-slate-950 text-slate-100 border border-slate-800 rounded-xl focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+                  className="w-full px-2.5 py-1.5 text-xs bg-white text-[#141821] border border-[#141821]/14 rounded-xl focus:outline-none focus:border-[#B8893A] focus:ring-2 focus:ring-[#B8893A]/20"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+                <label className="block text-[11px] font-semibold text-[#525866] mb-1">
                   Teacher Name
                 </label>
                 <input
                   type="text"
                   value={teacherName}
                   onChange={(e) => setTeacherName(e.target.value)}
-                  className="w-full px-2.5 py-1.5 text-xs bg-slate-950 text-slate-100 border border-slate-800 rounded-xl focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+                  className="w-full px-2.5 py-1.5 text-xs bg-white text-[#141821] border border-[#141821]/14 rounded-xl focus:outline-none focus:border-[#B8893A] focus:ring-2 focus:ring-[#B8893A]/20"
                 />
               </div>
             </div>
@@ -1092,7 +1102,7 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
           {/* Card 2: Multi-Format File Upload + Multi-Link eBook Import */}
           <div data-spotlight="" className="studio-card rounded-2xl p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-slate-100">
+              <span className="text-xs font-semibold text-[#141821]">
                 Reference Notes / Chapters (Multi)
               </span>
               <label className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold accent-badge border rounded-lg hover:opacity-90 cursor-pointer transition-opacity whitespace-nowrap shrink-0">
@@ -1115,7 +1125,7 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
 
             <div className="flex items-center gap-1.5">
               <div className="relative flex-1">
-                <Globe className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Globe className="w-3.5 h-3.5 text-[#525866] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   inputMode="url"
@@ -1128,7 +1138,7 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
                     }
                   }}
                   placeholder="Paste eBook / Web Link (auto https://)"
-                  className="w-full pl-8 pr-2.5 py-1.5 text-xs bg-slate-950 text-slate-100 placeholder:text-slate-400 border border-slate-800 rounded-xl accent-focus"
+                  className="w-full pl-8 pr-2.5 py-1.5 text-xs bg-white text-[#141821] placeholder:text-[#525866] border border-[#141821]/14 rounded-xl accent-focus"
                 />
               </div>
               <button
@@ -1162,16 +1172,16 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
               value={referenceNotes}
               onChange={(e) => setReferenceNotes(e.target.value)}
               placeholder="Optional: Paste extra notes (merged with uploaded files & links above)…"
-              className="w-full px-3 py-2 text-xs bg-slate-950 text-slate-100 placeholder:text-slate-400 border border-slate-800 rounded-xl accent-focus"
+              className="w-full px-3 py-2 text-xs bg-white text-[#141821] placeholder:text-[#525866] border border-[#141821]/14 rounded-xl accent-focus"
             />
           </div>
 
           {/* Card 3: Actions */}
           <div data-spotlight="" className="studio-card rounded-2xl p-4 space-y-2.5">
             {!hasConfiguredKey && (
-              <div className="text-[11px] text-amber-100 bg-amber-950/40 border border-amber-500/35 rounded-xl px-3 py-2.5 space-y-1.5">
+              <div className="text-[11px] text-amber-900 bg-amber-50 border border-amber-500/35 rounded-xl px-3 py-2.5 space-y-1.5">
                 <div className="font-semibold flex items-center gap-1.5">
-                  <KeyRound className="w-3.5 h-3.5 text-amber-400" />
+                  <KeyRound className="w-3.5 h-3.5 text-amber-700" />
                   Get Free Gemini Key (1-Min Setup)
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
@@ -1186,7 +1196,7 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
                     href={GEMINI_KEY_SETUP_URL}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-amber-200 hover:text-white underline font-medium"
+                    className="inline-flex items-center gap-1 text-amber-900 hover:text-[#141821] underline font-medium"
                   >
                     Google AI Studio
                     <ExternalLink className="w-3 h-3" />
@@ -1210,7 +1220,7 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
             <button
               type="button"
               onClick={() => onGenerateExamFromLesson(plan)}
-              className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-semibold text-slate-100 bg-[#070A11]/85 border border-white/[0.08] hover:border-white/25 hover:text-white rounded-xl transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98]"
+              className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-semibold text-[#141821] bg-white border border-[#141821]/14 hover:border-[#B8893A]/55 hover:text-[#141821] rounded-xl transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98]"
             >
               <ArrowRightCircle className="w-4 h-4 accent-text" />
               Generate Exam / Worksheet from This Lesson
@@ -1221,13 +1231,13 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
           {savedPlans.length > 0 && (
             <div data-spotlight="" className="studio-card rounded-2xl p-4 space-y-2">
               <div className="flex items-center justify-between text-[11px]">
-                <span className="font-semibold text-slate-200">
+                <span className="font-semibold text-[#2E3440]">
                   Saved Lesson Plans ({savedPlans.length})
                 </span>
                 <button
                   type="button"
                   onClick={() => onOpenSettings('ai')}
-                  className="text-slate-400 hover:text-slate-200 cursor-pointer"
+                  className="text-[#525866] hover:text-[#2E3440] cursor-pointer"
                 >
                   Key Settings
                 </button>
@@ -1241,7 +1251,7 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
                       className={`flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border text-xs transition-colors ${
                         isActive
                           ? 'accent-badge font-semibold'
-                          : 'bg-slate-950/70 border-slate-800 text-slate-300 hover:border-slate-700'
+                          : 'bg-white border-[#141821]/14 text-[#3B4252] hover:border-[#141821]/18'
                       }`}
                     >
                       <button
@@ -1257,7 +1267,7 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
                       <button
                         type="button"
                         onClick={() => handleDeletePlan(lp.id)}
-                        className="p-1 text-slate-400 hover:text-red-400 rounded cursor-pointer shrink-0"
+                        className="p-1 text-[#525866] hover:text-rose-700 rounded cursor-pointer shrink-0"
                         title="Delete saved lesson plan"
                         aria-label={`Delete ${lp.chapterTitle}`}
                       >
@@ -1273,7 +1283,11 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
       </aside>
 
       {/* Right Multi-Page A4 Visual + Text Preview (62%) */}
-      <section className="print-preview-pane relative flex-1 min-w-0 desk-dot-grid flex flex-col">
+      <section
+        className={`print-preview-pane relative flex-1 min-w-0 desk-dot-grid flex-col ${
+          mobilePane === 'setup' ? 'hidden lg:flex' : 'flex'
+        }`}
+      >
         <PrivacyBlurOverlay
           active={privacyBlur}
           onResume={() => onTogglePrivacyBlur?.()}
@@ -1287,13 +1301,13 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
           <div className="no-print sticky top-3 z-20 w-full max-w-[920px] -mb-2">
             <div
               data-spotlight=""
-              className="spotlight-card shadow-[0_14px_40px_rgba(0,0,0,0.7)] rounded-2xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2.5"
+              className="spotlight-card shadow-[0_10px_28px_-8px_rgba(20,24,33,0.16)] rounded-2xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2.5"
             >
-              <div className="relative z-10 flex items-center gap-2 text-xs text-slate-300">
-                <span className="font-semibold text-slate-100">
+              <div className="relative z-10 flex items-center gap-2 text-xs text-[#3B4252]">
+                <span className="font-semibold text-[#141821]">
                   {plan.periods.length}-Period Visual Lesson Plan
                 </span>
-                <span className="font-mono text-[10.5px] px-2 py-0.5 rounded-md bg-[#070A11]/85 border border-white/[0.08] text-indigo-300 tabular-nums">
+                <span className="font-mono text-[10.5px] px-2 py-0.5 rounded-md bg-white border border-[#141821]/14 text-[#8A6321] tabular-nums">
                   {pages.length} A4 Pages
                 </span>
               </div>
@@ -1303,9 +1317,9 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
                   type="button"
                   onClick={() => onGenerateExamFromLesson(plan)}
                   title="Convert this lesson plan into an Exam Question Paper"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-100 bg-[#070A11]/85 border border-white/[0.08] rounded-xl hover:bg-white/[0.06] hover:border-indigo-400/50 transition-all duration-200 ease-out cursor-pointer whitespace-nowrap shrink-0 hover:-translate-y-0.5 active:scale-[0.98]"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#141821] bg-white border border-[#141821]/14 rounded-xl hover:bg-[#141821]/[0.05] hover:border-[#B8893A]/55 transition-all duration-200 ease-out cursor-pointer whitespace-nowrap shrink-0 hover:-translate-y-0.5 active:scale-[0.98]"
                 >
-                  <ArrowRightCircle className="w-3.5 h-3.5 text-indigo-400" />
+                  <ArrowRightCircle className="w-3.5 h-3.5 text-[#8A6321]" />
                   Create Exam
                 </button>
 
@@ -1334,11 +1348,17 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
           </div>
 
           {pages.map((page) => (
-            <div key={page.pageIndex} className="a4-crop-frame max-w-full">
-              <span
-                aria-hidden="true"
-                className="no-print a4-crop-mark -top-2.5 -left-2.5 border-t-2 border-l-2 rounded-tl-[2px]"
-              />
+            <MobileAutoFitSheet
+              key={page.pageIndex}
+              naturalWidth={794}
+              minScale={0.38}
+              horizontalPadding={12}
+            >
+              <div className="a4-crop-frame max-w-full">
+                <span
+                  aria-hidden="true"
+                  className="no-print a4-crop-mark -top-2.5 -left-2.5 border-t-2 border-l-2 rounded-tl-[2px]"
+                />
               <span
                 aria-hidden="true"
                 className="no-print a4-crop-mark -top-2.5 -right-2.5 border-t-2 border-r-2 rounded-tr-[2px]"
@@ -1576,7 +1596,8 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
                 </span>
               </footer>
               </article>
-            </div>
+              </div>
+            </MobileAutoFitSheet>
           ))}
         </div>
       </section>
