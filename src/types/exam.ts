@@ -108,6 +108,9 @@ export interface ExamQuestion {
   classLevel?: number;
   diagramSvg?: string;
   diagramCaption?: string;
+  chapter?: string;
+  examinerTip?: string;
+  repeatProbability?: 'High-Yield Board PYQ' | 'Common Student Trap';
 }
 
 export interface SectionBlueprint {
@@ -136,6 +139,8 @@ export interface ExamHeaderConfig {
   customInstructions: string; // Optional override
 }
 
+export type PaperStylePreset = 'classic_serif' | 'modern_sans' | 'official_double';
+
 export interface ExamPaperState {
   language: PaperLanguage;
   secondaryLanguage: SecondaryLanguage;
@@ -145,6 +150,12 @@ export interface ExamPaperState {
   chapterFocus?: string;
   selectedChapters?: string[];
   pyqMode?: boolean;
+  includeWritingLines?: boolean;
+  showPyqTagsOnStudent?: boolean;
+  includeHodMatrix?: boolean;
+  includeGlossaryBox?: boolean;
+  paperStylePreset?: PaperStylePreset;
+  schoolMotto?: string;
 }
 
 export type AIProvider = 'gemini' | 'openai';

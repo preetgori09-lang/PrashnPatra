@@ -27,6 +27,7 @@ export interface LessonPeriod {
   homework: string;
   diagramSvg?: string;
   diagramCaption?: string;
+  completed?: boolean;
 }
 
 export interface ConceptBranch {

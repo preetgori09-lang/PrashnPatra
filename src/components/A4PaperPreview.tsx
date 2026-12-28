@@ -37,6 +37,14 @@ import { calculateTotalMarks } from '../utils/paperGenerator';
 import type { PaperSetCode } from '../utils/paperSets';
 import { sanitizePlainText, sanitizeRichHtml } from '../utils/sanitizeHtml';
 import { DEFAULT_SCHOOL_BRANDING, type SchoolBranding } from '../utils/schoolBranding';
+import {
+  buildHodBlueprintMatrix,
+  getQuestionAnalyticsTag,
+} from '../utils/v3Tools';
+import {
+  buildBilingualGlossary,
+  type QuestionTransformAction,
+} from '../utils/practicalTools';
 import { DiagramPickerModal } from './DiagramPickerModal';
 import { MobileAutoFitSheet } from './MobileAutoFitSheet';
 import { PrivacyBlurOverlay } from './PrivacyBlurOverlay';
@@ -123,6 +131,18 @@ interface A4PaperPreviewProps {
   onShareQuizLink?: () => void;
   onExportChapterPack?: () => void;
   exportingChapterPack?: boolean;
+  onOpenGraderModal?: () => void;
+  onOpenVivaMode?: () => void;
+  onOpenProxyModal?: () => void;
+  onToggleHodMatrix?: (enabled: boolean) => void;
+  onToggleShowPyqOnStudent?: (enabled: boolean) => void;
+  onOpenOmrModal?: () => void;
+  onOpenRemedialModal?: () => void;
+  onOpenHodAuditModal?: () => void;
+  onOpenCheatSheetModal?: () => void;
+  onTransformQuestion?: (id: string, action: QuestionTransformAction) => Promise<void>;
+  onChangePaperStylePreset?: (preset: 'classic_serif' | 'modern_sans' | 'official_double') => void;
+  onChangeSchoolMotto?: (motto: string) => void;
 }
 
 interface EditableInlineProps {
@@ -198,10 +218,23 @@ export const A4PaperPreview: React.FC<A4PaperPreviewProps> = ({
   onShareQuizLink,
   onExportChapterPack,
   exportingChapterPack = false,
+  onOpenGraderModal,
+  onOpenVivaMode,
+  onOpenProxyModal,
+  onToggleHodMatrix,
+  onToggleShowPyqOnStudent,
+  onOpenOmrModal,
+  onOpenRemedialModal,
+  onOpenHodAuditModal,
+  onOpenCheatSheetModal,
+  onTransformQuestion,
+  onChangePaperStylePreset,
+  onChangeSchoolMotto,
 }) => {
   const [zoom, setZoom] = useState(100);
   const [copied, setCopied] = useState(false);
   const [diagramTargetQId, setDiagramTargetQId] = useState<string | null>(null);
+  const [transformingQId, setTransformingQId] = useState<string | null>(null);
 
   const { language, secondaryLanguage, header, questions } = paper;
   const primaryLocale = getPrimaryPaperLocale(language);
@@ -257,10 +290,17 @@ export const A4PaperPreview: React.FC<A4PaperPreviewProps> = ({
   const renderSheet = (isAnswerCopy: boolean, sheetKey: string, extraClass = '') => {
     let runningNumber = 0;
 
+    const stylePreset = paper.paperStylePreset || 'classic_serif';
+    const fontClass = stylePreset === 'modern_sans' ? 'paper-sans' : 'paper-serif';
+    const borderFrameClass =
+      stylePreset === 'official_double'
+        ? 'border-[3px] border-double border-[#1E293B] p-1'
+        : '';
+
     return (
       <article
         key={sheetKey}
-        className={`a4-sheet sheet-scale-in paper-serif relative ${isDevanagari ? 'devanagari-text' : ''} ${extraClass}`}
+        className={`a4-sheet sheet-scale-in ${fontClass} relative ${isDevanagari ? 'devanagari-text' : ''} ${extraClass}`}
       >
         {/* Subtle Print Diagonal Watermark Overlay (opacity: 0.06) */}
         {schoolBranding.watermarkEnabled && schoolBranding.watermarkText.trim() && (
@@ -277,14 +317,16 @@ export const A4PaperPreview: React.FC<A4PaperPreviewProps> = ({
           </div>
         )}
 
-        <div className="a4-content-pad relative z-10 p-8 sm:p-10 md:p-[14mm]">
+        <div className={`a4-content-pad relative z-10 p-8 sm:p-10 md:p-[14mm] ${borderFrameClass}`}>
           {/* Header Block */}
           <header
             className={`exam-header-block relative ${
-              header.showInnerBorder ? 'a4-inner-border mb-4' : 'border-b-2 border-[#1E293B] pb-3 mb-4'
+              header.showInnerBorder || stylePreset === 'official_double'
+                ? 'a4-inner-border mb-4'
+                : 'border-b-2 border-[#1E293B] pb-3 mb-4'
             }`}
           >
-            <div className={`relative ${header.showInnerBorder ? 'a4-inner-border-rule px-4 py-3.5' : ''}`}>
+            <div className={`relative ${header.showInnerBorder || stylePreset === 'official_double' ? 'a4-inner-border-rule px-4 py-3.5' : ''}`}>
               {/* Top-right SET A / SET B / SET C badge */}
               {generatedSetsActive && (
                 <div className="absolute right-2 top-2 border-2 border-[#1E293B] bg-white px-2.5 py-0.5 text-[11px] font-extrabold tracking-[0.12em] paper-sans text-[#1E293B]">
@@ -325,6 +367,11 @@ export const A4PaperPreview: React.FC<A4PaperPreviewProps> = ({
                       onSave={(next) => onHeaderChange({ schoolSubtitle: next })}
                       className="text-xs text-slate-600 inline-block px-1 mt-0.5"
                     />
+                  </div>
+                )}
+                {paper.schoolMotto && paper.schoolMotto.trim() && (
+                  <div className="text-[11px] italic font-medium text-slate-500 mt-0.5">
+                    &ldquo;{paper.schoolMotto.trim()}&rdquo;
                   </div>
                 )}
                 <div className="mt-1.5">
@@ -509,6 +556,58 @@ export const A4PaperPreview: React.FC<A4PaperPreviewProps> = ({
                           >
                             📐
                           </button>
+                          {onTransformQuestion && (
+                            <>
+                              <button
+                                type="button"
+                                disabled={transformingQId === q.id}
+                                onClick={async () => {
+                                  setTransformingQId(q.id);
+                                  try {
+                                    await onTransformQuestion(q.id, 'harder');
+                                  } finally {
+                                    setTransformingQId(null);
+                                  }
+                                }}
+                                className="px-1 py-0.5 text-[10px] font-semibold text-slate-600 hover:text-orange-700 hover:bg-orange-50 rounded disabled:opacity-40 cursor-pointer"
+                                title="Make Harder (HOTS)"
+                              >
+                                ⬆️
+                              </button>
+                              <button
+                                type="button"
+                                disabled={transformingQId === q.id}
+                                onClick={async () => {
+                                  setTransformingQId(q.id);
+                                  try {
+                                    await onTransformQuestion(q.id, 'easier');
+                                  } finally {
+                                    setTransformingQId(null);
+                                  }
+                                }}
+                                className="px-1 py-0.5 text-[10px] font-semibold text-slate-600 hover:text-emerald-700 hover:bg-emerald-50 rounded disabled:opacity-40 cursor-pointer"
+                                title="Make Easier"
+                              >
+                                ⬇️
+                              </button>
+                              <button
+                                type="button"
+                                disabled={transformingQId === q.id}
+                                onClick={async () => {
+                                  setTransformingQId(q.id);
+                                  try {
+                                    await onTransformQuestion(q.id, 'rephrase');
+                                  } finally {
+                                    setTransformingQId(null);
+                                  }
+                                }}
+                                className="px-1 py-0.5 text-[10px] font-semibold text-slate-600 hover:text-indigo-700 hover:bg-indigo-50 rounded disabled:opacity-40 cursor-pointer"
+                                title="Rephrase Question"
+                              >
+                                🔄
+                              </button>
+                            </>
+                          )}
                           <button
                             type="button"
                             onClick={() => onDeleteQuestion(q.id)}
@@ -627,6 +726,67 @@ export const A4PaperPreview: React.FC<A4PaperPreviewProps> = ({
                             </div>
                           )}
 
+                          {/* Optional PYQ / Trap Badge on Student Paper (Classes 9-12) */}
+                          {!isAnswerCopy &&
+                            paper.showPyqTagsOnStudent &&
+                            (() => {
+                              const analytics = getQuestionAnalyticsTag(
+                                q,
+                                header.classLevel,
+                                header.subject
+                              );
+                              if (!analytics) return null;
+                              return (
+                                <div className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-semibold paper-sans rounded border bg-amber-50 border-amber-300 text-amber-900">
+                                  <span>{analytics.kind === 'high_yield' ? '🔥' : '⚠️'}</span>
+                                  <span>{analytics.badgeLabel}</span>
+                                </div>
+                              );
+                            })()}
+
+                          {/* Junior Classes (1–5) Printable Writing Lines, Match Boxes & Drawing Frame */}
+                          {!isAnswerCopy &&
+                            paper.includeWritingLines &&
+                            (() => {
+                              const lower = q.text.toLowerCase();
+                              const isDraw = /\b(draw|sketch|colour|color|diagram|picture|label the)\b/.test(lower);
+                              const isMatch = /\b(match|column)\b/.test(lower);
+                              const lineCount = q.marks <= 2 ? 2 : 4;
+                              if (isDraw) {
+                                return (
+                                  <div className="mt-2.5 border border-dashed border-slate-500 rounded h-24 w-full bg-white flex items-start justify-end p-1.5">
+                                    <span className="text-[9.5px] paper-sans text-slate-400">
+                                      Drawing Box
+                                    </span>
+                                  </div>
+                                );
+                              }
+                              if (isMatch) {
+                                return (
+                                  <div className="mt-2 grid grid-cols-4 gap-2 max-w-[260px]">
+                                    {[1, 2, 3, 4].map((box) => (
+                                      <div
+                                        key={box}
+                                        className="border border-slate-400 rounded h-6 text-[10px] paper-sans text-slate-400 flex items-center justify-center"
+                                      >
+                                        {box}: ( )
+                                      </div>
+                                    ))}
+                                  </div>
+                                );
+                              }
+                              return (
+                                <div className="mt-2 space-y-3.5 pr-4">
+                                  {Array.from({ length: lineCount }).map((_, idx) => (
+                                    <div
+                                      key={idx}
+                                      className="border-b border-dotted border-slate-400 w-full h-1.5"
+                                    />
+                                  ))}
+                                </div>
+                              );
+                            })()}
+
                           {/* Answer Key & Marking Scheme (Teacher Copy) */}
                           {isAnswerCopy && (
                             <div className="exam-answer-card mt-2 px-3 py-2 bg-emerald-50/70 border border-emerald-200 rounded text-[12.5px] text-emerald-950">
@@ -699,6 +859,39 @@ export const A4PaperPreview: React.FC<A4PaperPreviewProps> = ({
                                   )}
                                 </div>
                               ) : null}
+
+                              {/* PYQ Repeat Probability & Student Trap Badge + Examiner Tip (Classes 9-12) */}
+                              {(() => {
+                                const analytics = getQuestionAnalyticsTag(
+                                  q,
+                                  header.classLevel,
+                                  header.subject
+                                );
+                                if (!analytics) return null;
+                                return (
+                                  <div
+                                    className={`mt-1.5 pt-1.5 border-t border-emerald-200/80 text-[11px] paper-sans flex flex-wrap items-center gap-2 ${
+                                      analytics.kind === 'high_yield'
+                                        ? 'text-orange-900'
+                                        : 'text-amber-950'
+                                    }`}
+                                  >
+                                    <span
+                                      className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold border ${
+                                        analytics.kind === 'high_yield'
+                                          ? 'bg-orange-100 border-orange-300 text-orange-900'
+                                          : 'bg-amber-100 border-amber-300 text-amber-900'
+                                      }`}
+                                    >
+                                      <span>{analytics.kind === 'high_yield' ? '🔥' : '⚠️'}</span>
+                                      <span>{analytics.badgeLabel}</span>
+                                    </span>
+                                    <span className="text-[11px] italic text-slate-700">
+                                      Examiner Tip: {analytics.examinerTip}
+                                    </span>
+                                  </div>
+                                );
+                              })()}
                             </div>
                           )}
                         </div>
@@ -759,6 +952,81 @@ export const A4PaperPreview: React.FC<A4PaperPreviewProps> = ({
               })}
             </div>
           )}
+
+          {/* Automatic CBSE / HOD Exam Blueprint Matrix (Teacher Answer Key Copy) */}
+          {isAnswerCopy && paper.includeHodMatrix && questions.length > 0 && (() => {
+            const matrix = buildHodBlueprintMatrix(paper);
+            return (
+              <section className="exam-hod-matrix mt-7 pt-4 border-t-2 border-slate-800">
+                <div className="flex items-baseline justify-between mb-2">
+                  <h4 className="text-[12.5px] font-bold paper-sans uppercase tracking-wider text-slate-900">
+                    📊 Exam Blueprint Weightage Matrix (HOD Audit Copy)
+                  </h4>
+                  <span className="text-[10.5px] paper-sans text-slate-600">
+                    Class {header.classLevel} · {subjectDisplay}
+                  </span>
+                </div>
+                <table className="w-full border-collapse border border-slate-800 text-[11px] paper-sans tabular-nums text-slate-900">
+                  <thead>
+                    <tr className="bg-slate-100">
+                      <th className="border border-slate-800 px-2 py-1.5 text-left">Chapter / Unit</th>
+                      <th className="border border-slate-800 px-2 py-1.5 text-center">1M MCQ / AR</th>
+                      <th className="border border-slate-800 px-2 py-1.5 text-center">2M / 3M SA</th>
+                      <th className="border border-slate-800 px-2 py-1.5 text-center">4M Case-Based</th>
+                      <th className="border border-slate-800 px-2 py-1.5 text-center">5M / 6M LA</th>
+                      <th className="border border-slate-800 px-2 py-1.5 text-center">Qs</th>
+                      <th className="border border-slate-800 px-2 py-1.5 text-right">Row Total</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {matrix.rows.map((r) => (
+                      <tr key={r.chapter}>
+                        <td className="border border-slate-700 px-2 py-1 font-medium">{r.chapter}</td>
+                        <td className="border border-slate-700 px-2 py-1 text-center">{r.mcqAr || '—'}</td>
+                        <td className="border border-slate-700 px-2 py-1 text-center">{r.sa || '—'}</td>
+                        <td className="border border-slate-700 px-2 py-1 text-center">{r.caseBased || '—'}</td>
+                        <td className="border border-slate-700 px-2 py-1 text-center">{r.la || '—'}</td>
+                        <td className="border border-slate-700 px-2 py-1 text-center">{r.questionCount}</td>
+                        <td className="border border-slate-700 px-2 py-1 text-right font-bold">{r.totalMarks} M</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr className="bg-slate-100 font-bold">
+                      <td className="border border-slate-800 px-2 py-1.5">Column Totals</td>
+                      <td className="border border-slate-800 px-2 py-1.5 text-center">{matrix.totals.mcqAr} M</td>
+                      <td className="border border-slate-800 px-2 py-1.5 text-center">{matrix.totals.sa} M</td>
+                      <td className="border border-slate-800 px-2 py-1.5 text-center">{matrix.totals.caseBased} M</td>
+                      <td className="border border-slate-800 px-2 py-1.5 text-center">{matrix.totals.la} M</td>
+                      <td className="border border-slate-800 px-2 py-1.5 text-center">{matrix.totals.questionCount}</td>
+                      <td className="border border-slate-800 px-2 py-1.5 text-right">{matrix.totals.grandTotal} M</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </section>
+            );
+          })()}
+
+          {/* Optional Bilingual Glossary Box (English → हिंदी / मराठी) */}
+          {paper.includeGlossaryBox && (() => {
+            const entries = buildBilingualGlossary(paper);
+            return (
+              <section className="exam-glossary-box mt-6 p-3 border border-slate-400 rounded bg-slate-50/70 text-[11px] paper-sans text-slate-800">
+                <div className="font-bold text-slate-900 mb-1.5 uppercase tracking-wide text-[10.5px]">
+                  Key Vocabulary / पारिभाषिक शब्द (English → हिंदी / मराठी)
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1">
+                  {entries.map((entry) => (
+                    <div key={entry.en} className="truncate">
+                      <strong>{entry.en}:</strong>{' '}
+                      <span className="devanagari-text">{entry.hi}</span> /{' '}
+                      <span className="devanagari-text">{entry.mr}</span>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            );
+          })()}
 
           {/* End of Paper Footer */}
           <footer className="exam-end-banner mt-8 pt-4 border-t border-slate-300 text-center text-[12px] font-semibold paper-sans text-slate-600 tracking-wide">
@@ -974,6 +1242,139 @@ export const A4PaperPreview: React.FC<A4PaperPreviewProps> = ({
                   </button>
                 )}
               </div>
+            </div>
+
+            {/* V3 Classroom Action Strip: Grader, Smartboard Viva, Proxy Mode & Answer Key Matrix */}
+            <div className="relative z-10 w-full pt-2 mt-1 border-t border-white/10 flex flex-wrap items-center justify-between gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {onOpenGraderModal && (
+                  <button
+                    type="button"
+                    onClick={onOpenGraderModal}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 bg-emerald-500/15 border border-emerald-400/30 rounded-xl hover:bg-emerald-500/20 transition-all cursor-pointer whitespace-nowrap"
+                  >
+                    <span>📝 Grade Answer Sheet</span>
+                  </button>
+                )}
+                {onOpenVivaMode && (
+                  <button
+                    type="button"
+                    onClick={onOpenVivaMode}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-indigo-200 bg-indigo-500/15 border border-indigo-400/30 rounded-xl hover:bg-indigo-500/20 transition-all cursor-pointer whitespace-nowrap"
+                  >
+                    <span>🎤 Viva / Smartboard Mode</span>
+                  </button>
+                )}
+                {onOpenProxyModal && (
+                  <button
+                    type="button"
+                    onClick={onOpenProxyModal}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-rose-200 bg-rose-500/15 border border-rose-400/30 rounded-xl hover:bg-rose-500/20 transition-all cursor-pointer whitespace-nowrap"
+                  >
+                    <span>🚨 Proxy Period Mode</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {previewTab === 'answerKey' && onToggleHodMatrix && (
+                  <button
+                    type="button"
+                    onClick={() => onToggleHodMatrix(!paper.includeHodMatrix)}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-xl border transition-all cursor-pointer whitespace-nowrap ${
+                      paper.includeHodMatrix
+                        ? 'bg-emerald-500/20 border-emerald-400/45 text-emerald-100'
+                        : 'bg-white/[0.06] border-white/12 text-zinc-300 hover:bg-white/[0.12]'
+                    }`}
+                  >
+                    <span>📊 {paper.includeHodMatrix ? 'HOD Matrix ON' : 'Include HOD Blueprint Matrix'}</span>
+                  </button>
+                )}
+                {header.classLevel >= 9 && onToggleShowPyqOnStudent && (
+                  <button
+                    type="button"
+                    onClick={() => onToggleShowPyqOnStudent(!paper.showPyqTagsOnStudent)}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-xl border transition-all cursor-pointer whitespace-nowrap ${
+                      paper.showPyqTagsOnStudent
+                        ? 'bg-orange-500/20 border-orange-400/45 text-orange-100'
+                        : 'bg-white/[0.06] border-white/12 text-zinc-300 hover:bg-white/[0.12]'
+                    }`}
+                  >
+                    <span>🔥 {paper.showPyqTagsOnStudent ? 'PYQ Tags on Sheet' : 'Show PYQ Tags'}</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Practical School Utilities & Paper Style Strip */}
+            <div className="relative z-10 w-full pt-2 mt-1 border-t border-white/10 flex flex-wrap items-center justify-between gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {onOpenOmrModal &&
+                  questions.some((q) => q.kind === 'mcq' || (q.options && q.options.length > 0)) && (
+                    <button
+                      type="button"
+                      onClick={onOpenOmrModal}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-zinc-100 bg-white/[0.07] border border-white/15 rounded-xl hover:bg-white/[0.14] cursor-pointer whitespace-nowrap"
+                    >
+                      <span>🔘 Print OMR Sheet</span>
+                    </button>
+                  )}
+                {onOpenRemedialModal && (
+                  <button
+                    type="button"
+                    onClick={onOpenRemedialModal}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 bg-emerald-500/12 border border-emerald-400/30 rounded-xl hover:bg-emerald-500/20 cursor-pointer whitespace-nowrap"
+                  >
+                    <span>🌱 Remedial Booster</span>
+                  </button>
+                )}
+                {onOpenHodAuditModal && (
+                  <button
+                    type="button"
+                    onClick={onOpenHodAuditModal}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-sky-200 bg-sky-500/12 border border-sky-400/30 rounded-xl hover:bg-sky-500/20 cursor-pointer whitespace-nowrap"
+                  >
+                    <span>🔍 HOD Pre-Check</span>
+                  </button>
+                )}
+                {onOpenCheatSheetModal && (
+                  <button
+                    type="button"
+                    onClick={onOpenCheatSheetModal}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-amber-200 bg-amber-500/12 border border-amber-400/30 rounded-xl hover:bg-amber-500/20 cursor-pointer whitespace-nowrap"
+                  >
+                    <span>⚡ 1-Page Revision Sheet</span>
+                  </button>
+                )}
+              </div>
+
+              {onChangePaperStylePreset && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <select
+                    value={paper.paperStylePreset || 'classic_serif'}
+                    onChange={(e) =>
+                      onChangePaperStylePreset(
+                        e.target.value as 'classic_serif' | 'modern_sans' | 'official_double'
+                      )
+                    }
+                    aria-label="Paper typography and border preset"
+                    className="px-2 py-1 text-[10.5px] font-semibold bg-[#0B0C10]/90 text-zinc-200 border border-white/12 rounded-lg [color-scheme:dark]"
+                  >
+                    <option value="classic_serif" className="bg-[#0B0C10]">Classic Board Serif</option>
+                    <option value="modern_sans" className="bg-[#0B0C10]">Modern Clean Sans</option>
+                    <option value="official_double" className="bg-[#0B0C10]">Double-Border Frame</option>
+                  </select>
+                  {onChangeSchoolMotto && (
+                    <input
+                      type="text"
+                      value={paper.schoolMotto || ''}
+                      onChange={(e) => onChangeSchoolMotto(e.target.value)}
+                      placeholder="School Motto (optional)"
+                      className="w-36 px-2 py-1 text-[10.5px] bg-[#0B0C10]/90 text-zinc-200 placeholder:text-zinc-500 border border-white/12 rounded-lg"
+                    />
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </div>

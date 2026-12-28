@@ -390,11 +390,12 @@ const PeriodCard: React.FC<{
   period: LessonPeriod;
   onOpenDiagramPicker: (periodNumber: number) => void;
   onRemoveDiagram: (periodNumber: number) => void;
-}> = ({ period, onOpenDiagramPicker, onRemoveDiagram }) => (
+  onToggleComplete: (periodNumber: number) => void;
+}> = ({ period, onOpenDiagramPicker, onRemoveDiagram, onToggleComplete }) => (
   <div
     className="lesson-period-card rounded-lg p-3.5 mb-3.5"
     style={{
-      border: '1px solid #cbd5e1',
+      border: period.completed ? '1.5px solid #059669' : '1px solid #cbd5e1',
       backgroundColor: '#ffffff',
       breakInside: 'avoid',
       pageBreakInside: 'avoid',
@@ -407,7 +408,10 @@ const PeriodCard: React.FC<{
       <div className="flex items-center gap-2">
         <span
           className="px-2 py-0.5 rounded text-[10.5px] font-bold tabular-nums"
-          style={{ backgroundColor: '#1e293b', color: '#ffffff' }}
+          style={{
+            backgroundColor: period.completed ? '#059669' : '#1e293b',
+            color: '#ffffff',
+          }}
         >
           Period {period.periodNumber}
         </span>
@@ -419,6 +423,15 @@ const PeriodCard: React.FC<{
         <span className="text-[11px] font-medium tabular-nums" style={{ color: '#475569' }}>
           {period.durationMinutes} min · {period.method}
         </span>
+        <label className="no-print inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold border border-emerald-500/40 bg-emerald-50 text-emerald-900 cursor-pointer select-none">
+          <input
+            type="checkbox"
+            checked={Boolean(period.completed)}
+            onChange={() => onToggleComplete(period.periodNumber)}
+            className="w-3 h-3 accent-emerald-600"
+          />
+          {period.completed ? 'Completed' : 'Pending'}
+        </label>
         <button
           type="button"
           onClick={() => onOpenDiagramPicker(period.periodNumber)}
@@ -980,38 +993,63 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
           mobilePane === 'preview' ? 'hidden lg:flex' : 'flex'
         }`}
       >
-        <div className="px-5 py-4 bg-[#050507] backdrop-blur-xl border-b border-white/10 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <span className="w-7 h-7 rounded-lg bg-[#B8893A]/12 border border-[#B8893A]/35 flex items-center justify-center shrink-0">
-              <BookOpen className="w-3.5 h-3.5 text-[var(--accent-light)]" />
-            </span>
-            <div>
-              <h3 className="font-display text-sm font-bold text-zinc-100 leading-tight">
-                Lesson Plan Studio
-              </h3>
-              <p className="text-[10.5px] text-zinc-400">Visual mind map &amp; pacing sheets</p>
+        <div className="px-5 py-4 bg-[#050507] backdrop-blur-xl border-b border-white/10 space-y-2.5">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <span className="w-7 h-7 rounded-lg bg-[#B8893A]/12 border border-[#B8893A]/35 flex items-center justify-center shrink-0">
+                <BookOpen className="w-3.5 h-3.5 text-[var(--accent-light)]" />
+              </span>
+              <div>
+                <h3 className="font-display text-sm font-bold text-zinc-100 leading-tight">
+                  Lesson Plan Studio
+                </h3>
+                <p className="text-[10.5px] text-zinc-400">Visual mind map &amp; pacing sheets</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handleSaveCurrentPlan}
+                title="Save this lesson plan locally in IndexedDB"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold accent-btn-primary rounded-lg cursor-pointer active:scale-[0.98]"
+              >
+                <Save className="w-3 h-3" />
+                Save
+              </button>
+              <button
+                type="button"
+                onClick={handleCreateNewPlan}
+                title="Create a new lesson plan draft with a fresh ID"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-zinc-300 bg-white/[0.06] border border-white/12 hover:bg-white/[0.12] rounded-lg cursor-pointer active:scale-[0.98]"
+              >
+                <Plus className="w-3 h-3" />
+                New
+              </button>
             </div>
           </div>
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={handleSaveCurrentPlan}
-              title="Save this lesson plan locally in IndexedDB"
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold accent-btn-primary rounded-lg cursor-pointer active:scale-[0.98]"
-            >
-              <Save className="w-3 h-3" />
-              Save
-            </button>
-            <button
-              type="button"
-              onClick={handleCreateNewPlan}
-              title="Create a new lesson plan draft with a fresh ID"
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-zinc-300 bg-white/[0.06] border border-white/12 hover:bg-white/[0.12] rounded-lg cursor-pointer active:scale-[0.98]"
-            >
-              <Plus className="w-3 h-3" />
-              New
-            </button>
-          </div>
+
+          {/* Slim Syllabus & Period Completion Tracker */}
+          {plan.periods.length > 0 && (() => {
+            const done = plan.periods.filter((p) => Boolean(p.completed)).length;
+            const total = plan.periods.length;
+            const pct = Math.round((done / total) * 100);
+            return (
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[10.5px] font-semibold">
+                  <span className="text-zinc-400">Syllabus Progress</span>
+                  <span className="font-mono text-emerald-300 tabular-nums">
+                    {done} of {total} Periods Done ({pct}%)
+                  </span>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-white/[0.08] overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-emerald-400 transition-all duration-300"
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+              </div>
+            );
+          })()}
         </div>
 
         <div className="p-4 sm:p-5 space-y-4 overflow-y-auto studio-scroll">
@@ -1665,6 +1703,16 @@ ${combinedText ? `\nReference Material:\n"""\n${combinedText}\n"""` : ''}`;
                           periods: prev.periods.map((item) =>
                             item.periodNumber === pNum
                               ? { ...item, diagramSvg: undefined, diagramCaption: undefined }
+                              : item
+                          ),
+                        }))
+                      }
+                      onToggleComplete={(pNum) =>
+                        setPlan((prev) => ({
+                          ...prev,
+                          periods: prev.periods.map((item) =>
+                            item.periodNumber === pNum
+                              ? { ...item, completed: !item.completed }
                               : item
                           ),
                         }))

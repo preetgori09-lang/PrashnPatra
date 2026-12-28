@@ -8,6 +8,8 @@ import {
   Globe,
   KeyRound,
   Lock,
+  Mic,
+  MicOff,
   Minus,
   Plus,
   RefreshCw,
@@ -35,6 +37,7 @@ import {
 } from '../utils/fileExtractor';
 import { validateReferenceFile } from '../utils/fileGuardrails';
 import { getGeminiPoolStatus } from '../utils/geminiDirect';
+import { parseVoicePaperCommand, type ParsedVoiceCommand } from '../utils/v3Tools';
 import { fetchReferenceFromUrl } from '../utils/webReferenceFetcher';
 import type {
   AISettings,
@@ -101,6 +104,10 @@ interface TeacherStudioProps {
   usingOfflineBank?: boolean;
   onOpenSettings: (tab?: 'ai' | 'branding' | 'cloud') => void;
   onRequireGeminiKey: () => void;
+  onToggleWritingLines?: (enabled: boolean) => void;
+  onToggleGlossaryBox?: (enabled: boolean) => void;
+  onVoicePaperCommand?: (cmd: ParsedVoiceCommand) => Promise<void>;
+  onOpenProxyModal?: () => void;
   savedPapers: SavedPaperRecord[];
   savedQuestions: SavedQuestionRecord[];
   activePaperId: string;
@@ -151,6 +158,10 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
   usingOfflineBank = false,
   onOpenSettings,
   onRequireGeminiKey,
+  onToggleWritingLines,
+  onToggleGlossaryBox,
+  onVoicePaperCommand,
+  onOpenProxyModal,
   savedPapers,
   savedQuestions,
   activePaperId,
@@ -189,6 +200,119 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
 
   const [aiChapter, setAiChapter] = useState(paper.chapterFocus || 'Acids, Bases and Salts');
   const [aiInstructions, setAiInstructions] = useState('');
+  const [voiceLang, setVoiceLang] = useState<'en-IN' | 'hi-IN' | 'mr-IN'>('en-IN');
+  const [voiceListening, setVoiceListening] = useState(false);
+  const [voiceParsing, setVoiceParsing] = useState(false);
+  const voiceRecRef = React.useRef<{ stop: () => void; abort: () => void } | null>(null);
+
+  React.useEffect(() => {
+    return () => {
+      try {
+        voiceRecRef.current?.abort();
+      } catch {
+        // ignore cleanup error
+      }
+    };
+  }, []);
+
+  const handleVoiceToPaper = () => {
+    if (voiceListening) {
+      voiceRecRef.current?.stop();
+      setVoiceListening(false);
+      return;
+    }
+    const SpeechRec =
+      (window as unknown as {
+        SpeechRecognition?: new () => {
+          lang: string;
+          interimResults: boolean;
+          maxAlternatives: number;
+          start: () => void;
+          stop: () => void;
+          abort: () => void;
+          onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+          onerror: (() => void) | null;
+          onend: (() => void) | null;
+        };
+        webkitSpeechRecognition?: new () => {
+          lang: string;
+          interimResults: boolean;
+          maxAlternatives: number;
+          start: () => void;
+          stop: () => void;
+          abort: () => void;
+          onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+          onerror: (() => void) | null;
+          onend: (() => void) | null;
+        };
+      }).SpeechRecognition ||
+      (window as unknown as {
+        webkitSpeechRecognition?: new () => {
+          lang: string;
+          interimResults: boolean;
+          maxAlternatives: number;
+          start: () => void;
+          stop: () => void;
+          abort: () => void;
+          onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+          onerror: (() => void) | null;
+          onend: (() => void) | null;
+        };
+      }).webkitSpeechRecognition;
+
+    if (!SpeechRec) {
+      onShowToast('Voice recognition is not supported in this browser. Try Chrome or Edge.', 'error');
+      return;
+    }
+
+    const rec = new SpeechRec();
+    rec.lang = voiceLang;
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    voiceRecRef.current = rec;
+    setVoiceListening(true);
+    onShowToast(`Listening (${voiceLang === 'hi-IN' ? 'हिंदी' : voiceLang === 'mr-IN' ? 'मराठी' : 'English'})… speak your test command.`, 'neutral');
+
+    rec.onresult = async (ev) => {
+      const transcript = ev.results?.[0]?.[0]?.transcript?.trim() || '';
+      setVoiceListening(false);
+      if (!transcript) return;
+      setVoiceParsing(true);
+      onShowToast(`Heard: "${transcript}"`, 'neutral');
+      try {
+        const parsed = await parseVoicePaperCommand(transcript, aiSettings);
+        if (parsed.chapterName) {
+          setAiChapter(parsed.chapterName);
+          onChapterFocusChange(parsed.chapterName);
+        }
+        if (parsed.instructions) setAiInstructions(parsed.instructions);
+        if (onVoicePaperCommand) {
+          await onVoicePaperCommand(parsed);
+        } else {
+          await onGenerateWithAI({
+            chapterName: parsed.chapterName || aiChapter.trim() || paper.chapterFocus || 'General Chapter',
+            instructions: parsed.instructions || transcript,
+            referenceText: referenceText || undefined,
+            attachments: [],
+          });
+        }
+      } finally {
+        setVoiceParsing(false);
+      }
+    };
+    rec.onerror = () => {
+      setVoiceListening(false);
+      onShowToast('Could not hear voice command clearly. Please try again.', 'error');
+    };
+    rec.onend = () => {
+      setVoiceListening(false);
+    };
+    try {
+      rec.start();
+    } catch {
+      setVoiceListening(false);
+    }
+  };
 
   // Single source of truth: derived strictly from actual section questions
   const totalMarks = calculateTotalMarks(paper.questions);
@@ -585,6 +709,92 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
           />
         </span>
       </button>
+
+      {/* Junior Classes (1–5) Printable Writing Lines & Answer Boxes Toggle */}
+      {onToggleWritingLines && (
+        <button
+          type="button"
+          role="switch"
+          aria-checked={Boolean(paper.includeWritingLines)}
+          onClick={() => onToggleWritingLines(!paper.includeWritingLines)}
+          className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border text-left transition-all duration-200 active:scale-[0.99] cursor-pointer ${
+            paper.includeWritingLines
+              ? 'bg-sky-500/15 border-sky-400/35 text-sky-100'
+              : 'bg-white/[0.06] border-white/10 hover:border-white/12'
+          }`}
+        >
+          <div className="min-w-0">
+            <div className="text-xs font-semibold text-zinc-100 flex items-center gap-1.5 flex-wrap">
+              <span>✍️ Include Writing Lines &amp; Answer Boxes</span>
+              {paper.header.classLevel <= 5 && !paper.includeWritingLines && (
+                <span className="text-[9.5px] font-bold px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/30">
+                  Suggested
+                </span>
+              )}
+            </div>
+            <div className="text-[10.5px] text-zinc-400 mt-0.5">
+              Dotted lines (2–4), match boxes &amp; drawing frames on A4 student sheet
+            </div>
+          </div>
+          <span
+            aria-hidden="true"
+            className={`relative inline-flex h-5 w-9 shrink-0 rounded-full p-0.5 transition-colors duration-200 ${
+              paper.includeWritingLines ? 'bg-sky-400' : 'bg-[#121318]/85'
+            }`}
+          >
+            <span
+              className={`inline-block h-4 w-4 rounded-full bg-[#121318] shadow-xs transition-transform duration-200 ${
+                paper.includeWritingLines ? 'translate-x-4' : 'translate-x-0'
+              }`}
+            />
+          </span>
+        </button>
+      )}
+
+      {onToggleGlossaryBox && (
+        <button
+          type="button"
+          role="switch"
+          aria-checked={Boolean(paper.includeGlossaryBox)}
+          onClick={() => onToggleGlossaryBox(!paper.includeGlossaryBox)}
+          className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border text-left transition-all duration-200 active:scale-[0.99] cursor-pointer ${
+            paper.includeGlossaryBox
+              ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-100'
+              : 'bg-white/[0.06] border-white/10 hover:border-white/12'
+          }`}
+        >
+          <div className="min-w-0">
+            <div className="text-xs font-semibold text-zinc-100">
+              📖 Bilingual Glossary Box (EN → हिंदी / मराठी)
+            </div>
+            <div className="text-[10.5px] text-zinc-400 mt-0.5">
+              Appends a Key Vocabulary / पारिभाषिक शब्द box on the worksheet
+            </div>
+          </div>
+          <span
+            aria-hidden="true"
+            className={`relative inline-flex h-5 w-9 shrink-0 rounded-full p-0.5 transition-colors duration-200 ${
+              paper.includeGlossaryBox ? 'bg-emerald-400' : 'bg-[#121318]/85'
+            }`}
+          >
+            <span
+              className={`inline-block h-4 w-4 rounded-full bg-[#121318] shadow-xs transition-transform duration-200 ${
+                paper.includeGlossaryBox ? 'translate-x-4' : 'translate-x-0'
+              }`}
+            />
+          </span>
+        </button>
+      )}
+
+      {onOpenProxyModal && (
+        <button
+          type="button"
+          onClick={onOpenProxyModal}
+          className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-rose-200 bg-rose-500/10 hover:bg-rose-500/18 border border-rose-400/30 transition-all cursor-pointer"
+        >
+          <span>🚨 Proxy Period Mode (5-Min Emergency Worksheet)</span>
+        </button>
+      )}
     </div>
   );
 
@@ -953,16 +1163,48 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                         <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
                           Chapter Name / Topic
                         </label>
-                        <input
-                          type="text"
-                          value={aiChapter}
-                          onChange={(e) => {
-                            setAiChapter(e.target.value);
-                            onChapterFocusChange(e.target.value);
-                          }}
-                          placeholder="e.g., Partnership Accounting, National Income…"
-                          className={inputBaseClass}
-                        />
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="text"
+                            value={aiChapter}
+                            onChange={(e) => {
+                              setAiChapter(e.target.value);
+                              onChapterFocusChange(e.target.value);
+                            }}
+                            placeholder="e.g., Partnership Accounting, National Income…"
+                            className={`${inputBaseClass} flex-1 min-w-0`}
+                          />
+                          <select
+                            value={voiceLang}
+                            onChange={(e) => setVoiceLang(e.target.value as 'en-IN' | 'hi-IN' | 'mr-IN')}
+                            aria-label="Voice command language"
+                            className="px-1.5 py-2 text-[10.5px] font-semibold bg-[#0B0C10]/90 text-zinc-200 border border-white/10 rounded-lg [color-scheme:dark] shrink-0"
+                          >
+                            <option value="en-IN" className="bg-[#0B0C10]">EN</option>
+                            <option value="hi-IN" className="bg-[#0B0C10]">हिं</option>
+                            <option value="mr-IN" className="bg-[#0B0C10]">मरा</option>
+                          </select>
+                          <button
+                            type="button"
+                            disabled={voiceParsing}
+                            onClick={handleVoiceToPaper}
+                            title="🎙️ Speak to Create (Bolke Paper Banao — EN / HI / MR)"
+                            aria-label="Speak to Create exam paper"
+                            className={`inline-flex items-center gap-1 px-2.5 py-2 rounded-lg text-[11px] font-semibold border whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                              voiceListening
+                                ? 'bg-rose-500/25 border-rose-400/60 text-rose-200 animate-pulse'
+                                : 'bg-white/[0.07] border-white/12 text-zinc-100 hover:bg-white/[0.14]'
+                            }`}
+                          >
+                            {voiceListening ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5 text-amber-300" />}
+                            <span className="hidden sm:inline">
+                              {voiceParsing ? 'Parsing…' : voiceListening ? 'Stop' : 'Speak'}
+                            </span>
+                          </button>
+                        </div>
+                        <p className="text-[10px] text-zinc-500 mt-1">
+                          🎙️ Bolke Paper Banao — e.g. &ldquo;Class 12 Economics National Income se 20 marks ka test banao&rdquo;
+                        </p>
                       </div>
 
                       <div>

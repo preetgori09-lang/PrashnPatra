@@ -15,19 +15,32 @@ import {
   X,
 } from 'lucide-react';
 import { A4PaperPreview } from './components/A4PaperPreview';
+import { AnswerSheetGraderModal } from './components/AnswerSheetGraderModal';
 import { DailyUpdateView } from './components/DailyUpdateView';
 import { FloatingSpotifyPlayer } from './components/FloatingSpotifyPlayer';
 import { FloatingSymbolToolbar } from './components/FloatingSymbolToolbar';
 import { GeminiKeySetupModal } from './components/GeminiKeySetupModal';
+import { HodAuditModal } from './components/HodAuditModal';
 import { LessonPlannerView } from './components/LessonPlannerView';
 import { OfficialArchiveModal } from './components/OfficialArchiveModal';
+import { OmrSheetModal } from './components/OmrSheetModal';
+import { PatchNotesModal } from './components/PatchNotesModal';
 import { PrivacyGuaranteeModal } from './components/PrivacyGuaranteeModal';
+import { ProxyWorksheetModal } from './components/ProxyWorksheetModal';
 import { PWAInstallButton } from './components/PWAInstallButton';
+import { RemedialBoosterModal } from './components/RemedialBoosterModal';
+import { RevisionCheatSheetModal } from './components/RevisionCheatSheetModal';
+import { SeatingPlanModal } from './components/SeatingPlanModal';
 import { SettingsModal, type SettingsModalTab } from './components/SettingsModal';
+import { SmartboardVivaOverlay } from './components/SmartboardVivaOverlay';
 import { SpringPillTabs } from './components/SpringPillTabs';
 import { FacetGlassHero } from './components/FacetGlassHero';
+import { StaffroomStickyNotes } from './components/StaffroomStickyNotes';
 import { StudentQuizView } from './components/StudentQuizView';
 import { TeacherStudio, type StudioTab } from './components/TeacherStudio';
+import { APP_VERSION, DISMISSED_VERSION_KEY } from './data/patchNotes';
+import { transformSingleQuestion } from './utils/practicalTools';
+import type { ParsedVoiceCommand } from './utils/v3Tools';
 import {
   ACCENT_THEMES,
   applyAccentTheme,
@@ -220,7 +233,28 @@ export default function App() {
   const [geminiSetupOpen, setGeminiSetupOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
+  const [graderOpen, setGraderOpen] = useState(false);
+  const [vivaOpen, setVivaOpen] = useState(false);
+  const [proxyOpen, setProxyOpen] = useState(false);
+  const [omrOpen, setOmrOpen] = useState(false);
+  const [remedialOpen, setRemedialOpen] = useState(false);
+  const [seatingOpen, setSeatingOpen] = useState(false);
+  const [hodAuditOpen, setHodAuditOpen] = useState(false);
+  const [cheatSheetOpen, setCheatSheetOpen] = useState(false);
+  const [patchNotesOpen, setPatchNotesOpen] = useState(false);
   const [privacyBlur, setPrivacyBlur] = useState(false);
+
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(DISMISSED_VERSION_KEY) !== APP_VERSION) {
+        const timer = window.setTimeout(() => setPatchNotesOpen(true), 800);
+        return () => window.clearTimeout(timer);
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+    return undefined;
+  }, []);
   const [confidentialMode, setConfidentialMode] = useState(false);
   const [accentTheme, setAccentTheme] = useState<AccentThemeId>(() => loadSavedAccentTheme());
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -1573,6 +1607,19 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
 
             <button
               type="button"
+              onClick={() => setSeatingOpen(true)}
+              title="Exam Hall Seating Plan & Desk Roll-No. Slip Generator"
+              className="no-print hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-semibold bg-[#121318]/85 backdrop-blur-xl border border-white/10 text-zinc-100 hover:border-[#B8893A]/60 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] whitespace-nowrap cursor-pointer"
+            >
+              <span>🪑 Seating Plan</span>
+            </button>
+
+            <div className="no-print hidden lg:inline-flex">
+              <StaffroomStickyNotes />
+            </div>
+
+            <button
+              type="button"
               data-spotlight=""
               onClick={() => scrollToStudio('questions', 'exam')}
               title={`Question Bank (${savedQuestions.length} saved)`}
@@ -1788,6 +1835,36 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
                   <span className="hw-mono text-[10.5px] text-zinc-400 tabular-nums">
                     {savedQuestions.length}
                   </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setProxyOpen(true);
+                  }}
+                  className="no-print w-full flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-rose-200 bg-rose-500/12 border border-rose-400/30 hover:bg-rose-500/20 cursor-pointer"
+                >
+                  <span>🚨 Proxy Period Mode</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setSeatingOpen(true);
+                  }}
+                  className="no-print w-full flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-zinc-100 bg-white/[0.06] border border-white/10 hover:bg-white/[0.10] cursor-pointer"
+                >
+                  <span>🪑 Seating Plan Maker</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setPatchNotesOpen(true);
+                  }}
+                  className="no-print w-full flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-indigo-200 bg-indigo-500/15 border border-indigo-400/30 hover:bg-indigo-500/25 cursor-pointer"
+                >
+                  <span>✨ {APP_VERSION} • What&apos;s New</span>
                 </button>
                 <button
                   type="button"
@@ -2077,6 +2154,43 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
                 setPaper((prev) => ({ ...prev, selectedChapters }))
               }
               onTogglePyqMode={(pyqMode) => setPaper((prev) => ({ ...prev, pyqMode }))}
+              onToggleWritingLines={(includeWritingLines) =>
+                setPaper((prev) => ({ ...prev, includeWritingLines }))
+              }
+              onToggleGlossaryBox={(includeGlossaryBox) =>
+                setPaper((prev) => ({ ...prev, includeGlossaryBox }))
+              }
+              onOpenProxyModal={() => setProxyOpen(true)}
+              onVoicePaperCommand={async (cmd: ParsedVoiceCommand) => {
+                const nextBlueprint = { ...paper.blueprint };
+                if (cmd.sections) {
+                  (['A', 'B', 'C', 'D'] as SectionId[]).forEach((sec) => {
+                    const patch = cmd.sections?.[sec];
+                    if (patch) {
+                      nextBlueprint[sec] = { ...nextBlueprint[sec], ...patch };
+                    }
+                  });
+                }
+                const nextPaper: ExamPaperState = {
+                  ...paper,
+                  header: {
+                    ...paper.header,
+                    classLevel: cmd.classLevel ?? paper.header.classLevel,
+                    subject: cmd.subject ?? paper.header.subject,
+                  },
+                  chapterFocus: cmd.chapterName || paper.chapterFocus,
+                  blueprint: nextBlueprint,
+                };
+                setPaper(nextPaper);
+                switchMobilePane('preview');
+                await handleGenerateWithAI({
+                  chapterName: cmd.chapterName || nextPaper.chapterFocus || 'General Chapter',
+                  instructions: cmd.instructions || '',
+                  referenceText: referenceText || undefined,
+                  attachments: [],
+                  paperOverride: nextPaper,
+                });
+              }}
               onOpenArchiveHub={() => setArchiveOpen(true)}
               onApplyPreset={handleApplyPreset}
               onUpdateSectionBlueprint={handleUpdateSectionBlueprint}
@@ -2151,6 +2265,43 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
               onShareQuizLink={handleShareQuizLink}
               onExportChapterPack={() => handleExportChapterPack()}
               exportingChapterPack={exportingChapterPack}
+              onOpenGraderModal={() => setGraderOpen(true)}
+              onOpenVivaMode={() => setVivaOpen(true)}
+              onOpenProxyModal={() => setProxyOpen(true)}
+              onToggleHodMatrix={(includeHodMatrix) =>
+                setPaper((prev) => ({ ...prev, includeHodMatrix }))
+              }
+              onToggleShowPyqOnStudent={(showPyqTagsOnStudent) =>
+                setPaper((prev) => ({ ...prev, showPyqTagsOnStudent }))
+              }
+              onOpenOmrModal={() => setOmrOpen(true)}
+              onOpenRemedialModal={() => setRemedialOpen(true)}
+              onOpenHodAuditModal={() => setHodAuditOpen(true)}
+              onOpenCheatSheetModal={() => setCheatSheetOpen(true)}
+              onTransformQuestion={async (id, action) => {
+                const target = activePaper.questions.find((q) => q.id === id);
+                if (!target) return;
+                const { usedOfflineFallback, ...questionPatch } = await transformSingleQuestion({
+                  question: target,
+                  action,
+                  classLevel: activePaper.header.classLevel,
+                  subject: activePaper.header.subject,
+                  aiSettings,
+                });
+                handleUpdateQuestion(id, questionPatch);
+                showToast(
+                  usedOfflineFallback
+                    ? 'Updated question (Offline CBSE Bank).'
+                    : `Updated question (${action})!`,
+                  usedOfflineFallback ? 'neutral' : 'success'
+                );
+              }}
+              onChangePaperStylePreset={(paperStylePreset) =>
+                setPaper((prev) => ({ ...prev, paperStylePreset }))
+              }
+              onChangeSchoolMotto={(schoolMotto) =>
+                setPaper((prev) => ({ ...prev, schoolMotto }))
+              }
             />
           </main>
         )}
@@ -2209,7 +2360,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
       {/* Quiet Warm Archival Footer */}
       <footer className="no-print relative z-10 border-t border-white/10 bg-[#050507] py-8 px-5 sm:px-8 lg:px-12 mt-auto">
         <div className="max-w-[1600px] mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-zinc-400">
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <span className="hw-display font-black text-sm tracking-wide text-zinc-100">PrashnPatra</span>
             <button
               type="button"
@@ -2218,6 +2369,13 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
             >
               <Lock className="w-3 h-3" />
               <span>🔒 100% Private &amp; Local</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPatchNotesOpen(true)}
+              className="no-print inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white/[0.06] border border-white/15 text-zinc-200 hover:border-[#36d67e]/50 hover:text-emerald-200 transition-colors cursor-pointer"
+            >
+              <span>{APP_VERSION} • What&apos;s New</span>
             </button>
           </div>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-1 hw-mono text-[11px]">
@@ -2281,6 +2439,64 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
         activeBoard={paper.header.board}
         activeClassLevel={paper.header.classLevel}
         activeSubject={paper.header.subject}
+      />
+
+      {/* V3 Classroom Tools */}
+      <AnswerSheetGraderModal
+        open={graderOpen}
+        onClose={() => setGraderOpen(false)}
+        paper={activePaper}
+        aiSettings={aiSettings}
+        onShowToast={showToast}
+      />
+      <SmartboardVivaOverlay
+        open={vivaOpen}
+        onClose={() => setVivaOpen(false)}
+        paper={activePaper}
+      />
+      <ProxyWorksheetModal
+        open={proxyOpen}
+        onClose={() => setProxyOpen(false)}
+        defaultClassLevel={activePaper.header.classLevel}
+        defaultSubject={activePaper.header.subject}
+        schoolName={activePaper.header.schoolName}
+        aiSettings={aiSettings}
+        onShowToast={showToast}
+      />
+
+      {/* Practical School & Teacher Tools */}
+      <OmrSheetModal
+        open={omrOpen}
+        onClose={() => setOmrOpen(false)}
+        paper={activePaper}
+      />
+      <RemedialBoosterModal
+        open={remedialOpen}
+        onClose={() => setRemedialOpen(false)}
+        paper={activePaper}
+        aiSettings={aiSettings}
+        onShowToast={showToast}
+      />
+      <SeatingPlanModal
+        open={seatingOpen}
+        onClose={() => setSeatingOpen(false)}
+        defaultSchoolName={activePaper.header.schoolName}
+      />
+      <HodAuditModal
+        open={hodAuditOpen}
+        onClose={() => setHodAuditOpen(false)}
+        paper={activePaper}
+      />
+      <RevisionCheatSheetModal
+        open={cheatSheetOpen}
+        onClose={() => setCheatSheetOpen(false)}
+        paper={activePaper}
+        aiSettings={aiSettings}
+        onShowToast={showToast}
+      />
+      <PatchNotesModal
+        open={patchNotesOpen}
+        onClose={() => setPatchNotesOpen(false)}
       />
 
       {/* Floating Math, Science & Commerce Symbol Insertion Pill (hidden on print) */}

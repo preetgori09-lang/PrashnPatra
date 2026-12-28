@@ -65,6 +65,7 @@ import {
 import { MobileAutoFitSheet } from './MobileAutoFitSheet';
 import { PrivacyBlurOverlay } from './PrivacyBlurOverlay';
 import { ReferenceSourceChips } from './ReferenceSourceChips';
+import { SchoolNoticeMaker } from './SchoolNoticeMaker';
 import { TimetableEditorModal } from './TimetableEditorModal';
 
 interface DailyUpdateViewProps {
@@ -201,6 +202,7 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
   // Voice dictation (SpeechRecognition) state
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const [listeningCellKey, setListeningCellKey] = useState<string | null>(null);
+  const [dailySubTool, setDailySubTool] = useState<'sheet' | 'notice'>('sheet');
 
   const [usingOfflineBank, setUsingOfflineBank] = useState<boolean>(
     () => getGeminiPoolStatus(aiSettings).usingOfflineFallback
@@ -961,7 +963,44 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
           </button>
         </div>
 
+        <div className="px-4 py-2.5 bg-[#0A0B0F] border-b border-white/10">
+          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-white/[0.04] border border-white/10">
+            <button
+              type="button"
+              onClick={() => setDailySubTool('sheet')}
+              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
+                dailySubTool === 'sheet'
+                  ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/35'
+                  : 'text-zinc-400 hover:text-zinc-100 border border-transparent'
+              }`}
+            >
+              📊 Daily Update Sheet
+            </button>
+            <button
+              type="button"
+              onClick={() => setDailySubTool('notice')}
+              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
+                dailySubTool === 'notice'
+                  ? 'bg-amber-500/20 text-amber-200 border border-amber-400/35'
+                  : 'text-zinc-400 hover:text-zinc-100 border border-transparent'
+              }`}
+            >
+              📢 School Notice Maker
+            </button>
+          </div>
+        </div>
+
         <div className="p-4 sm:p-5 space-y-4 overflow-y-auto studio-scroll">
+          {dailySubTool === 'notice' && (
+            <SchoolNoticeMaker
+              schoolName={sheetTitle || classTitle || 'PRASHNAPATRA PUBLIC SCHOOL'}
+              dateFormatted={dateFormatted}
+              schoolBranding={schoolBranding}
+              aiSettings={aiSettings}
+              onShowToast={onShowToast}
+            />
+          )}
+          <div className={dailySubTool === 'notice' ? 'hidden' : 'space-y-4'}>
           {/* Card 1: Date & Day Controls */}
           <div data-spotlight="" className="studio-card rounded-2xl p-4 space-y-3.5">
             <div className="flex items-center justify-between">
@@ -1285,6 +1324,7 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
                 Reset Proxy &amp; Blank Columns (C–E)
               </button>
             )}
+          </div>
           </div>
         </div>
       </aside>
