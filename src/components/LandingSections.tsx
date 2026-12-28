@@ -183,14 +183,14 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
     <section
       id="overview"
       ref={heroRef}
-      className="no-print relative overflow-hidden pt-20 pb-24 px-5 sm:px-8 lg:px-12 border-b border-white/[0.08]"
+      className="no-print relative overflow-hidden pt-20 pb-24 px-5 sm:px-8 lg:px-12 border-b border-white/10"
     >
       <div className="relative z-10 max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 items-center">
         {/* 60% Asymmetric Value Proposition with Kinetic Typography */}
         <div className="lg:col-span-7 space-y-7">
           {/* BYOK Gemini 2.5 Flash & Local Storage Indicator */}
           <div className="flex flex-wrap items-center gap-3">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0D121F]/90 border border-white/[0.1] text-xs font-semibold text-slate-200">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#121318]/85 backdrop-blur-xl border border-white/[0.1] text-xs font-semibold text-slate-200">
               <Sparkles className="w-3.5 h-3.5 accent-text" />
               BYOK Gemini 2.5 Flash · 100% Local IndexedDB
             </span>
@@ -228,7 +228,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               <button
                 type="button"
                 onClick={onJumpToStudio}
-                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl accent-btn-primary text-white font-semibold text-sm hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl accent-btn-primary font-semibold text-sm hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer whitespace-nowrap"
               >
                 <span>Launch Exam &amp; Lesson Studio</span>
                 <ArrowDown className="w-4 h-4" />
@@ -253,7 +253,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               </button>
             </div>
 
-            <div className="pt-4 border-t border-white/[0.08] flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-400 tabular-nums">
+            <div className="pt-4 border-t border-white/10 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-400 tabular-nums">
               <span>English, हिंदी, मराठी &amp; Bilingual</span>
               <span aria-hidden="true">·</span>
               <span>PDF, DOCX, Image &amp; eBook URL Import</span>
@@ -394,7 +394,7 @@ export const BentoFeatures: React.FC<BentoFeaturesProps> = ({
   return (
     <section
       id="capabilities"
-      className="no-print relative z-10 py-20 px-5 sm:px-8 lg:px-12 border-b border-white/[0.08]"
+      className="no-print relative z-10 py-20 px-5 sm:px-8 lg:px-12 border-b border-white/10"
     >
       <div className="max-w-7xl mx-auto">
         <div className="max-w-2xl mb-14 space-y-3">
@@ -426,7 +426,7 @@ export const BentoFeatures: React.FC<BentoFeaturesProps> = ({
                 Includes full 80-mark CBSE Class 11–12 Accountancy &amp; Economics banks with Assertion–Reason, Case-Based questions, 6M internal OR choices, and bordered Journal Entries, T-Accounts, Balance Sheets, and Economics schedules.
               </p>
             </div>
-            <div className="relative z-10 pt-6 mt-6 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-4 text-xs">
+            <div className="relative z-10 pt-6 mt-6 border-t border-white/10 flex flex-wrap items-center justify-between gap-4 text-xs">
               <span className="text-slate-400">
                 Upload .pdf, .docx, .txt, images or fetch eBook links
               </span>
@@ -455,7 +455,7 @@ export const BentoFeatures: React.FC<BentoFeaturesProps> = ({
                 Authentic Noto Serif Devanagari rendering for headers, general instructions, section names, options (अ, ब, क, ड), and internal choices (अथवा / किंवा).
               </p>
             </div>
-            <div className="relative z-10 pt-6 mt-6 border-t border-white/[0.08] text-xs text-slate-400">
+            <div className="relative z-10 pt-6 mt-6 border-t border-white/10 text-xs text-slate-400">
               Switch languages live in 1 click
             </div>
           </div>
@@ -475,7 +475,7 @@ export const BentoFeatures: React.FC<BentoFeaturesProps> = ({
                 Generate period-by-period timelines, SVG concept mind maps, T-Account/formula blackboard boxes, and HOD sign-off sheets—plus convert any lesson straight into a worksheet.
               </p>
             </div>
-            <div className="relative z-10 pt-6 mt-6 border-t border-white/[0.08] text-xs">
+            <div className="relative z-10 pt-6 mt-6 border-t border-white/10 text-xs">
               <button
                 type="button"
                 onClick={onJumpToLessonPlanner}
@@ -501,7 +501,7 @@ export const BentoFeatures: React.FC<BentoFeaturesProps> = ({
                 Every paper and edited question automatically saves into your browser database with search, class/subject filters, duplication, and 1-click question reuse. Export or restore as a portable <span className="font-mono text-slate-200">.json</span> backup—or connect free Supabase sync across phone and school PC.
               </p>
             </div>
-            <div className="relative z-10 pt-6 mt-6 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-4 text-xs">
+            <div className="relative z-10 pt-6 mt-6 border-t border-white/10 flex flex-wrap items-center justify-between gap-4 text-xs">
               <span className="text-slate-400">
                 IndexedDB Local-First · JSON Backup · Supabase PostgREST
               </span>
@@ -530,7 +530,7 @@ export const BentoFeatures: React.FC<BentoFeaturesProps> = ({
                 Connect a free Google AI Studio key — or OpenRouter, Groq, or any custom endpoint — to turn multiple chapters, textbook photos, PDFs, DOCX files, or eBook links into board-aligned papers and lesson plans.
               </p>
             </div>
-            <div className="relative z-10 pt-6 mt-6 border-t border-white/[0.08] flex items-center justify-between text-xs">
+            <div className="relative z-10 pt-6 mt-6 border-t border-white/10 flex items-center justify-between text-xs">
               <span className="text-slate-400">
                 Gemini 2.5 Flash · Multi-File, Vision &amp; eBook URLs
               </span>
@@ -559,7 +559,7 @@ export const BentoFeatures: React.FC<BentoFeaturesProps> = ({
                 Click directly on any question, table, or rubric on the live sheet to edit. Section headings stay pinned and marking schemes never split awkwardly on print.
               </p>
             </div>
-            <div className="relative z-10 pt-6 mt-6 border-t border-white/[0.08] flex items-center gap-2 text-xs text-slate-400">
+            <div className="relative z-10 pt-6 mt-6 border-t border-white/10 flex items-center gap-2 text-xs text-slate-400">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
               <span>Single Copy · Combined Paper + Key</span>
             </div>

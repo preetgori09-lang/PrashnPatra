@@ -19,9 +19,21 @@ export interface AccentThemePreset {
   veil: string;
 }
 
-export const ACCENT_THEME_STORAGE_KEY = 'prashnapatra_accent_theme_v2';
+export const ACCENT_THEME_STORAGE_KEY = 'prashnapatra_accent_theme_v3';
 
 export const ACCENT_THEMES: AccentThemePreset[] = [
+  {
+    id: 'ink',
+    label: 'Obsidian Frost',
+    primary: '#F1EEE8',
+    hover: '#36d67e',
+    light: '#E4E4E7',
+    glow: 'rgba(255, 255, 255, 0.14)',
+    glowStrong: 'rgba(255, 255, 255, 0.34)',
+    soft: 'rgba(255, 255, 255, 0.08)',
+    border: 'rgba(255, 255, 255, 0.18)',
+    veil: 'rgba(107, 94, 158, 0.14)',
+  },
   {
     id: 'brass',
     label: 'Warm Brass',
@@ -82,18 +94,6 @@ export const ACCENT_THEMES: AccentThemePreset[] = [
     border: 'rgba(129, 140, 248, 0.40)',
     veil: 'rgba(99, 102, 241, 0.16)',
   },
-  {
-    id: 'ink',
-    label: 'Smoked Silver',
-    primary: '#64748B',
-    hover: '#94A3B8',
-    light: '#E2E8F0',
-    glow: 'rgba(148, 163, 184, 0.26)',
-    glowStrong: 'rgba(226, 232, 240, 0.48)',
-    soft: 'rgba(148, 163, 184, 0.14)',
-    border: 'rgba(226, 232, 240, 0.30)',
-    veil: 'rgba(148, 163, 184, 0.14)',
-  },
 ];
 
 export function loadSavedAccentTheme(): AccentThemeId {
@@ -105,7 +105,7 @@ export function loadSavedAccentTheme(): AccentThemeId {
   } catch {
     // Ignore storage access restrictions
   }
-  return 'brass';
+  return 'ink';
 }
 
 export function saveAccentTheme(id: AccentThemeId): void {
@@ -118,6 +118,7 @@ export function saveAccentTheme(id: AccentThemeId): void {
 
 export function applyAccentTheme(id: AccentThemeId): AccentThemePreset {
   const preset = ACCENT_THEMES.find((t) => t.id === id) || ACCENT_THEMES[0];
+  const isFrostDefault = preset.id === 'ink';
   if (typeof document !== 'undefined') {
     const root = document.documentElement.style;
     root.setProperty('--accent-primary', preset.primary);
@@ -128,6 +129,17 @@ export function applyAccentTheme(id: AccentThemeId): AccentThemePreset {
     root.setProperty('--accent-soft', preset.soft);
     root.setProperty('--accent-border', preset.border);
     root.setProperty('--accent-veil', preset.veil);
+
+    // Primary CTA pill matches the hero's #F1EEE8 -> #36d67e frosted pill by default,
+    // and respects the user's chosen chromatic accent when customized.
+    root.setProperty('--cta-bg', isFrostDefault ? '#F1EEE8' : preset.primary);
+    root.setProperty('--cta-text', isFrostDefault ? '#050507' : '#FFFFFF');
+    root.setProperty('--cta-hover-bg', isFrostDefault ? '#36d67e' : preset.hover);
+    root.setProperty('--cta-hover-text', isFrostDefault ? '#050507' : '#FFFFFF');
+    root.setProperty(
+      '--cta-shadow',
+      isFrostDefault ? '0 0 20px rgba(255, 255, 255, 0.08)' : `0 10px 25px -5px ${preset.glow}`
+    );
   }
   return preset;
 }

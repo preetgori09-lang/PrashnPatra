@@ -73,13 +73,13 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           type="button"
           onClick={handleInstallClick}
           title="Install PrashnPatra App on your phone or desktop"
-          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-semibold bg-[#0D111A] border border-white/[0.08] text-[#F1F5F9] hover:border-[#B8893A]/60 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] whitespace-nowrap cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-semibold bg-[#121318]/85 backdrop-blur-xl border border-white/10 text-zinc-100 hover:border-[#B8893A]/60 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] whitespace-nowrap cursor-pointer"
         >
           <Smartphone className="w-3.5 h-3.5 accent-text" />
           <span>Install</span>
         </button>
         {showIOSTip && (
-          <div className="absolute right-0 top-full mt-2 w-64 p-2.5 rounded-xl bg-[#1A2132] text-[#F1F5F9] text-[11px] leading-snug shadow-xl border border-[#B8893A]/40 z-50">
+          <div className="absolute right-0 top-full mt-2 w-64 p-2.5 rounded-xl bg-[#121318]/90 text-zinc-100 text-[11px] leading-snug shadow-xl border border-[#B8893A]/40 z-50">
             {isIOS
               ? 'Tap Share → Add to Home Screen'
               : 'Open browser menu (⋮) → Install App / Add to Home Screen'}
@@ -94,13 +94,13 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
       <button
         type="button"
         onClick={handleInstallClick}
-        className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-[#F1F5F9] bg-[#141926] border border-[#B8893A]/45 hover:bg-[#141926] transition-colors cursor-pointer"
+        className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-zinc-100 bg-white/[0.06] border border-[#B8893A]/45 hover:bg-white/[0.10] transition-colors cursor-pointer"
       >
         <Smartphone className="w-4 h-4 accent-text" />
         <span>📲 Install App on Phone</span>
       </button>
       {showIOSTip && (
-        <p className="text-[11px] text-[#94A3B8] bg-[#141926] border border-white/[0.08] rounded-lg px-2.5 py-1.5 text-center leading-snug">
+        <p className="text-[11px] text-zinc-400 bg-[#121318]/85 border border-white/10 rounded-lg px-2.5 py-1.5 text-center leading-snug">
           {isIOS
             ? 'Tap Share → Add to Home Screen'
             : 'Use browser menu (⋮) → Add to Home Screen / Install'}

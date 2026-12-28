@@ -150,6 +150,35 @@ export async function downloadDailyUpdateXlsx(data: DailyUpdateTemplateData): Pr
     }
   });
 
+  // Row 14 (immediately below Lecture 8): 🌟 Rose Rockstar (A14:B14 #FFF2CC, C14:E14 warm cream)
+  if (data.showRoseRockstar !== false) {
+    const starRowNumber = 6 + data.rows.length;
+    sheet.mergeCells(`A${starRowNumber}:B${starRowNumber}`);
+    sheet.mergeCells(`C${starRowNumber}:E${starRowNumber}`);
+    const starRow = sheet.getRow(starRowNumber);
+    starRow.height = 28;
+
+    const starName = (data.roseRockstar || '').trim() || '—';
+    starRow.getCell(1).value = '🌟 Rose Rockstar';
+    starRow.getCell(3).value = starName;
+
+    for (let c = 1; c <= 2; c++) {
+      const cell = starRow.getCell(c);
+      cell.fill = solidFill('FFFFF2CC');
+      cell.border = THIN_BLACK_BORDER;
+      cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF000000' } };
+      cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+    }
+
+    for (let c = 3; c <= 5; c++) {
+      const cell = starRow.getCell(c);
+      cell.fill = solidFill('FFFFFCF2');
+      cell.border = THIN_BLACK_BORDER;
+      cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF000000' } };
+      cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+    }
+  }
+
   const buffer = await workbook.xlsx.writeBuffer();
   const blob = new Blob([buffer], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -188,6 +217,11 @@ export function downloadDailyUpdateCsv(data: DailyUpdateTemplateData): string {
         .map(escapeCsvCell)
         .join(',')
     );
+  }
+
+  if (data.showRoseRockstar !== false) {
+    const starName = (data.roseRockstar || '').trim() || '—';
+    lines.push(['🌟 Rose Rockstar', '', starName, '', ''].map(escapeCsvCell).join(','));
   }
 
   const blob = new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
@@ -242,6 +276,14 @@ export async function copyDailyUpdateForGoogleSheets(data: DailyUpdateTemplateDa
   </tr>`
     )
     .join('\n')}
+  ${
+    data.showRoseRockstar !== false
+      ? `<tr>
+    <td colspan="2" style="${cellBorder}background-color:#FFF2CC;font-weight:bold;text-align:center;">🌟 Rose Rockstar</td>
+    <td colspan="3" style="${cellBorder}background-color:#FFFCF2;font-weight:bold;text-align:center;">${escapeHtml((data.roseRockstar || '').trim() || '—')}</td>
+  </tr>`
+      : ''
+  }
 </table>`.trim();
 
   const tsvLines = [
@@ -253,6 +295,9 @@ export async function copyDailyUpdateForGoogleSheets(data: DailyUpdateTemplateDa
     ...data.rows.map((r) =>
       [String(r.lecture), r.subject, r.topic, r.classwork, r.practiceWork].join('\t')
     ),
+    ...(data.showRoseRockstar !== false
+      ? [['🌟 Rose Rockstar', '', (data.roseRockstar || '').trim() || '—', '', ''].join('\t')]
+      : []),
   ];
   const plain = tsvLines.join('\n');
 

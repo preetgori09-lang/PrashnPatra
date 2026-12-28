@@ -80,12 +80,12 @@ import { copyFormattedPaperToClipboard, downloadFormattedPaperDoc } from './util
 import { exportCompleteChapterPackPdf } from './utils/exportChapterPackPdf';
 import {
   callGeminiDirect,
-  getEnvGeminiKey,
-  hasConfiguredGeminiKey,
+  getGeminiPoolStatus,
   isMissingGeminiKeyError,
   QUESTION_LIST_SCHEMA,
 } from './utils/geminiDirect';
 import { createStarterLessonPlan, lessonPlanToNotesText } from './utils/lessonPlanGenerator';
+import { parseNotesToQuestions } from './utils/notesParser';
 import {
   createInitialSamplePaper,
   generatePaperFromBank,
@@ -183,7 +183,11 @@ export default function App() {
   const [supabaseConfig, setSupabaseConfig] = useState<SupabaseConfig>(() =>
     loadJsonStorage(SUPABASE_CONFIG_KEY, DEFAULT_SUPABASE_CONFIG)
   );
-  const hasServerGeminiKey = Boolean(getEnvGeminiKey());
+  const geminiPoolStatus = getGeminiPoolStatus(aiSettings);
+  const hasServerGeminiKey = geminiPoolStatus.activeKeys > 0;
+  const [usingOfflineBank, setUsingOfflineBank] = useState<boolean>(
+    () => geminiPoolStatus.usingOfflineFallback
+  );
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsModalTab>('ai');
@@ -749,7 +753,64 @@ export default function App() {
     }));
   };
 
-  // BYOK Gemini 2.5 Flash Generation (merges multi-file attachments & extracted text)
+  // Automatic multi-key Gemini rotation with seamless offline CBSE Bank + Notes Synthesizer fallback
+  const applyOfflinePaperFallback = (
+    basePaper: ExamPaperState,
+    chapterName: string,
+    refNotes?: string
+  ) => {
+    const trimmedRef = (refNotes || '').trim();
+    const notesResult =
+      trimmedRef.length >= 40
+        ? parseNotesToQuestions({
+            notesText: trimmedRef,
+            paperLanguage: basePaper.language,
+            blueprint: basePaper.blueprint,
+          })
+        : null;
+
+    let fallbackQuestions: ExamQuestion[] = [];
+    if (notesResult && notesResult.questions.length > 0) {
+      fallbackQuestions = notesResult.questions.map((q, idx) => ({
+        ...q,
+        id: `${createStableId('off')}-${idx}`,
+        subject: basePaper.header.subject,
+      }));
+    } else {
+      fallbackQuestions = generatePaperFromBank({
+        subject: basePaper.header.subject,
+        classLevel: basePaper.header.classLevel,
+        language: basePaper.language,
+        secondaryLanguage: basePaper.secondaryLanguage,
+        blueprint: basePaper.blueprint,
+        shuffle: true,
+        selectedChapters:
+          (basePaper.selectedChapters?.length ?? 0) > 0
+            ? basePaper.selectedChapters
+            : chapterName
+              ? [chapterName]
+              : undefined,
+        pyqMode: basePaper.pyqMode,
+      });
+    }
+
+    const nextState: ExamPaperState = {
+      ...basePaper,
+      chapterFocus: chapterName,
+      questions: fallbackQuestions,
+    };
+    setGeneratedSets(null);
+    setActiveSet('A');
+    setPaper(nextState);
+    setUsingOfflineBank(true);
+    setAiError(null);
+    void persistQuestionsToBank(fallbackQuestions, nextState);
+    showToast(
+      `Using Built-In Offline CBSE Bank — generated ${fallbackQuestions.length} ready-to-print questions`,
+      'success'
+    );
+  };
+
   const handleGenerateWithAI = async ({
     chapterName,
     instructions,
@@ -763,16 +824,17 @@ export default function App() {
     attachments: Array<{ name: string; mimeType: string; base64: string }>;
     paperOverride?: ExamPaperState;
   }) => {
-    if (!hasConfiguredGeminiKey(aiSettings)) {
-      setGeminiSetupOpen(true);
-      setAiError(null);
+    const basePaper = paperOverride || paper;
+    setAiError(null);
+    setMobilePane('preview');
+
+    // If no active Gemini keys exist (none configured or all resting today), fall back instantly
+    if (getGeminiPoolStatus(aiSettings).activeKeys === 0) {
+      applyOfflinePaperFallback(basePaper, chapterName, refNotes);
       return;
     }
 
-    const basePaper = paperOverride || paper;
-    setAiError(null);
     setAiGenerating(true);
-    setMobilePane('preview');
     try {
       const langDesc =
         basePaper.language === 'hi'
@@ -898,15 +960,16 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
       setGeneratedSets(null);
       setActiveSet('A');
       setPaper(nextState);
+      setUsingOfflineBank(false);
       void persistQuestionsToBank(formatted, nextState);
       showToast(`Generated ${formatted.length} Gemini questions & saved to My Bank`, 'success');
     } catch (err) {
       if (isMissingGeminiKeyError(err)) {
-        setGeminiSetupOpen(true);
-        setAiError(null);
+        applyOfflinePaperFallback(basePaper, chapterName, refNotes);
         return;
       }
-      setAiError(err instanceof Error ? err.message : 'Unable to generate questions with Gemini.');
+      // Friendly seamless fallback even if upstream temporarily fails
+      applyOfflinePaperFallback(basePaper, chapterName, refNotes);
     } finally {
       setAiGenerating(false);
     }
@@ -934,19 +997,13 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
     setWorkspaceMode('exam');
     setStudioTab('builder');
 
-    if (hasConfiguredGeminiKey(aiSettings)) {
-      showToast(`Generating exam worksheet from "${plan.chapterTitle}" via Gemini 2.5 Flash…`, 'neutral');
-      void handleGenerateWithAI({
-        chapterName: plan.chapterTitle,
-        instructions: 'Create a balanced assessment directly testing the learning objectives and concepts in this lesson plan.',
-        referenceText: lessonNotes,
-        attachments: [],
-        paperOverride: nextState,
-      });
-    } else {
-      showToast(`Loaded "${plan.chapterTitle}" notes into Exam Studio. Add a free Gemini key to generate.`, 'neutral');
-      setGeminiSetupOpen(true);
-    }
+    void handleGenerateWithAI({
+      chapterName: plan.chapterTitle,
+      instructions: 'Create a balanced assessment directly testing the learning objectives and concepts in this lesson plan.',
+      referenceText: lessonNotes,
+      attachments: [],
+      paperOverride: nextState,
+    });
   };
 
   // Saved Papers Library actions — updates the exact active record cleanly without duplicating or clobbering others
@@ -1317,23 +1374,33 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
   }
 
   return (
-    <div className="print-root relative min-h-screen flex flex-col bg-[#050507] text-[#F1F5F9]">
-      {/* Subtle Archival Bone-Paper Grain Texture behind workspace (no-print) */}
+    <div className="print-root relative min-h-screen flex flex-col bg-[#050507] text-zinc-100">
+      {/* Subtle Ambient Obsidian Radial Glow + Film Grain (no-print) */}
       <div
         aria-hidden="true"
         className="no-print fixed inset-0 pointer-events-none overflow-hidden z-0"
       >
-        <div className="film-grain-overlay absolute inset-0 opacity-[0.025]" />
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(circle at 50% 0%, rgba(107, 94, 158, 0.10), transparent 60%)',
+          }}
+        />
+        <div className="film-grain-overlay absolute inset-0 opacity-[0.02]" />
       </div>
 
-      {/* Scroll-Driven "Harlow & Sons" Staffroom Walk-In Hero & Bone-Paper Overview (no-print) */}
+      {/* Scroll-Driven 3D Smoked-Glass Shard Hero (no-print) */}
       <FacetGlassHero
         onLaunchStudio={(mode = 'exam') => scrollToStudio('builder', mode)}
         studioAnchorId="studio-top"
       />
 
-      {/* Sticky Dark Obsidian Command Bar (both mobile & desktop) */}
-      <header id="studio-top" className="no-print sticky top-0 z-40 h-[64px] px-4 sm:px-6 lg:px-10 bg-[#0D111A] text-slate-100 border-b border-white/10 shadow-[0_6px_28px_rgba(0,0,0,0.6)]">
+      {/* Sticky Frosted Smoked-Glass Command Bar (both mobile & desktop) */}
+      <header
+        id="studio-top"
+        className="no-print sticky top-0 z-40 h-[64px] px-4 sm:px-6 lg:px-10 bg-[#121318]/85 backdrop-blur-xl text-zinc-100 border-b border-white/10 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08),0_12px_32px_rgba(0,0,0,0.65)]"
+      >
         <div className="max-w-[1600px] mx-auto h-full flex items-center justify-between gap-3">
           {/* Zone 1: Custom Geometric PrashnPatra Monogram + Wordmark */}
           <a
@@ -1369,7 +1436,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
                 />
               </svg>
             </span>
-            <span className="hw-display text-[15px] font-black tracking-wide text-[#F1F5F9]">
+            <span className="hw-display text-[15px] font-black tracking-wide text-zinc-100">
               PrashnPatra
             </span>
           </a>
@@ -1419,7 +1486,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
           <div className="flex items-center gap-2 shrink-0">
             {/* Compact 6-Dot Live Accent Color Switcher (Desktop lg+) */}
             <div
-              className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-[#0D111A] border border-white/[0.08]"
+              className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-[#121318]/85 backdrop-blur-xl border border-white/10"
               role="group"
               aria-label="Accent color theme"
             >
@@ -1439,7 +1506,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
                     style={{ backgroundColor: preset.primary }}
                     className={`w-3.5 h-3.5 rounded-full transition-all duration-300 cursor-pointer ${
                       isSelected
-                        ? 'ring-2 ring-white/80 ring-offset-2 ring-offset-[#0D111A] scale-110'
+                        ? 'ring-2 ring-white/80 ring-offset-2 ring-offset-[#121318] scale-110'
                         : 'opacity-80 hover:opacity-100 hover:scale-110'
                     }`}
                   />
@@ -1455,8 +1522,8 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
               title="Staffroom Privacy Blur — hide preview pane when students walk by (Alt+H)"
               className={`hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all duration-300 hover:-translate-y-0.5 active:scale-[0.98] whitespace-nowrap cursor-pointer ${
                 privacyBlur
-                  ? 'accent-btn-primary text-white border-transparent'
-                  : 'bg-[#0D111A] border-white/[0.08] text-[#F1F5F9] hover:border-[#B8893A]/60'
+                  ? 'accent-btn-primary border-transparent'
+                  : 'bg-[#121318]/85 backdrop-blur-xl border-white/10 text-zinc-100 hover:border-[#B8893A]/60'
               }`}
             >
               {privacyBlur ? (
@@ -1484,7 +1551,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
               onClick={() => scrollToStudio('questions', 'exam')}
               title={`Question Bank (${savedQuestions.length} saved)`}
               aria-label="Open Question Bank"
-              className="spotlight-card hidden lg:inline-flex items-center justify-center w-9 h-9 rounded-full text-[#F1F5F9] hover:border-[#B8893A]/50 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
+              className="spotlight-card hidden lg:inline-flex items-center justify-center w-9 h-9 rounded-full text-zinc-100 hover:border-[#B8893A]/50 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
             >
               <Database className="w-4 h-4 relative z-10" />
             </button>
@@ -1498,7 +1565,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
               }}
               title="Settings, AI Keys & Cloud Sync"
               aria-label="Open Settings"
-              className="spotlight-card hidden lg:inline-flex items-center justify-center w-9 h-9 rounded-full text-[#F1F5F9] hover:border-[#B8893A]/50 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
+              className="spotlight-card hidden lg:inline-flex items-center justify-center w-9 h-9 rounded-full text-zinc-100 hover:border-[#B8893A]/50 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
             >
               <Settings className="w-4 h-4 relative z-10" />
             </button>
@@ -1514,10 +1581,10 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
               className="spotlight-card hidden 2xl:inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full shadow-xs transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer"
               title="Saved Papers & Teacher Desk"
             >
-              <span className="relative z-10 w-6 h-6 rounded-full accent-pill text-white text-[11px] font-bold flex items-center justify-center transition-colors duration-300">
+              <span className="relative z-10 w-6 h-6 rounded-full accent-pill text-[11px] font-bold flex items-center justify-center transition-colors duration-300">
                 <UserCheck className="w-3.5 h-3.5" />
               </span>
-              <span className="relative z-10 text-xs font-semibold text-[#F1F5F9]">
+              <span className="relative z-10 text-xs font-semibold text-zinc-100">
                 Teacher Desk
               </span>
             </button>
@@ -1526,7 +1593,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#F1F5F9] border border-white/10 bg-[#141926] hover:bg-[#1B2233] transition-all duration-200 active:scale-[0.98] cursor-pointer whitespace-nowrap"
+              className="lg:hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-zinc-100 border border-white/10 bg-white/[0.06] hover:bg-white/[0.12] transition-all duration-200 active:scale-[0.98] cursor-pointer whitespace-nowrap"
               aria-label="Open navigation menu"
               aria-expanded={mobileMenuOpen}
             >
@@ -1549,10 +1616,10 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
             className="absolute inset-0 bg-[#050507]/80 backdrop-blur-[2px]"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <aside className="relative w-[min(86vw,340px)] h-full bg-[#0D111A] border-l border-white/[0.08] shadow-2xl flex flex-col animate-modal-in overflow-y-auto">
-            <div className="h-[64px] px-5 border-b border-white/[0.08] flex items-center justify-between bg-[#050507] shrink-0">
+          <aside className="relative w-[min(86vw,340px)] h-full bg-[#121318]/92 backdrop-blur-xl border-l border-white/10 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08),-24px_0_60px_rgba(0,0,0,0.75)] flex flex-col animate-modal-in overflow-y-auto">
+            <div className="h-[64px] px-5 border-b border-white/10 flex items-center justify-between bg-[#050507]/80 shrink-0">
               <div className="flex items-center gap-2">
-                <span className="hw-display text-sm font-black tracking-wide text-[#F1F5F9]">
+                <span className="hw-display text-sm font-black tracking-wide text-zinc-100">
                   PrashnPatra
                 </span>
                 <span className="text-[10px] hw-mono uppercase tracking-wider text-[var(--accent-light)] font-semibold">
@@ -1563,7 +1630,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
                 aria-label="Close menu"
-                className="p-2 rounded-xl text-[#F1F5F9] bg-[#141926] border border-white/[0.08] hover:bg-[#141926] cursor-pointer"
+                className="p-2 rounded-xl text-zinc-100 bg-white/[0.06] border border-white/10 hover:bg-white/[0.10] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1572,7 +1639,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
             <div className="flex-1 p-5 space-y-5">
               {/* Privacy Blur Quick Action */}
               <div className="space-y-2">
-                <div className="text-[10.5px] hw-mono uppercase tracking-wider text-[#94A3B8]">
+                <div className="text-[10.5px] hw-mono uppercase tracking-wider text-zinc-400">
                   Staffroom Privacy
                 </div>
                 <button
@@ -1584,8 +1651,8 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
                   aria-pressed={privacyBlur}
                   className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
                     privacyBlur
-                      ? 'accent-btn-primary text-white border-transparent'
-                      : 'bg-[#141926] border-white/[0.08] text-[#F1F5F9]'
+                      ? 'accent-btn-primary border-transparent'
+                      : 'bg-white/[0.06] border-white/10 text-zinc-100'
                   }`}
                 >
                   <span className="inline-flex items-center gap-2">
@@ -1597,11 +1664,11 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
               </div>
 
               {/* Accent Color Switcher */}
-              <div className="space-y-2.5 pt-4 border-t border-white/[0.08]">
-                <div className="text-[10.5px] hw-mono uppercase tracking-wider text-[#94A3B8]">
+              <div className="space-y-2.5 pt-4 border-t border-white/10">
+                <div className="text-[10.5px] hw-mono uppercase tracking-wider text-zinc-400">
                   Accent Theme
                 </div>
-                <div className="grid grid-cols-6 gap-2 bg-[#141926] border border-white/[0.08] rounded-xl p-2.5">
+                <div className="grid grid-cols-6 gap-2 bg-[#121318]/85 border border-white/10 rounded-xl p-2.5">
                   {ACCENT_THEMES.map((preset) => {
                     const isSelected = accentTheme === preset.id;
                     return (
@@ -1617,7 +1684,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
                         style={{ backgroundColor: preset.primary }}
                         className={`w-6 h-6 mx-auto rounded-full transition-all duration-200 cursor-pointer ${
                           isSelected
-                            ? 'ring-2 ring-white/80 ring-offset-2 ring-offset-[#0D111A] scale-110'
+                            ? 'ring-2 ring-white/80 ring-offset-2 ring-offset-[#121318] scale-110'
                             : 'opacity-80 hover:opacity-100'
                         }`}
                       />
@@ -1627,33 +1694,33 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
               </div>
 
               {/* Workspace Shortcuts */}
-              <div className="space-y-2 pt-4 border-t border-white/[0.08]">
-                <div className="text-[10.5px] hw-mono uppercase tracking-wider text-[#94A3B8]">
+              <div className="space-y-2 pt-4 border-t border-white/10">
+                <div className="text-[10.5px] hw-mono uppercase tracking-wider text-zinc-400">
                   Teacher Desk &amp; Tools
                 </div>
                 <button
                   type="button"
                   onClick={() => scrollToStudio('papers', 'exam', 'setup')}
-                  className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-[#F1F5F9] bg-[#141926] border border-white/[0.08] hover:bg-[#141926] cursor-pointer"
+                  className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-zinc-100 bg-white/[0.06] border border-white/10 hover:bg-white/[0.10] cursor-pointer"
                 >
                   <span className="inline-flex items-center gap-2">
                     <UserCheck className="w-4 h-4 accent-text" />
                     <span>Saved Papers</span>
                   </span>
-                  <span className="hw-mono text-[10.5px] text-[#94A3B8] tabular-nums">
+                  <span className="hw-mono text-[10.5px] text-zinc-400 tabular-nums">
                     {savedPapers.length}
                   </span>
                 </button>
                 <button
                   type="button"
                   onClick={() => scrollToStudio('questions', 'exam', 'setup')}
-                  className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-[#F1F5F9] bg-[#141926] border border-white/[0.08] hover:bg-[#141926] cursor-pointer"
+                  className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-zinc-100 bg-white/[0.06] border border-white/10 hover:bg-white/[0.10] cursor-pointer"
                 >
                   <span className="inline-flex items-center gap-2">
                     <Database className="w-4 h-4 accent-text" />
                     <span>Question Bank</span>
                   </span>
-                  <span className="hw-mono text-[10.5px] text-[#94A3B8] tabular-nums">
+                  <span className="hw-mono text-[10.5px] text-zinc-400 tabular-nums">
                     {savedQuestions.length}
                   </span>
                 </button>
@@ -1664,9 +1731,9 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
                     setSettingsTab('ai');
                     setSettingsOpen(true);
                   }}
-                  className="w-full flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-[#F1F5F9] bg-[#141926] border border-white/[0.08] hover:bg-[#141926] cursor-pointer"
+                  className="w-full flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-zinc-100 bg-white/[0.06] border border-white/10 hover:bg-white/[0.10] cursor-pointer"
                 >
-                  <Settings className="w-4 h-4 text-[#94A3B8]" />
+                  <Settings className="w-4 h-4 text-zinc-400" />
                   <span>Settings &amp; Gemini API Key</span>
                 </button>
                 <button
@@ -1676,15 +1743,15 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
                     setSettingsTab('cloud');
                     setSettingsOpen(true);
                   }}
-                  className="w-full flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-[#F1F5F9] bg-[#141926] border border-white/[0.08] hover:bg-[#141926] cursor-pointer"
+                  className="w-full flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-zinc-100 bg-white/[0.06] border border-white/10 hover:bg-white/[0.10] cursor-pointer"
                 >
-                  <Database className="w-4 h-4 text-[#94A3B8]" />
+                  <Database className="w-4 h-4 text-zinc-400" />
                   <span>Backup &amp; Cloud Sync</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleReplayStaffroomIntro}
-                  className="w-full flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-[var(--accent-light)] bg-[#141926] border border-[#B8893A]/35 hover:bg-[#141926] cursor-pointer"
+                  className="w-full flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-[var(--accent-light)] bg-white/[0.06] border border-[#B8893A]/35 hover:bg-white/[0.10] cursor-pointer"
                 >
                   <span>↑ Back to Glass Hero</span>
                 </button>
@@ -1692,7 +1759,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
               </div>
             </div>
 
-            <div className="p-5 pt-4 border-t border-white/[0.08] bg-[#050507] space-y-2.5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+            <div className="p-5 pt-4 border-t border-white/10 bg-[#050507] space-y-2.5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
               <button
                 type="button"
                 onClick={() => {
@@ -1710,7 +1777,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
                   setMobileMenuOpen(false);
                   handlePrintSingle();
                 }}
-                className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-white accent-btn-primary rounded-xl cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold accent-btn-primary rounded-xl cursor-pointer"
               >
                 <Printer className="w-3.5 h-3.5" />
                 <span>Print / Save A4 PDF</span>
@@ -1720,10 +1787,14 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
         </div>
       )}
 
-      {/* Interactive Split-Screen Studio on Warm Archival Bone-Paper Canvas (#F1EEE8) */}
+      {/* Interactive Split-Screen Studio on Deep Obsidian Canvas (#050507) */}
       <section
         id="studio"
-        className="print-workspace hw-bone-grain relative z-10 pt-6 lg:pt-8 pb-24 lg:pb-16 px-4 sm:px-6 lg:px-8 text-[#F1F5F9]"
+        className="print-workspace relative z-10 pt-6 lg:pt-8 pb-24 lg:pb-16 px-4 sm:px-6 lg:px-8 bg-[#050507] text-zinc-100"
+        style={{
+          backgroundImage:
+            'radial-gradient(circle at 50% 0%, rgba(107, 94, 158, 0.10), transparent 60%)',
+        }}
       >
         <div className="no-print max-w-[1600px] mx-auto mb-4 lg:mb-6 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           <div className="space-y-1.5">
@@ -1733,8 +1804,8 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
                 className="mask-reveal-line flex items-center gap-2 text-xs font-medium accent-text"
               >
                 <span className="hw-mono uppercase tracking-wider text-[11px]">Editorial Workspace</span>
-                <span aria-hidden="true" className="text-[#F1F5F9]/30">·</span>
-                <span className="hw-mono text-[11px] text-[#94A3B8] tabular-nums">
+                <span aria-hidden="true" className="text-zinc-100/30">·</span>
+                <span className="hw-mono text-[11px] text-zinc-400 tabular-nums">
                   {workspaceMode === 'exam'
                     ? `Class ${paper.header.classLevel} · ${paper.header.board}`
                     : workspaceMode === 'lesson'
@@ -1747,7 +1818,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
               <div className="mask-reveal-wrap">
                 <h2
                   key={`heading-${workspaceMode}`}
-                  className="mask-reveal-line font-editorial italic text-3xl sm:text-4xl lg:text-5xl font-normal tracking-tight text-[#F1F5F9] leading-none"
+                  className="mask-reveal-line font-editorial italic text-3xl sm:text-4xl lg:text-5xl font-normal tracking-tight text-zinc-100 leading-none"
                 >
                   {workspaceMode === 'exam'
                     ? 'Exam Studio'
@@ -1799,7 +1870,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
             </div>
           </div>
 
-          <div className="hidden lg:flex flex-wrap items-center gap-2.5 text-xs text-[#94A3B8]">
+          <div className="hidden lg:flex flex-wrap items-center gap-2.5 text-xs text-zinc-400">
             {workspaceMode === 'exam' && confidentialMode && (
               <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/35 text-amber-300 font-semibold">
                 <ShieldAlert className="w-3.5 h-3.5 text-amber-300" />
@@ -1811,7 +1882,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
               data-spotlight=""
               onClick={handleReplayStaffroomIntro}
               title="Back to the 3D Glass Hero"
-              className="spotlight-card inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[var(--accent-light)] hover:text-[#F1F5F9] font-medium transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer whitespace-nowrap"
+              className="spotlight-card inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[var(--accent-light)] hover:text-zinc-100 font-medium transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer whitespace-nowrap"
             >
               <span className="relative z-10">↑ Glass Hero</span>
             </button>
@@ -1822,7 +1893,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
                 setSettingsTab('ai');
                 setSettingsOpen(true);
               }}
-              className="spotlight-card inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[#F1F5F9] hover:border-[#B8893A]/50 font-medium transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
+              className="spotlight-card inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-zinc-100 hover:border-[#B8893A]/50 font-medium transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
             >
               <span className="relative z-10">AI Settings</span>
             </button>
@@ -1833,7 +1904,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
                 setSettingsTab('cloud');
                 setSettingsOpen(true);
               }}
-              className="spotlight-card inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[#F1F5F9] hover:border-[#B8893A]/50 font-medium transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
+              className="spotlight-card inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-zinc-100 hover:border-[#B8893A]/50 font-medium transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
             >
               <span className="relative z-10">Backup &amp; Cloud Sync</span>
             </button>
@@ -1841,7 +1912,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
         </div>
 
         {/* Sticky Mobile / Tablet Segmented Switcher: Setup & Inputs vs Live Preview & Export */}
-        <div className="lg:hidden sticky top-[64px] z-30 no-print -mx-4 sm:-mx-6 px-4 sm:px-6 py-2.5 mb-4 bg-[#050507]/95 backdrop-blur-xl border-y border-white/[0.08]">
+        <div className="lg:hidden sticky top-[64px] z-30 no-print -mx-4 sm:-mx-6 px-4 sm:px-6 py-2.5 mb-4 bg-[#050507]/95 backdrop-blur-xl border-y border-white/10">
           <SpringPillTabs<'setup' | 'preview'>
             ariaLabel="Mobile workspace view switcher"
             value={mobilePane}
@@ -1896,7 +1967,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
             exportingChapterPack={exportingChapterPack}
           />
         ) : (
-          <main className="print-workspace max-w-[1600px] mx-auto rounded-2xl overflow-hidden border border-white/[0.08] shadow-[0_18px_48px_-20px_rgba(20,24,33,0.18)] flex flex-col lg:flex-row bg-[#0D111A]">
+          <main className="print-workspace max-w-[1600px] mx-auto rounded-2xl overflow-hidden border border-white/10 shadow-[0_18px_48px_-20px_rgba(20,24,33,0.18)] flex flex-col lg:flex-row bg-[#121318]/85 backdrop-blur-xl">
             <TeacherStudio
               studioTab={studioTab}
               onStudioTabChange={setStudioTab}
@@ -1925,6 +1996,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
               aiError={aiError}
               aiSettings={aiSettings}
               hasServerGeminiKey={hasServerGeminiKey}
+              usingOfflineBank={usingOfflineBank}
               onOpenSettings={(t = 'ai') => {
                 setSettingsTab(t);
                 setSettingsOpen(true);
@@ -1990,7 +2062,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
       {/* Sticky Bottom Tab Bar for Mobile & Tablet (< 1024px) */}
       <nav
         aria-label="Primary mobile workspace tabs"
-        className="no-print lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[#0D111A]/96 backdrop-blur-xl border-t border-white/[0.08] pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_24px_rgba(20,24,33,0.08)]"
+        className="no-print lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[#121318]/85 backdrop-blur-xl border-t border-white/10 pb-[env(safe-area-inset-bottom)] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08),0_-12px_32px_rgba(0,0,0,0.65)]"
       >
         <div className="grid grid-cols-3 gap-1 px-2 py-1.5 max-w-lg mx-auto">
           <button
@@ -2000,7 +2072,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
             className={`flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 rounded-xl text-[11px] font-semibold transition-all duration-200 cursor-pointer ${
               workspaceMode === 'exam'
                 ? 'accent-badge border shadow-xs'
-                : 'text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-white/[0.08]'
+                : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.08]'
             }`}
           >
             <span className="text-base leading-none" aria-hidden="true">📝</span>
@@ -2014,7 +2086,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
             className={`flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 rounded-xl text-[11px] font-semibold transition-all duration-200 cursor-pointer ${
               workspaceMode === 'lesson'
                 ? 'accent-badge border shadow-xs'
-                : 'text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-white/[0.08]'
+                : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.08]'
             }`}
           >
             <span className="text-base leading-none" aria-hidden="true">📅</span>
@@ -2028,7 +2100,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
             className={`flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 rounded-xl text-[11px] font-semibold transition-all duration-200 cursor-pointer ${
               workspaceMode === 'daily_update'
                 ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-400/35 shadow-xs'
-                : 'text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-white/[0.08]'
+                : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.08]'
             }`}
           >
             <span className="text-base leading-none" aria-hidden="true">📊</span>
@@ -2038,10 +2110,10 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
       </nav>
 
       {/* Quiet Warm Archival Footer */}
-      <footer className="no-print relative z-10 border-t border-white/[0.08] bg-[#050507] py-8 px-5 sm:px-8 lg:px-12 mt-auto">
-        <div className="max-w-[1600px] mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-[#94A3B8]">
+      <footer className="no-print relative z-10 border-t border-white/10 bg-[#050507] py-8 px-5 sm:px-8 lg:px-12 mt-auto">
+        <div className="max-w-[1600px] mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-zinc-400">
           <div className="flex items-center gap-3">
-            <span className="hw-display font-black text-sm tracking-wide text-[#F1F5F9]">PrashnPatra</span>
+            <span className="hw-display font-black text-sm tracking-wide text-zinc-100">PrashnPatra</span>
             <button
               type="button"
               onClick={() => setPrivacyModalOpen(true)}
@@ -2126,7 +2198,7 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
               ? 'bg-[#059669] text-white border-emerald-400/35'
               : toast.tone === 'error'
                 ? 'bg-[#BE123C] text-white border-rose-800/40'
-                : 'bg-[#1A2132] text-[#F1F5F9] border-[#B8893A]/45'
+                : 'bg-[#121318]/90 text-zinc-100 border-[#B8893A]/45'
           }`}
         >
           {toast.msg}

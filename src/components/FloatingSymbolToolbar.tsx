@@ -121,7 +121,7 @@ export const FloatingSymbolToolbar: React.FC = () => {
       role="toolbar"
       aria-label="Quick Math, Science and Commerce Symbols"
     >
-      <div className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-[#141821]/95 backdrop-blur-xl text-[#F1F5F9] border border-[#B8893A]/55 shadow-[0_14px_34px_rgba(20,24,33,0.35)] overflow-x-auto studio-scroll">
+      <div className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-[#121318]/85 backdrop-blur-xl backdrop-blur-xl text-zinc-100 border border-[#B8893A]/55 shadow-[0_14px_34px_rgba(20,24,33,0.35)] overflow-x-auto studio-scroll">
         <span className="hidden sm:inline text-[10px] hw-mono uppercase tracking-wider text-[#D2A65A] font-semibold px-1.5 shrink-0">
           Symbols
         </span>
@@ -151,7 +151,7 @@ export const FloatingSymbolToolbar: React.FC = () => {
           }}
           aria-label="Hide symbol bar"
           title="Hide symbol toolbar"
-          className="ml-0.5 p-1 rounded-full text-[#F1F5F9]/60 hover:text-white hover:bg-white/10 shrink-0 cursor-pointer"
+          className="ml-0.5 p-1 rounded-full text-zinc-100/60 hover:text-white hover:bg-white/10 shrink-0 cursor-pointer"
         >
           <X className="w-3.5 h-3.5" />
         </button>

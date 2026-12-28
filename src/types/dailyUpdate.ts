@@ -25,4 +25,6 @@ export interface DailyUpdateTemplateData {
   dateFormatted: string; // DD/MM/YYYY
   dayLabel: string; // e.g. Monday
   rows: DailyUpdateRow[];
+  roseRockstar?: string;
+  showRoseRockstar?: boolean;
 }

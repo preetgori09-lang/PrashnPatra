@@ -53,13 +53,13 @@ const QuestionTable: React.FC<{ table: QuestionTableData; compact?: boolean }> =
         dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(table.caption) }}
       />
     )}
-    <table className="w-full border-collapse border border-white/[0.14] text-[11.5px] paper-sans tabular-nums">
+    <table className="w-full border-collapse border border-white/12 text-[11.5px] paper-sans tabular-nums">
       <thead>
         <tr className="bg-white/[0.06]">
           {table.headers.map((header, idx) => (
             <th
               key={idx}
-              className={`border border-white/[0.14] font-semibold text-left text-[#1E293B] ${
+              className={`border border-white/12 font-semibold text-left text-[#1E293B] ${
                 compact ? 'px-2 py-1' : 'px-2.5 py-1.5'
               } ${/(₹|amount|debit|credit|cr\.|dr\.|value|mc|tc|tfc|tvc|cr)/i.test(header) ? 'text-right' : ''}`}
               dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(header) }}
@@ -69,7 +69,7 @@ const QuestionTable: React.FC<{ table: QuestionTableData; compact?: boolean }> =
       </thead>
       <tbody>
         {table.rows.map((row, rIdx) => (
-          <tr key={rIdx} className={rIdx % 2 === 1 ? 'bg-white/[0.06]' : 'bg-[#141926]'}>
+          <tr key={rIdx} className={rIdx % 2 === 1 ? 'bg-white/[0.06]' : 'bg-[#121318]/85'}>
             {row.map((cell, cIdx) => {
               const header = table.headers[cIdx] || '';
               const isNumericCol =
@@ -78,7 +78,7 @@ const QuestionTable: React.FC<{ table: QuestionTableData; compact?: boolean }> =
               return (
                 <td
                   key={cIdx}
-                  className={`border border-white/[0.14] align-top whitespace-pre-line text-[#1E293B] ${
+                  className={`border border-white/12 align-top whitespace-pre-line text-[#1E293B] ${
                     compact ? 'px-2 py-1' : 'px-2.5 py-1.5'
                   } ${isNumericCol ? 'text-right' : 'text-left'}`}
                   dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(cell) }}
@@ -816,23 +816,23 @@ export const A4PaperPreview: React.FC<A4PaperPreviewProps> = ({
             {/* Right Dock Actions */}
             <div className="relative z-10 flex items-center gap-1.5 flex-wrap">
               {/* Zoom Pill */}
-              <div className="hidden sm:inline-flex items-center gap-0.5 px-1 py-0.5 bg-[#141926] border border-white/[0.08] rounded-xl text-xs text-[#CBD5E1] mr-0.5">
+              <div className="hidden sm:inline-flex items-center gap-0.5 px-1 py-0.5 bg-[#121318]/85 border border-white/10 rounded-xl text-xs text-zinc-300 mr-0.5">
                 <button
                   type="button"
                   onClick={() => setZoom((z) => Math.max(75, z - 10))}
-                  className="p-1 rounded-lg hover:bg-white/[0.08] hover:text-[#F1F5F9] transition-all duration-200 cursor-pointer active:scale-[0.98]"
+                  className="p-1 rounded-lg hover:bg-white/[0.08] hover:text-zinc-100 transition-all duration-200 cursor-pointer active:scale-[0.98]"
                   aria-label="Zoom out"
                   title="Zoom out"
                 >
                   <ZoomOut className="w-3.5 h-3.5" />
                 </button>
-                <span className="w-10 text-center text-[11px] font-mono font-medium text-[#F1F5F9] tabular-nums">
+                <span className="w-10 text-center text-[11px] font-mono font-medium text-zinc-100 tabular-nums">
                   {zoom}%
                 </span>
                 <button
                   type="button"
                   onClick={() => setZoom((z) => Math.min(120, z + 10))}
-                  className="p-1 rounded-lg hover:bg-white/[0.08] hover:text-[#F1F5F9] transition-all duration-200 cursor-pointer active:scale-[0.98]"
+                  className="p-1 rounded-lg hover:bg-white/[0.08] hover:text-zinc-100 transition-all duration-200 cursor-pointer active:scale-[0.98]"
                   aria-label="Zoom in"
                   title="Zoom in"
                 >
@@ -845,7 +845,7 @@ export const A4PaperPreview: React.FC<A4PaperPreviewProps> = ({
                   type="button"
                   onClick={onSaveToBank}
                   title="Save this paper cleanly to your local library"
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#F1F5F9] bg-[#141926] border border-white/[0.08] rounded-xl hover:bg-white/[0.08] hover:border-[#B8893A]/55 transition-all duration-200 ease-out whitespace-nowrap shrink-0 cursor-pointer hover:-translate-y-0.5 active:scale-[0.98]"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-zinc-100 bg-white/[0.06] border border-white/10 rounded-xl hover:bg-white/[0.08] hover:border-[#B8893A]/55 transition-all duration-200 ease-out whitespace-nowrap shrink-0 cursor-pointer hover:-translate-y-0.5 active:scale-[0.98]"
                 >
                   <BookmarkPlus className="w-3.5 h-3.5 text-[var(--accent-light)]" />
                   <span className="hidden md:inline">Save Paper</span>
@@ -857,7 +857,7 @@ export const A4PaperPreview: React.FC<A4PaperPreviewProps> = ({
                   type="button"
                   onClick={onDownloadDoc}
                   title="Export formatted Word-compatible .DOC file"
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#F1F5F9] bg-[#141926] border border-white/[0.08] rounded-xl hover:bg-white/[0.08] hover:border-[#B8893A]/55 transition-all duration-200 ease-out whitespace-nowrap shrink-0 cursor-pointer hover:-translate-y-0.5 active:scale-[0.98]"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-zinc-100 bg-white/[0.06] border border-white/10 rounded-xl hover:bg-white/[0.08] hover:border-[#B8893A]/55 transition-all duration-200 ease-out whitespace-nowrap shrink-0 cursor-pointer hover:-translate-y-0.5 active:scale-[0.98]"
                 >
                   <FileText className="w-3.5 h-3.5 text-[var(--accent-light)]" />
                   <span className="hidden sm:inline">Export .DOC</span>
@@ -868,12 +868,12 @@ export const A4PaperPreview: React.FC<A4PaperPreviewProps> = ({
                 type="button"
                 onClick={handleCopy}
                 title="Copy formatted HTML & text for Google Docs / Word"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#F1F5F9] bg-[#141926] border border-white/[0.08] rounded-xl hover:bg-white/[0.08] hover:border-[#B8893A]/55 transition-all duration-200 ease-out whitespace-nowrap shrink-0 cursor-pointer hover:-translate-y-0.5 active:scale-[0.98]"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-zinc-100 bg-white/[0.06] border border-white/10 rounded-xl hover:bg-white/[0.08] hover:border-[#B8893A]/55 transition-all duration-200 ease-out whitespace-nowrap shrink-0 cursor-pointer hover:-translate-y-0.5 active:scale-[0.98]"
               >
                 {copied ? (
                   <Check className="w-3.5 h-3.5 text-emerald-300" />
                 ) : (
-                  <Copy className="w-3.5 h-3.5 text-[#CBD5E1]" />
+                  <Copy className="w-3.5 h-3.5 text-zinc-300" />
                 )}
                 <span>{copied ? 'Copied!' : 'Copy'}</span>
               </button>
@@ -881,7 +881,7 @@ export const A4PaperPreview: React.FC<A4PaperPreviewProps> = ({
               <button
                 type="button"
                 onClick={onPrintCombined}
-                className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#F1F5F9] bg-[#141926] border border-white/[0.08] rounded-xl hover:bg-white/[0.08] hover:border-emerald-400/35 transition-all duration-200 ease-out whitespace-nowrap shrink-0 cursor-pointer hover:-translate-y-0.5 active:scale-[0.98]"
+                className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-zinc-100 bg-white/[0.06] border border-white/10 rounded-xl hover:bg-white/[0.08] hover:border-emerald-400/35 transition-all duration-200 ease-out whitespace-nowrap shrink-0 cursor-pointer hover:-translate-y-0.5 active:scale-[0.98]"
                 title="Download / Print Question Paper + Answer Key PDF"
               >
                 <Printer className="w-3.5 h-3.5 text-emerald-300" />
@@ -892,7 +892,7 @@ export const A4PaperPreview: React.FC<A4PaperPreviewProps> = ({
                 type="button"
                 onClick={onPrintSingle}
                 title="Print A4 or Save as PDF"
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white accent-btn-primary rounded-xl whitespace-nowrap shrink-0 cursor-pointer hover:-translate-y-0.5 active:scale-[0.98]"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold accent-btn-primary rounded-xl whitespace-nowrap shrink-0 cursor-pointer hover:-translate-y-0.5 active:scale-[0.98]"
               >
                 <Printer className="w-3.5 h-3.5" />
                 Print A4
@@ -900,10 +900,10 @@ export const A4PaperPreview: React.FC<A4PaperPreviewProps> = ({
             </div>
 
             {/* V2 Secondary Action Strip: Sets A/B/C, Share Student Quiz, Chapter Pack PDF */}
-            <div className="relative z-10 w-full pt-2 mt-1 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-2">
+            <div className="relative z-10 w-full pt-2 mt-1 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5">
                 {generatedSetsActive && onSelectSet ? (
-                  <div className="inline-flex items-center gap-1 bg-[#141926] border border-white/[0.08] rounded-xl p-0.5">
+                  <div className="inline-flex items-center gap-1 bg-[#121318]/85 border border-white/10 rounded-xl p-0.5">
                     {(['A', 'B', 'C'] as PaperSetCode[]).map((code) => (
                       <button
                         key={code}
@@ -911,8 +911,8 @@ export const A4PaperPreview: React.FC<A4PaperPreviewProps> = ({
                         onClick={() => onSelectSet(code)}
                         className={`px-2.5 py-1 text-[11px] font-bold rounded-lg transition-all cursor-pointer ${
                           activeSetCode === code
-                            ? 'accent-pill text-white shadow-xs'
-                            : 'text-[#CBD5E1] hover:bg-[#141926]'
+                            ? 'accent-pill shadow-xs'
+                            : 'text-zinc-300 hover:bg-white/[0.10]'
                         }`}
                       >
                         Set {code}
@@ -924,7 +924,7 @@ export const A4PaperPreview: React.FC<A4PaperPreviewProps> = ({
                         onClick={onClearSets}
                         title="Return to master paper"
                         aria-label="Clear generated sets"
-                        className="p-1 text-[#94A3B8] hover:text-rose-300 rounded-lg cursor-pointer"
+                        className="p-1 text-zinc-400 hover:text-rose-300 rounded-lg cursor-pointer"
                       >
                         <X className="w-3 h-3" />
                       </button>
@@ -935,7 +935,7 @@ export const A4PaperPreview: React.FC<A4PaperPreviewProps> = ({
                     <button
                       type="button"
                       onClick={onGenerateSets}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11.5px] font-semibold text-[#F1F5F9] bg-[#141926] border border-white/[0.08] rounded-xl hover:bg-[#141926] hover:border-[#B8893A]/55 transition-all cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11.5px] font-semibold text-zinc-100 bg-white/[0.06] border border-white/10 rounded-xl hover:bg-white/[0.10] hover:border-[#B8893A]/55 transition-all cursor-pointer whitespace-nowrap"
                     >
                       <Shuffle className="w-3.5 h-3.5 text-[var(--accent-light)]" />
                       <span>Generate Sets (A / B / C)</span>
@@ -979,10 +979,10 @@ export const A4PaperPreview: React.FC<A4PaperPreviewProps> = ({
         </div>
 
         {/* Desk Status Strip */}
-        <div className="no-print text-[11px] text-[#94A3B8] mb-3.5 self-center flex items-center gap-2 flex-wrap justify-center">
+        <div className="no-print text-[11px] text-zinc-400 mb-3.5 self-center flex items-center gap-2 flex-wrap justify-center">
           <span>Click any text directly on the A4 sheet to edit</span>
           <span className="text-slate-600">·</span>
-          <span className="font-mono text-[10.5px] px-2 py-0.5 rounded-md bg-[#0D111A] border border-white/[0.08] text-[#CBD5E1] tabular-nums">
+          <span className="font-mono text-[10.5px] px-2 py-0.5 rounded-md bg-[#121318]/85 backdrop-blur-xl border border-white/10 text-zinc-300 tabular-nums">
             {questions.length} Qs · {totalMarks} Marks
           </span>
         </div>

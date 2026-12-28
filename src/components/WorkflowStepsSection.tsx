@@ -110,7 +110,7 @@ export const WorkflowStepsSection: React.FC<WorkflowStepsSectionProps> = ({
   return (
     <section
       ref={sectionRef}
-      className="no-print relative z-10 py-20 px-5 sm:px-8 lg:px-12 border-b border-white/[0.08]"
+      className="no-print relative z-10 py-20 px-5 sm:px-8 lg:px-12 border-b border-white/10"
     >
       <div className="max-w-7xl mx-auto">
         <div className="max-w-2xl mb-12 space-y-3">
@@ -203,7 +203,7 @@ export const WorkflowStepsSection: React.FC<WorkflowStepsSectionProps> = ({
             <button
               type="button"
               onClick={() => onLaunchWorkflowStep(activeStep.action)}
-              className="inline-flex items-center gap-2 px-5 py-3 rounded-xl accent-btn-primary text-white font-semibold text-xs sm:text-sm hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-2 px-5 py-3 rounded-xl accent-btn-primary font-semibold text-xs sm:text-sm hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer whitespace-nowrap"
             >
               {activeIdx === 0 ? (
                 <FileUp className="w-4 h-4" />

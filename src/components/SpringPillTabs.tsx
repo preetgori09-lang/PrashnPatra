@@ -28,7 +28,7 @@ export function SpringPillTabs<T extends string>({
   className = '',
   tabClassName = '',
   defaultPillClassName = 'accent-pill',
-  inactiveTextClassName = 'text-[#94A3B8] hover:text-[#F1F5F9]',
+  inactiveTextClassName = 'text-zinc-400 hover:text-zinc-100',
   fullWidth = false,
 }: SpringPillTabsProps<T>) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -111,7 +111,7 @@ export function SpringPillTabs<T extends string>({
       ref={containerRef}
       role="tablist"
       aria-label={ariaLabel}
-      className={`relative p-1 bg-[#141926] border border-white/[0.08] ${
+      className={`relative p-1 bg-white/[0.05] backdrop-blur-md border border-white/12 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)] ${
         fullWidth ? 'flex w-full' : 'inline-flex flex-wrap items-center'
       } ${className}`}
     >
@@ -147,7 +147,8 @@ export function SpringPillTabs<T extends string>({
               fullWidth ? 'flex-1' : ''
             } ${tabClassName} ${
               isActive
-                ? item.activeTextClassName || 'text-white'
+                ? item.activeTextClassName ||
+                  (item.pillClassName ? 'text-white' : 'text-[var(--cta-text)]')
                 : inactiveTextClassName
             }`}
           >

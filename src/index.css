@@ -13,37 +13,46 @@
 :root {
   color-scheme: dark;
   --bg-studio: #050507;
-  --bg-card: #0D111A;
-  --text-ink: #F1F5F9;
-  --text-muted: #94A3B8;
-  --accent-primary: #B8893A;
-  --accent-hover: #D2A65A;
-  --accent-light: #E2BE79;
-  --accent-glow: rgba(184, 137, 58, 0.30);
-  --accent-glow-strong: rgba(184, 137, 58, 0.65);
-  --accent-soft: rgba(184, 137, 58, 0.14);
-  --accent-border: rgba(184, 137, 58, 0.42);
-  --accent-veil: rgba(184, 137, 58, 0.18);
+  --bg-card: rgba(18, 19, 24, 0.85);
+  --bg-input: rgba(11, 12, 16, 0.90);
+  --text-ink: #F4F4F5;
+  --text-muted: #A1A1AA;
+  --accent-primary: #F1EEE8;
+  --accent-hover: #36d67e;
+  --accent-light: #E4E4E7;
+  --accent-glow: rgba(255, 255, 255, 0.14);
+  --accent-glow-strong: rgba(255, 255, 255, 0.34);
+  --accent-soft: rgba(255, 255, 255, 0.08);
+  --accent-border: rgba(255, 255, 255, 0.18);
+  --accent-veil: rgba(107, 94, 158, 0.14);
+  --cta-bg: #F1EEE8;
+  --cta-text: #050507;
+  --cta-hover-bg: #36d67e;
+  --cta-hover-text: #050507;
+  --cta-shadow: 0 0 20px rgba(255, 255, 255, 0.08);
   --accent-indigo: var(--accent-primary);
   --accent-cobalt: #60A5FA;
   --accent-emerald: #34D399;
-  --border-hairline: rgba(255, 255, 255, 0.08);
+  --border-hairline: rgba(255, 255, 255, 0.10);
 }
 
-/* Dynamic Accent Color Utility Classes */
+/* Dynamic Frosted Glass / Custom Accent CTA Utility Classes */
 .accent-btn-primary {
-  background-color: var(--accent-primary);
-  box-shadow: 0 10px 25px -5px var(--accent-glow);
-  transition: background-color 300ms ease, border-color 300ms ease, box-shadow 300ms ease, transform 200ms ease, opacity 200ms ease;
+  background-color: var(--cta-bg);
+  color: var(--cta-text);
+  box-shadow: var(--cta-shadow);
+  transition: background-color 220ms ease, color 220ms ease, border-color 220ms ease, box-shadow 220ms ease, transform 200ms ease, opacity 200ms ease;
 }
 
 .accent-btn-primary:hover:not(:disabled) {
-  background-color: var(--accent-hover);
+  background-color: var(--cta-hover-bg);
+  color: var(--cta-hover-text);
 }
 
 .accent-pill {
-  background-color: var(--accent-primary);
-  box-shadow: 0 2px 10px var(--accent-glow);
+  background-color: var(--cta-bg);
+  color: var(--cta-text);
+  box-shadow: var(--cta-shadow);
 }
 
 .accent-text {
@@ -60,15 +69,18 @@
 
 .accent-focus:focus {
   outline: none;
-  border-color: var(--accent-hover);
-  box-shadow: 0 0 0 2px var(--accent-soft);
+  border-color: rgba(255, 255, 255, 0.30);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.10);
 }
 
 html,
 body {
   font-family: var(--font-sans);
   background-color: #050507;
-  color: #F1F5F9;
+  background-image: radial-gradient(circle at 50% 0%, rgba(107, 94, 158, 0.10), transparent 60%);
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+  color: #F4F4F5;
   accent-color: var(--accent-primary);
   overflow-x: hidden;
   max-width: 100vw;
@@ -84,8 +96,8 @@ body {
   }
 
   .print-root option {
-    background-color: #0D111A;
-    color: #F1F5F9;
+    background-color: #121318;
+    color: #F4F4F5;
   }
 }
 
@@ -118,16 +130,18 @@ body {
   font-family: var(--font-sans-paper);
 }
 
-/* Dark Obsidian Smoked-Glass Panel + Hairline Border & Accent Spotlight */
+/* Frosted Smoked-Glass Panel + Hairline Rim Border & Top Specular Highlight */
 .studio-card,
 .spotlight-card {
   position: relative;
-  background-color: #0D111A;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  color: #F1F5F9;
+  background-color: rgba(18, 19, 24, 0.85);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  color: #F4F4F5;
   box-shadow:
-    0 18px 42px -20px rgba(0, 0, 0, 0.8),
-    0 1px 0 rgba(255, 255, 255, 0.06) inset;
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.08),
+    0 24px 54px -22px rgba(0, 0, 0, 0.88);
   transition: border-color 240ms cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
     background-color 240ms ease;
@@ -174,13 +188,13 @@ body {
   z-index: 2;
 }
 
-/* Dark Obsidian Drafting Desk Stage behind the crisp white A4 preview sheet */
+/* Deep Obsidian Drafting Desk Stage behind crisp white A4 & spreadsheet sheets */
 .desk-dot-grid {
-  background-color: #07090F;
+  background-color: #050507;
   background-image:
-    radial-gradient(ellipse 80% 55% at 50% 0%, rgba(108, 95, 158, 0.12), transparent 72%),
-    radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
-  background-size: 100% 100%, 22px 22px;
+    radial-gradient(circle at 50% 0%, rgba(107, 94, 158, 0.10), transparent 60%),
+    radial-gradient(rgba(255, 255, 255, 0.055) 1px, transparent 1px);
+  background-size: 100% 100%, 24px 24px;
 }
 
 /* Subtle architectural corner crop marks around the physical A4 paper (hidden on print) */
@@ -339,8 +353,11 @@ body {
 /* Bento card with subtle inner radial glow following mouse coordinates */
 .bento-card {
   position: relative;
-  background-color: #0D111A;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background-color: rgba(18, 19, 24, 0.85);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
   transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
     border-color 300ms cubic-bezier(0.22, 1, 0.36, 1),
     background-color 300ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -662,6 +679,7 @@ html.lenis body {
     padding: 0 !important;
     overflow: visible !important;
     background: #FFFFFF !important;
+    background-image: none !important;
     color: #0F172A !important;
     color-scheme: light !important;
     font-size: 10.5pt;

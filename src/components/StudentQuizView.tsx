@@ -72,16 +72,16 @@ export const StudentQuizView: React.FC<StudentQuizViewProps> = ({ quiz, onExitTo
   const answeredCount = Object.keys(answers).length;
 
   return (
-    <div className="min-h-screen bg-[#050507] text-[#F1F5F9] flex flex-col">
+    <div className="min-h-screen bg-[#050507] text-zinc-100 flex flex-col">
       {/* Minimal Distraction-Free Header */}
-      <header className="sticky top-0 z-30 bg-[#0D111A]/95 backdrop-blur-xl border-b border-white/[0.08] px-4 sm:px-8 py-3">
+      <header className="sticky top-0 z-30 bg-[#121318]/90 backdrop-blur-xl backdrop-blur-xl border-b border-white/10 px-4 sm:px-8 py-3">
         <div className="max-w-5xl mx-auto flex items-center justify-between gap-4">
           <div className="min-w-0">
             <div className="text-[10.5px] font-mono uppercase tracking-wider text-[var(--accent-light)] truncate">
               {quiz.school ? `${quiz.school} · ` : ''}
               {quiz.board} · Class {quiz.classLevel} · {quiz.subject}
             </div>
-            <h1 className="font-editorial italic text-2xl sm:text-3xl leading-tight text-[#F1F5F9] truncate">
+            <h1 className="font-editorial italic text-2xl sm:text-3xl leading-tight text-zinc-100 truncate">
               {quiz.title}
             </h1>
           </div>
@@ -92,7 +92,7 @@ export const StudentQuizView: React.FC<StudentQuizViewProps> = ({ quiz, onExitTo
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-mono text-xs font-semibold border tabular-nums ${
                   secondsLeft < 60
                     ? 'bg-rose-500/15 border-rose-500/40 text-rose-300 animate-pulse'
-                    : 'bg-[#141926] border-white/[0.08] text-[#F1F5F9]'
+                    : 'bg-[#121318]/85 border-white/10 text-zinc-100'
                 }`}
               >
                 <Clock className="w-3.5 h-3.5 text-[var(--accent-light)]" />
@@ -103,7 +103,7 @@ export const StudentQuizView: React.FC<StudentQuizViewProps> = ({ quiz, onExitTo
               <button
                 type="button"
                 onClick={onExitToStudio}
-                className="text-xs font-semibold text-[#94A3B8] hover:text-[#F1F5F9] px-2.5 py-1.5 rounded-lg border border-white/[0.08] bg-[#141926] cursor-pointer"
+                className="text-xs font-semibold text-zinc-400 hover:text-zinc-100 px-2.5 py-1.5 rounded-lg border border-white/10 bg-white/[0.06] cursor-pointer"
               >
                 Exit Quiz
               </button>
@@ -116,14 +116,14 @@ export const StudentQuizView: React.FC<StudentQuizViewProps> = ({ quiz, onExitTo
         {!submitted ? (
           <div className="grid grid-cols-1 lg:grid-cols-[1fr_260px] gap-6 items-start">
             {/* Active Question Card */}
-            <div className="bg-[#0D111A] border border-white/[0.08] rounded-2xl p-5 sm:p-7 shadow-[0_14px_40px_-20px_rgba(20,24,33,0.18)] space-y-6">
-              <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/[0.08]">
-                <div className="flex items-center gap-2 text-xs font-mono text-[#94A3B8]">
-                  <span className="font-bold text-[#F1F5F9]">
+            <div className="bg-[#121318]/85 backdrop-blur-xl border border-white/10 rounded-2xl p-5 sm:p-7 shadow-[0_14px_40px_-20px_rgba(20,24,33,0.18)] space-y-6">
+              <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/10">
+                <div className="flex items-center gap-2 text-xs font-mono text-zinc-400">
+                  <span className="font-bold text-zinc-100">
                     Question {currentIdx + 1} of {quiz.questions.length}
                   </span>
                   <span>·</span>
-                  <span className="px-2 py-0.5 rounded bg-[#141926] border border-white/[0.08] text-[var(--accent-light)] font-semibold">
+                  <span className="px-2 py-0.5 rounded bg-[#121318]/85 border border-white/10 text-[var(--accent-light)] font-semibold">
                     {currentQ.m} Mark{currentQ.m > 1 ? 's' : ''}
                   </span>
                 </div>
@@ -136,7 +136,7 @@ export const StudentQuizView: React.FC<StudentQuizViewProps> = ({ quiz, onExitTo
                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer transition-colors ${
                     flagged[currentIdx]
                       ? 'bg-amber-500/15 border-amber-500/45 text-amber-300'
-                      : 'bg-[#141926] border-white/[0.08] text-[#94A3B8] hover:text-[#F1F5F9]'
+                      : 'bg-white/[0.06] border-white/10 text-zinc-400 hover:text-zinc-100'
                   }`}
                 >
                   <Flag className="w-3 h-3" />
@@ -144,7 +144,7 @@ export const StudentQuizView: React.FC<StudentQuizViewProps> = ({ quiz, onExitTo
                 </button>
               </div>
 
-              <div className="text-base sm:text-lg font-medium leading-relaxed text-[#F1F5F9] whitespace-pre-wrap">
+              <div className="text-base sm:text-lg font-medium leading-relaxed text-zinc-100 whitespace-pre-wrap">
                 {currentQ.t}
               </div>
 
@@ -158,15 +158,15 @@ export const StudentQuizView: React.FC<StudentQuizViewProps> = ({ quiz, onExitTo
                       onClick={() => setAnswers((prev) => ({ ...prev, [currentIdx]: oIdx }))}
                       className={`w-full flex items-center gap-3 px-4 py-3.5 rounded-xl border text-left text-sm transition-all cursor-pointer ${
                         selected
-                          ? 'bg-[#B8893A]/14 border-[#B8893A] text-[#F1F5F9] font-semibold shadow-xs'
-                          : 'bg-[#141926] border-white/[0.08] text-[#CBD5E1] hover:border-[#B8893A]/55'
+                          ? 'bg-[#B8893A]/14 border-[#B8893A] text-zinc-100 font-semibold shadow-xs'
+                          : 'bg-white/[0.06] border-white/10 text-zinc-300 hover:border-[#B8893A]/55'
                       }`}
                     >
                       <span
                         className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-mono font-bold shrink-0 ${
                           selected
                             ? 'bg-[#B8893A] text-white'
-                            : 'bg-[#050507] text-[#94A3B8] border border-white/[0.08]'
+                            : 'bg-[#050507] text-zinc-400 border border-white/10'
                         }`}
                       >
                         {OPTION_LETTERS[oIdx] || oIdx + 1}
@@ -177,12 +177,12 @@ export const StudentQuizView: React.FC<StudentQuizViewProps> = ({ quiz, onExitTo
                 })}
               </div>
 
-              <div className="pt-4 border-t border-white/[0.08] flex items-center justify-between gap-3">
+              <div className="pt-4 border-t border-white/10 flex items-center justify-between gap-3">
                 <button
                   type="button"
                   disabled={currentIdx === 0}
                   onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
-                  className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#141926] border border-white/[0.08] text-[#F1F5F9] disabled:opacity-35 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white/[0.06] border border-white/10 text-zinc-100 disabled:opacity-35 cursor-pointer"
                 >
                   <ChevronLeft className="w-4 h-4" />
                   Previous
@@ -192,7 +192,7 @@ export const StudentQuizView: React.FC<StudentQuizViewProps> = ({ quiz, onExitTo
                   <button
                     type="button"
                     onClick={() => setCurrentIdx((i) => Math.min(quiz.questions.length - 1, i + 1))}
-                    className="inline-flex items-center gap-1 px-4 py-2 rounded-xl text-xs font-semibold text-white bg-[#1A2132] hover:bg-[#2E3440] cursor-pointer"
+                    className="inline-flex items-center gap-1 px-4 py-2 rounded-xl text-xs font-semibold text-white bg-[#121318]/90 hover:bg-white/[0.12] cursor-pointer"
                   >
                     Next
                     <ChevronRight className="w-4 h-4" />
@@ -210,10 +210,10 @@ export const StudentQuizView: React.FC<StudentQuizViewProps> = ({ quiz, onExitTo
             </div>
 
             {/* Question Palette */}
-            <aside className="bg-[#0D111A] border border-white/[0.08] rounded-2xl p-4 space-y-4">
+            <aside className="bg-[#121318]/85 backdrop-blur-xl border border-white/10 rounded-2xl p-4 space-y-4">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-[#F1F5F9]">Question Palette</span>
-                <span className="font-mono text-[#94A3B8] tabular-nums">
+                <span className="font-bold text-zinc-100">Question Palette</span>
+                <span className="font-mono text-zinc-400 tabular-nums">
                   {answeredCount}/{quiz.questions.length} done
                 </span>
               </div>
@@ -230,14 +230,14 @@ export const StudentQuizView: React.FC<StudentQuizViewProps> = ({ quiz, onExitTo
                       onClick={() => setCurrentIdx(idx)}
                       className={`h-9 rounded-lg font-mono text-xs font-bold border transition-all cursor-pointer ${
                         isCurrent
-                          ? 'ring-2 ring-white/80 ring-offset-1 ring-offset-[#0D111A]'
+                          ? 'ring-2 ring-white/80 ring-offset-1 ring-offset-[#121318]'
                           : ''
                       } ${
                         isFlagged
                           ? 'bg-amber-500/15 border-amber-500/50 text-amber-300'
                           : isAnswered
                             ? 'bg-emerald-600 border-emerald-400/35 text-white'
-                            : 'bg-[#141926] border-white/[0.08] text-[#94A3B8]'
+                            : 'bg-white/[0.06] border-white/10 text-zinc-400'
                       }`}
                     >
                       {idx + 1}
@@ -246,7 +246,7 @@ export const StudentQuizView: React.FC<StudentQuizViewProps> = ({ quiz, onExitTo
                 })}
               </div>
 
-              <div className="pt-2 border-t border-white/[0.08] space-y-1 text-[11px] text-[#94A3B8]">
+              <div className="pt-2 border-t border-white/10 space-y-1 text-[11px] text-zinc-400">
                 <div className="flex items-center gap-2">
                   <span className="w-3 h-3 rounded bg-emerald-600 inline-block" /> Answered
                 </div>
@@ -254,7 +254,7 @@ export const StudentQuizView: React.FC<StudentQuizViewProps> = ({ quiz, onExitTo
                   <span className="w-3 h-3 rounded bg-amber-500/20 border border-amber-500 inline-block" /> Flagged for review
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="w-3 h-3 rounded bg-[#141926] border border-white/[0.14] inline-block" /> Unanswered
+                  <span className="w-3 h-3 rounded bg-[#121318]/85 border border-white/12 inline-block" /> Unanswered
                 </div>
               </div>
 
@@ -270,14 +270,14 @@ export const StudentQuizView: React.FC<StudentQuizViewProps> = ({ quiz, onExitTo
         ) : (
           /* Results & Step-by-Step Review */
           <div className="space-y-6">
-            <div className="bg-[#0D111A] border border-white/[0.08] rounded-2xl p-6 sm:p-8 text-center space-y-3 shadow-sm">
+            <div className="bg-[#121318]/85 backdrop-blur-xl border border-white/10 rounded-2xl p-6 sm:p-8 text-center space-y-3 shadow-sm">
               <div className="text-xs font-mono uppercase tracking-wider text-[var(--accent-light)] font-semibold">
                 Practice Quiz Summary
               </div>
-              <div className="font-editorial text-5xl sm:text-6xl text-[#F1F5F9] tabular-nums">
+              <div className="font-editorial text-5xl sm:text-6xl text-zinc-100 tabular-nums">
                 {results.earnedMarks} / {results.totalMarks}
               </div>
-              <div className="text-sm text-[#CBD5E1]">
+              <div className="text-sm text-zinc-300">
                 You answered <strong>{results.correctCount}</strong> out of{' '}
                 <strong>{quiz.questions.length}</strong> questions correctly ({results.pct}% accuracy).
               </div>
@@ -285,7 +285,7 @@ export const StudentQuizView: React.FC<StudentQuizViewProps> = ({ quiz, onExitTo
                 <button
                   type="button"
                   onClick={handleRetake}
-                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs font-semibold text-white bg-[#1A2132] hover:bg-[#2E3440] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs font-semibold text-white bg-[#121318]/90 hover:bg-white/[0.12] cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   Retake Quiz
@@ -294,7 +294,7 @@ export const StudentQuizView: React.FC<StudentQuizViewProps> = ({ quiz, onExitTo
             </div>
 
             <div className="space-y-3.5">
-              <h2 className="font-editorial italic text-2xl text-[#F1F5F9]">
+              <h2 className="font-editorial italic text-2xl text-zinc-100">
                 Detailed Answer Explanations
               </h2>
               {quiz.questions.map((q, idx) => {
@@ -303,12 +303,12 @@ export const StudentQuizView: React.FC<StudentQuizViewProps> = ({ quiz, onExitTo
                 return (
                   <div
                     key={idx}
-                    className={`bg-[#141926] rounded-2xl border p-5 space-y-3 ${
+                    className={`bg-[#121318]/85 rounded-2xl border p-5 space-y-3 ${
                       isCorrect ? 'border-emerald-400/35' : 'border-rose-400/35'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-3">
-                      <div className="text-sm font-semibold text-[#F1F5F9]">
+                      <div className="text-sm font-semibold text-zinc-100">
                         Q{idx + 1}. {q.t}
                       </div>
                       <span
@@ -336,10 +336,10 @@ export const StudentQuizView: React.FC<StudentQuizViewProps> = ({ quiz, onExitTo
                             key={oIdx}
                             className={`px-3 py-2 rounded-lg border ${
                               isAns
-                                ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-950 font-semibold'
+                                ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-200 font-semibold'
                                 : isPicked
                                   ? 'bg-rose-500/15 border-rose-400/50 text-rose-300 line-through'
-                                  : 'bg-[#0D111A]/60 border-white/[0.08] text-[#94A3B8]'
+                                  : 'bg-[#121318]/70 backdrop-blur-xl border-white/10 text-zinc-400'
                             }`}
                           >
                             ({OPTION_LETTERS[oIdx] || oIdx + 1}) {opt}
@@ -349,7 +349,7 @@ export const StudentQuizView: React.FC<StudentQuizViewProps> = ({ quiz, onExitTo
                     </div>
 
                     {q.e && (
-                      <div className="text-xs text-[#CBD5E1] bg-[#0D111A] border border-white/[0.08] rounded-lg px-3 py-2">
+                      <div className="text-xs text-zinc-300 bg-[#121318]/85 backdrop-blur-xl border border-white/10 rounded-lg px-3 py-2">
                         <strong className="text-[var(--accent-light)]">Explanation:</strong> {q.e}
                       </div>
                     )}

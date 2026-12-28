@@ -161,7 +161,7 @@ export const CardsCascadeSection: React.FC<CardsCascadeSectionProps> = ({
     <section
       id="showcase"
       ref={sectionRef}
-      className="no-print relative z-10 border-b border-white/[0.08] overflow-hidden"
+      className="no-print relative z-10 border-b border-white/10 overflow-hidden"
     >
       <div ref={pinRef} className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-12 py-20 lg:py-24">
         {/* Section Heading & Quick Selector */}
@@ -181,7 +181,7 @@ export const CardsCascadeSection: React.FC<CardsCascadeSectionProps> = ({
           <button
             type="button"
             onClick={() => onSelectPreset(activeMeta.id)}
-            className="inline-flex items-center gap-2 px-5 py-3 rounded-xl accent-btn-primary text-white font-semibold text-xs sm:text-sm hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer whitespace-nowrap shrink-0 self-start lg:self-auto"
+            className="inline-flex items-center gap-2 px-5 py-3 rounded-xl accent-btn-primary font-semibold text-xs sm:text-sm hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer whitespace-nowrap shrink-0 self-start lg:self-auto"
           >
             <span>{activeMeta.ctaLabel}</span>
             <ArrowDownRight className="w-4 h-4" />
