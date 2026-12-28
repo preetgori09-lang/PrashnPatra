@@ -31,6 +31,7 @@ export type SettingsModalTab = 'ai' | 'branding' | 'cloud';
 interface SettingsModalProps {
   open: boolean;
   initialTab?: SettingsModalTab;
+  focusKeyInput?: boolean;
   onClose: () => void;
   aiSettings: AISettings;
   onSaveAiSettings: (next: AISettings) => void;
@@ -51,6 +52,7 @@ interface SettingsModalProps {
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   open,
   initialTab = 'ai',
+  focusKeyInput = false,
   onClose,
   aiSettings,
   onSaveAiSettings,
@@ -74,10 +76,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [logoError, setLogoError] = useState<string | null>(null);
   const [copiedSql, setCopiedSql] = useState(false);
   const [showKey, setShowKey] = useState(false);
+  const personalKeyInputRef = React.useRef<HTMLInputElement | null>(null);
 
   React.useEffect(() => {
     if (open) setTab(initialTab);
   }, [open, initialTab]);
+
+  React.useEffect(() => {
+    if (!open || !focusKeyInput || tab !== 'ai') return;
+    const timer = window.setTimeout(() => {
+      personalKeyInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      personalKeyInputRef.current?.focus();
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [open, focusKeyInput, tab]);
 
   if (!open) return null;
 
@@ -305,6 +317,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </button>
                 </div>
                 <input
+                  ref={personalKeyInputRef}
+                  id="personal-gemini-api-key-input"
                   type={showKey ? 'text' : 'password'}
                   value={aiSettings.apiKey}
                   onChange={(e) => onSaveAiSettings({ ...aiSettings, apiKey: e.target.value })}

@@ -183,14 +183,40 @@ export default function App() {
   const [supabaseConfig, setSupabaseConfig] = useState<SupabaseConfig>(() =>
     loadJsonStorage(SUPABASE_CONFIG_KEY, DEFAULT_SUPABASE_CONFIG)
   );
+  const [, setKeyPoolVersion] = useState(0);
+  useEffect(() => {
+    const refreshPool = () => setKeyPoolVersion((v) => v + 1);
+    window.addEventListener('prashnapatra:key-pool-updated', refreshPool);
+    window.addEventListener('storage', refreshPool);
+    return () => {
+      window.removeEventListener('prashnapatra:key-pool-updated', refreshPool);
+      window.removeEventListener('storage', refreshPool);
+    };
+  }, []);
+
   const geminiPoolStatus = getGeminiPoolStatus(aiSettings);
   const hasServerGeminiKey = geminiPoolStatus.activeKeys > 0;
   const [usingOfflineBank, setUsingOfflineBank] = useState<boolean>(
     () => geminiPoolStatus.usingOfflineFallback
   );
 
+  const keyStatusMode: 'personal' | 'school' | 'offline' =
+    geminiPoolStatus.activeKeys === 0
+      ? 'offline'
+      : geminiPoolStatus.hasPersonalKey
+        ? 'personal'
+        : 'school';
+
+  const openPersonalKeySettings = () => {
+    setMobileMenuOpen(false);
+    setSettingsTab('ai');
+    setFocusKeyInput(true);
+    setSettingsOpen(true);
+  };
+
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsModalTab>('ai');
+  const [focusKeyInput, setFocusKeyInput] = useState(false);
   const [geminiSetupOpen, setGeminiSetupOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
@@ -1556,10 +1582,49 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
               <Database className="w-4 h-4 relative z-10" />
             </button>
 
+            {/* Live API Key Source Indicator Pill (no-print, 1-click to Personal Key input) */}
+            <button
+              type="button"
+              onClick={openPersonalKeySettings}
+              title={
+                keyStatusMode === 'personal'
+                  ? 'Personal Gemini API key active — click to edit or clear'
+                  : keyStatusMode === 'school'
+                    ? `School Gemini key pool active (${geminiPoolStatus.activeKeys} ready) — click to add your personal key`
+                    : 'All free keys resting / offline fallback active — click to add a personal key'
+              }
+              className={`no-print hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-semibold backdrop-blur-xl border whitespace-nowrap shrink-0 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer ${
+                keyStatusMode === 'personal'
+                  ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200 hover:bg-emerald-500/20'
+                  : keyStatusMode === 'school'
+                    ? 'bg-indigo-500/15 border-[#B8893A]/45 text-amber-100 hover:bg-indigo-500/25'
+                    : 'bg-amber-500/15 border-amber-400/35 text-amber-200 hover:bg-amber-500/20'
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                  keyStatusMode === 'personal'
+                    ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]'
+                    : keyStatusMode === 'school'
+                      ? 'bg-[#E3B76B] animate-pulse shadow-[0_0_8px_rgba(227,183,107,0.75)]'
+                      : 'bg-amber-400'
+                }`}
+              />
+              <span>
+                {keyStatusMode === 'personal'
+                  ? '🔑 Personal Key Active'
+                  : keyStatusMode === 'school'
+                    ? '🏫 School Key Active (By Preet)'
+                    : '📚 Offline CBSE Bank'}
+              </span>
+            </button>
+
             <button
               type="button"
               data-spotlight=""
               onClick={() => {
+                setFocusKeyInput(false);
                 setSettingsTab('ai');
                 setSettingsOpen(true);
               }}
@@ -1726,8 +1791,40 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
                 </button>
                 <button
                   type="button"
+                  onClick={openPersonalKeySettings}
+                  className={`no-print w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold border cursor-pointer transition-colors ${
+                    keyStatusMode === 'personal'
+                      ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200'
+                      : keyStatusMode === 'school'
+                        ? 'bg-indigo-500/15 border-[#B8893A]/45 text-amber-100'
+                        : 'bg-amber-500/15 border-amber-400/35 text-amber-200'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <span
+                      aria-hidden="true"
+                      className={`w-2 h-2 rounded-full shrink-0 ${
+                        keyStatusMode === 'personal'
+                          ? 'bg-emerald-400'
+                          : keyStatusMode === 'school'
+                            ? 'bg-[#E3B76B] animate-pulse'
+                            : 'bg-amber-400'
+                      }`}
+                    />
+                    <span>
+                      {keyStatusMode === 'personal'
+                        ? '🔑 Personal Key Active'
+                        : keyStatusMode === 'school'
+                          ? '🏫 School Key Active (By Preet)'
+                          : '📚 Offline CBSE Bank'}
+                    </span>
+                  </span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => {
                     setMobileMenuOpen(false);
+                    setFocusKeyInput(false);
                     setSettingsTab('ai');
                     setSettingsOpen(true);
                   }}
@@ -2137,7 +2234,11 @@ For Section A use a mix of mcq (with 4 options array), assertion_reason, fill_bl
       <SettingsModal
         open={settingsOpen}
         initialTab={settingsTab}
-        onClose={() => setSettingsOpen(false)}
+        focusKeyInput={focusKeyInput}
+        onClose={() => {
+          setSettingsOpen(false);
+          setFocusKeyInput(false);
+        }}
         aiSettings={aiSettings}
         onSaveAiSettings={handleSaveAiSettings}
         hasServerGeminiKey={hasServerGeminiKey}

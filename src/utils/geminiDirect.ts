@@ -173,6 +173,9 @@ function markKeyRestingToday(key: string): void {
         hashes: Array.from(hashes),
       })
     );
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('prashnapatra:key-pool-updated'));
+    }
   } catch {
     // Ignore storage errors (private mode / quota)
   }
