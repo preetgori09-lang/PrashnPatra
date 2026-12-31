@@ -100,7 +100,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
     <div className="space-y-4">
       {/* Backup & Restore Toolbar */}
       <div data-spotlight="" className="studio-card rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-2">
-        <div className="text-xs text-zinc-400 font-mono tabular-nums">
+        <div className="text-xs text-slate-300 font-mono tabular-nums">
           {mode === 'papers'
             ? `${savedPapers.length} saved papers · IndexedDB`
             : `${savedQuestions.length} questions · Local bank`}
@@ -109,14 +109,14 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
           <button
             type="button"
             onClick={onExportBackup}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-medium text-zinc-300 bg-white/[0.06] border border-white/12 rounded-lg hover:bg-white/[0.12] hover:text-zinc-100 transition-all duration-200 active:scale-[0.98] whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-medium text-slate-200 bg-white/[0.06] border border-[#8fd5f1]/20 rounded-lg hover:bg-white/[0.12] hover:text-zinc-100 transition-all duration-200 active:scale-[0.98] whitespace-nowrap cursor-pointer"
             title="Export entire database as .json backup"
           >
             <Download className="w-3 h-3" />
             Export .json
           </button>
           <label
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-medium text-zinc-300 bg-white/[0.06] border border-white/12 rounded-lg hover:bg-white/[0.12] hover:text-zinc-100 transition-all duration-200 active:scale-[0.98] cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-medium text-slate-200 bg-white/[0.06] border border-[#8fd5f1]/20 rounded-lg hover:bg-white/[0.12] hover:text-zinc-100 transition-all duration-200 active:scale-[0.98] cursor-pointer whitespace-nowrap"
             title="Import .json backup file"
           >
             <Upload className="w-3 h-3" />
@@ -138,7 +138,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
       {/* Search & Filters */}
       <div data-spotlight="" className="studio-card rounded-2xl p-3.5 space-y-2.5">
         <div className="relative">
-          <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-3.5 h-3.5 text-slate-300 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={query}
@@ -148,19 +148,19 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                 ? 'Search saved papers by title, school, board…'
                 : 'Search questions, chapters, answers…'
             }
-            className="w-full pl-8 pr-3 py-2 text-xs bg-[#0B0C10]/90 text-zinc-100 placeholder:text-zinc-500 border border-white/10 rounded-xl focus:outline-none focus:border-white/30 focus:ring-2 focus:ring-white/10 transition-all duration-200"
+            className="w-full pl-8 pr-3 py-2 text-xs bg-[#0e1f3d]/90 text-zinc-100 placeholder:text-zinc-500 border border-[#8fd5f1]/16 rounded-xl focus:outline-none focus:border-white/30 focus:ring-2 focus:ring-white/10 transition-all duration-200"
           />
         </div>
         <div className={`grid gap-2 ${mode === 'questions' ? 'grid-cols-3' : 'grid-cols-2'}`}>
           <select
             value={classFilter}
             onChange={(e) => setClassFilter(e.target.value)}
-            className="px-2.5 py-1.5 text-xs bg-[#0B0C10]/90 text-zinc-100 border border-white/10 rounded-xl focus:outline-none focus:border-white/30 transition-all duration-200 [color-scheme:dark]"
+            className="px-2.5 py-1.5 text-xs bg-[#0e1f3d]/90 text-zinc-100 border border-[#8fd5f1]/16 rounded-xl focus:outline-none focus:border-white/30 transition-all duration-200 [color-scheme:dark]"
             aria-label="Filter by class"
           >
-            <option value="all" className="bg-[#0B0C10]/90 text-zinc-100">All Classes</option>
+            <option value="all" className="bg-[#0e1f3d]/90 text-zinc-100">All Classes</option>
             {Array.from({ length: 12 }, (_, i) => i + 1).map((lvl) => (
-              <option key={lvl} value={String(lvl)} className="bg-[#0B0C10]/90 text-zinc-100">
+              <option key={lvl} value={String(lvl)} className="bg-[#0e1f3d]/90 text-zinc-100">
                 Class {lvl}
               </option>
             ))}
@@ -168,12 +168,12 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
           <select
             value={subjectFilter}
             onChange={(e) => setSubjectFilter(e.target.value)}
-            className="px-2.5 py-1.5 text-xs bg-[#0B0C10]/90 text-zinc-100 border border-white/10 rounded-xl focus:outline-none focus:border-white/30 transition-all duration-200 [color-scheme:dark]"
+            className="px-2.5 py-1.5 text-xs bg-[#0e1f3d]/90 text-zinc-100 border border-[#8fd5f1]/16 rounded-xl focus:outline-none focus:border-white/30 transition-all duration-200 [color-scheme:dark]"
             aria-label="Filter by subject"
           >
-            <option value="all" className="bg-[#0B0C10]/90 text-zinc-100">All Subjects</option>
+            <option value="all" className="bg-[#0e1f3d]/90 text-zinc-100">All Subjects</option>
             {SUBJECT_LIST.map((s) => (
-              <option key={s.key} value={s.key} className="bg-[#0B0C10]/90 text-zinc-100">
+              <option key={s.key} value={s.key} className="bg-[#0e1f3d]/90 text-zinc-100">
                 {s.label}
               </option>
             ))}
@@ -182,12 +182,12 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
             <select
               value={kindFilter}
               onChange={(e) => setKindFilter(e.target.value)}
-              className="px-2.5 py-1.5 text-xs bg-[#0B0C10]/90 text-zinc-100 border border-white/10 rounded-xl focus:outline-none focus:border-white/30 transition-all duration-200 [color-scheme:dark]"
+              className="px-2.5 py-1.5 text-xs bg-[#0e1f3d]/90 text-zinc-100 border border-[#8fd5f1]/16 rounded-xl focus:outline-none focus:border-white/30 transition-all duration-200 [color-scheme:dark]"
               aria-label="Filter by type"
             >
-              <option value="all" className="bg-[#0B0C10]/90 text-zinc-100">All Types</option>
+              <option value="all" className="bg-[#0e1f3d]/90 text-zinc-100">All Types</option>
               {Object.entries(KIND_LABELS).map(([k, lbl]) => (
-                <option key={k} value={k} className="bg-[#0B0C10]/90 text-zinc-100">
+                <option key={k} value={k} className="bg-[#0e1f3d]/90 text-zinc-100">
                   {lbl}
                 </option>
               ))}
@@ -212,7 +212,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                 type="button"
                 onClick={onCreateNewPaper}
                 title="Create a brand new exam paper with a fresh ID"
-                className="inline-flex items-center justify-center gap-1 px-3 py-2.5 text-xs font-semibold text-zinc-100 bg-white/[0.06] border border-white/12 hover:bg-white/[0.12] rounded-xl active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-1 px-3 py-2.5 text-xs font-semibold text-zinc-100 bg-white/[0.06] border border-[#8fd5f1]/20 hover:bg-white/[0.12] rounded-xl active:scale-[0.98] cursor-pointer whitespace-nowrap"
               >
                 <Plus className="w-3.5 h-3.5" />
                 New Paper
@@ -221,7 +221,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
           </div>
 
           {filteredPapers.length === 0 ? (
-            <div className="py-10 text-center text-xs text-zinc-400 border border-dashed border-white/10 bg-[#050507] rounded-2xl">
+            <div className="py-10 text-center text-xs text-slate-300 border border-dashed border-[#8fd5f1]/16 bg-[#0b1d3a] rounded-2xl">
               No saved papers match your filter yet. Changes auto-save as you work.
             </div>
           ) : (
@@ -232,14 +232,14 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                   <div
                     key={p.id}
                     className={`p-3.5 transition-all duration-200 ease-out ${
-                      isActive ? 'bg-[#121318]/85' : 'hover:bg-white/[0.10]/50'
+                      isActive ? 'bg-[#13284c]/90' : 'hover:bg-white/[0.10]/50'
                     }`}
                   >
                     <div className="min-w-0">
                       <div className="text-xs font-semibold text-zinc-100 truncate">
                         {p.title}
                       </div>
-                      <div className="text-[11px] text-zinc-400 mt-0.5 tabular-nums flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                      <div className="text-[11px] text-slate-300 mt-0.5 tabular-nums flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                         <span>Class {p.classLevel}</span>
                         <span aria-hidden="true">·</span>
                         <span>{subjectName(p.subject)}</span>
@@ -265,7 +265,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                         className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-lg border transition-all duration-200 ease-out active:scale-[0.98] cursor-pointer ${
                           isActive
                             ? 'bg-[#B8893A] text-white border-[#B8893A] shadow-sm shadow-[#B8893A]/20'
-                            : 'bg-white/[0.06] text-zinc-300 border-white/12 hover:border-white/12 hover:text-zinc-100'
+                            : 'bg-white/[0.06] text-slate-200 border-[#8fd5f1]/20 hover:border-[#8fd5f1]/20 hover:text-zinc-100'
                         }`}
                       >
                         <FolderOpen className="w-3 h-3" />
@@ -274,7 +274,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
                       <button
                         type="button"
                         onClick={() => onDuplicatePaper(p)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-zinc-300 bg-white/[0.06] border border-white/12 rounded-lg hover:bg-white/[0.12] hover:text-zinc-100 transition-all duration-200 ease-out active:scale-[0.98] cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-slate-200 bg-white/[0.06] border border-[#8fd5f1]/20 rounded-lg hover:bg-white/[0.12] hover:text-zinc-100 transition-all duration-200 ease-out active:scale-[0.98] cursor-pointer"
                       >
                         <CopyPlus className="w-3 h-3" />
                         Duplicate
@@ -297,14 +297,14 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
       ) : (
         <div className="space-y-2.5">
           {filteredQuestions.length === 0 ? (
-            <div className="py-10 text-center text-xs text-zinc-400 border border-dashed border-white/10 bg-[#050507] rounded-2xl">
+            <div className="py-10 text-center text-xs text-slate-300 border border-dashed border-[#8fd5f1]/16 bg-[#0b1d3a] rounded-2xl">
               No saved questions match your filters. Every generated or edited question saves here automatically.
             </div>
           ) : (
             <div data-spotlight="" className="studio-card divide-y divide-white/[0.06] rounded-2xl overflow-hidden">
               {filteredQuestions.slice(0, 80).map((q) => (
                 <div key={q.id} className="p-3.5 hover:bg-white/[0.10]/50 transition-colors">
-                  <div className="text-[11px] text-zinc-400 tabular-nums flex flex-wrap items-center gap-x-1.5">
+                  <div className="text-[11px] text-slate-300 tabular-nums flex flex-wrap items-center gap-x-1.5">
                     <span>Class {q.classLevel}</span>
                     <span aria-hidden="true">·</span>
                     <span>{subjectName(q.subject)}</span>

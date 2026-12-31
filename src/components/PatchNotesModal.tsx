@@ -44,9 +44,9 @@ export const PatchNotesModal: React.FC<PatchNotesModalProps> = ({ open, onClose 
       aria-label={`What's New in PrashnPatra ${APP_VERSION}`}
       onClick={(e) => e.target === e.currentTarget && handleClose()}
     >
-      <div className="w-full max-w-2xl max-h-[88vh] rounded-2xl bg-[#121318]/95 backdrop-blur-2xl border border-white/15 shadow-[0_28px_90px_-20px_rgba(0,0,0,0.85)] flex flex-col overflow-hidden animate-modal-in">
+      <div className="w-full max-w-2xl max-h-[88vh] rounded-2xl bg-[#13284c]/95 backdrop-blur-2xl border border-white/15 shadow-[0_28px_90px_-20px_rgba(0,0,0,0.85)] flex flex-col overflow-hidden animate-modal-in">
         {/* Header */}
-        <div className="px-5 sm:px-6 py-4 border-b border-white/10 bg-[#050507]/75 flex items-start justify-between gap-3">
+        <div className="px-5 sm:px-6 py-4 border-b border-[#8fd5f1]/16 bg-[#0b1d3a]/75 flex items-start justify-between gap-3">
           <div className="space-y-1 min-w-0">
             <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-mono font-bold bg-[#B8893A]/20 border border-[#B8893A]/45 text-amber-200">
               <Sparkles className="w-3 h-3" />
@@ -55,7 +55,7 @@ export const PatchNotesModal: React.FC<PatchNotesModalProps> = ({ open, onClose 
             <h2 className="font-display text-lg sm:text-xl font-bold text-zinc-50 leading-tight">
               ✨ What&apos;s New in PrashnPatra
             </h2>
-            <p className="text-xs text-zinc-400">
+            <p className="text-xs text-slate-300">
               <span className="font-semibold text-zinc-200">{latest.title}</span> — {latest.tagline}
             </p>
           </div>
@@ -63,7 +63,7 @@ export const PatchNotesModal: React.FC<PatchNotesModalProps> = ({ open, onClose 
             type="button"
             onClick={handleClose}
             aria-label="Close release notes"
-            className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.08] cursor-pointer shrink-0"
+            className="p-1.5 rounded-lg text-slate-300 hover:text-zinc-100 hover:bg-white/[0.08] cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -74,7 +74,7 @@ export const PatchNotesModal: React.FC<PatchNotesModalProps> = ({ open, onClose 
           {latest.categories.map((cat) => (
             <div
               key={cat.id}
-              className="rounded-xl bg-white/[0.04] border border-white/10 p-3.5 flex items-start gap-3"
+              className="rounded-xl bg-white/[0.04] border border-[#8fd5f1]/16 p-3.5 flex items-start gap-3"
             >
               <span
                 className={`w-9 h-9 rounded-xl border flex items-center justify-center text-base shrink-0 ${
@@ -86,7 +86,7 @@ export const PatchNotesModal: React.FC<PatchNotesModalProps> = ({ open, onClose 
               </span>
               <div className="min-w-0 space-y-1">
                 <h3 className="text-xs sm:text-[13px] font-bold text-zinc-100">{cat.title}</h3>
-                <p className="text-[11.5px] sm:text-xs text-zinc-300 leading-relaxed">
+                <p className="text-[11.5px] sm:text-xs text-slate-200 leading-relaxed">
                   {cat.summary}
                 </p>
               </div>
@@ -95,13 +95,13 @@ export const PatchNotesModal: React.FC<PatchNotesModalProps> = ({ open, onClose 
         </div>
 
         {/* Footer */}
-        <div className="px-5 sm:px-6 py-3.5 border-t border-white/10 bg-[#050507]/75 flex flex-wrap items-center justify-between gap-3">
-          <label className="inline-flex items-center gap-2 text-xs text-zinc-300 cursor-pointer select-none">
+        <div className="px-5 sm:px-6 py-3.5 border-t border-[#8fd5f1]/16 bg-[#0b1d3a]/75 flex flex-wrap items-center justify-between gap-3">
+          <label className="inline-flex items-center gap-2 text-xs text-slate-200 cursor-pointer select-none">
             <input
               type="checkbox"
               checked={dontShowNextTime}
               onChange={(e) => setDontShowNextTime(e.target.checked)}
-              className="w-3.5 h-3.5 rounded border-white/25 accent-[#36d67e]"
+              className="w-3.5 h-3.5 rounded border-white/25 accent-[#5b7cf0]"
             />
             <span>Don&apos;t show next time for this update ({APP_VERSION})</span>
           </label>
@@ -109,7 +109,7 @@ export const PatchNotesModal: React.FC<PatchNotesModalProps> = ({ open, onClose 
           <button
             type="button"
             onClick={handleClose}
-            className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full text-xs font-bold bg-[#F1EEE8] text-[#050507] hover:bg-[#36d67e] transition-colors cursor-pointer active:scale-[0.98]"
+            className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full text-xs font-bold bg-[#5b7cf0] text-white hover:bg-[#4a6be0] transition-colors cursor-pointer active:scale-[0.98]"
           >
             Let&apos;s Go →
           </button>

@@ -74,26 +74,26 @@ export const SmartboardVivaOverlay: React.FC<SmartboardVivaOverlayProps> = ({
 
   return (
     <div
-      className="no-print fixed inset-0 z-[70] bg-[#050507]/95 backdrop-blur-2xl flex flex-col text-zinc-100 select-none"
+      className="no-print fixed inset-0 z-[70] bg-[#0b1d3a]/95 backdrop-blur-2xl flex flex-col text-zinc-100 select-none"
       role="dialog"
       aria-modal="true"
       aria-label="Smartboard Oral Viva and Rapid-Fire Mode"
     >
       {/* Top Smartboard Bar */}
-      <div className="px-5 sm:px-8 py-4 border-b border-white/10 flex flex-wrap items-center justify-between gap-3 bg-[#0D0E14]/90">
+      <div className="px-5 sm:px-8 py-4 border-b border-[#8fd5f1]/16 flex flex-wrap items-center justify-between gap-3 bg-[#0D0E14]/90">
         <div className="flex items-center gap-3 min-w-0">
           <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#B8893A]/20 border border-[#B8893A]/45 text-amber-200 whitespace-nowrap">
             🎤 Viva / Smartboard Mode
           </span>
-          <span className="text-xs sm:text-sm text-zinc-400 truncate">
+          <span className="text-xs sm:text-sm text-slate-300 truncate">
             Class {paper.header.classLevel} · {paper.header.examTitle}
           </span>
         </div>
 
         {/* Random Roll No Picker */}
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/[0.06] border border-white/12 text-xs">
-            <span className="text-zinc-400">Roll 1–</span>
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/[0.06] border border-[#8fd5f1]/20 text-xs">
+            <span className="text-slate-300">Roll 1–</span>
             <input
               type="number"
               min={2}
@@ -117,7 +117,7 @@ export const SmartboardVivaOverlay: React.FC<SmartboardVivaOverlayProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-full bg-white/[0.06] border border-white/12 text-zinc-300 hover:text-white hover:bg-white/[0.12] cursor-pointer"
+            className="p-2 rounded-full bg-white/[0.06] border border-[#8fd5f1]/20 text-slate-200 hover:text-white hover:bg-white/[0.12] cursor-pointer"
             aria-label="Exit Smartboard Mode"
           >
             <X className="w-4 h-4" />
@@ -128,17 +128,17 @@ export const SmartboardVivaOverlay: React.FC<SmartboardVivaOverlayProps> = ({
       {/* Main Flashcard Stage */}
       <div className="flex-1 flex flex-col items-center justify-center p-5 sm:p-10 overflow-y-auto">
         {!currentQ ? (
-          <div className="text-zinc-400 text-lg">
+          <div className="text-slate-300 text-lg">
             No questions in this paper yet. Add or generate questions first.
           </div>
         ) : (
-          <div className="w-full max-w-4xl rounded-3xl bg-[#121318]/85 border border-white/12 shadow-[0_24px_80px_-20px_rgba(0,0,0,0.8)] p-6 sm:p-10 space-y-6">
+          <div className="w-full max-w-4xl rounded-3xl bg-[#13284c]/90 border border-[#8fd5f1]/20 shadow-[0_24px_80px_-20px_rgba(0,0,0,0.8)] p-6 sm:p-10 space-y-6">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                <span className="px-3 py-1 rounded-full text-xs font-mono font-bold bg-white/[0.08] border border-white/12 text-zinc-200">
+                <span className="px-3 py-1 rounded-full text-xs font-mono font-bold bg-white/[0.08] border border-[#8fd5f1]/20 text-zinc-200">
                   Question {safeIdx + 1} / {questions.length}
                 </span>
-                <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-white/[0.05] border border-white/10 text-zinc-400">
+                <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-white/[0.05] border border-[#8fd5f1]/16 text-slate-300">
                   Section {currentQ.section}
                 </span>
               </div>
@@ -152,7 +152,7 @@ export const SmartboardVivaOverlay: React.FC<SmartboardVivaOverlayProps> = ({
             </div>
 
             {currentQ.textSecondary && (
-              <div className="devanagari-text text-xl sm:text-2xl text-zinc-300 leading-relaxed">
+              <div className="devanagari-text text-xl sm:text-2xl text-slate-200 leading-relaxed">
                 {currentQ.textSecondary}
               </div>
             )}
@@ -162,7 +162,7 @@ export const SmartboardVivaOverlay: React.FC<SmartboardVivaOverlayProps> = ({
                 {currentQ.options.map((opt, i) => (
                   <div
                     key={i}
-                    className="px-4 py-3 rounded-2xl bg-white/[0.05] border border-white/10 text-lg sm:text-xl text-zinc-200"
+                    className="px-4 py-3 rounded-2xl bg-white/[0.05] border border-[#8fd5f1]/16 text-lg sm:text-xl text-zinc-200"
                   >
                     <span className="font-bold text-amber-300 mr-2">
                       ({String.fromCharCode(97 + i)})
@@ -194,7 +194,7 @@ export const SmartboardVivaOverlay: React.FC<SmartboardVivaOverlayProps> = ({
       </div>
 
       {/* Bottom Controls */}
-      <div className="px-5 sm:px-8 py-4 border-t border-white/10 bg-[#0D0E14]/90 flex flex-wrap items-center justify-between gap-3">
+      <div className="px-5 sm:px-8 py-4 border-t border-[#8fd5f1]/16 bg-[#0D0E14]/90 flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
           disabled={questions.length <= 1}
@@ -202,7 +202,7 @@ export const SmartboardVivaOverlay: React.FC<SmartboardVivaOverlayProps> = ({
             setShowAnswer(false);
             setIndex((prev) => (prev - 1 + questions.length) % questions.length);
           }}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold bg-white/[0.07] hover:bg-white/[0.12] border border-white/12 text-zinc-100 disabled:opacity-40 cursor-pointer"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold bg-white/[0.07] hover:bg-white/[0.12] border border-[#8fd5f1]/20 text-zinc-100 disabled:opacity-40 cursor-pointer"
         >
           <ChevronLeft className="w-4 h-4" />
           Previous
@@ -228,7 +228,7 @@ export const SmartboardVivaOverlay: React.FC<SmartboardVivaOverlayProps> = ({
             setShowAnswer(false);
             setIndex((prev) => (prev + 1) % questions.length);
           }}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold bg-white/[0.07] hover:bg-white/[0.12] border border-white/12 text-zinc-100 disabled:opacity-40 cursor-pointer"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold bg-white/[0.07] hover:bg-white/[0.12] border border-[#8fd5f1]/20 text-zinc-100 disabled:opacity-40 cursor-pointer"
         >
           Next
           <ChevronRight className="w-4 h-4" />

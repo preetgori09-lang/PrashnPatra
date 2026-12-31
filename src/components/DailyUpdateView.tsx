@@ -932,14 +932,14 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
     Object.keys(contentEdits).length > 0 || Object.keys(subjectOverrides).length > 0;
 
   return (
-    <main className="print-workspace max-w-[1600px] mx-auto rounded-2xl overflow-hidden border border-white/10 shadow-[0_18px_48px_-20px_rgba(20,24,33,0.18)] flex flex-col lg:flex-row bg-[#121318]/85 backdrop-blur-xl backdrop-blur-xl">
+    <main className="print-workspace max-w-[1600px] mx-auto rounded-2xl overflow-hidden border border-[#8fd5f1]/16 shadow-[0_18px_48px_-20px_rgba(20,24,33,0.18)] flex flex-col lg:flex-row bg-[#13284c]/90 backdrop-blur-xl backdrop-blur-xl">
       {/* Left Panel (38%): Daily Update Controls & Export Studio */}
       <aside
-        className={`no-print w-full lg:w-[38%] lg:min-w-[360px] lg:max-w-[500px] bg-[#121318]/85 border-b lg:border-b-0 lg:border-r border-white/10 flex-col ${
+        className={`no-print w-full lg:w-[38%] lg:min-w-[360px] lg:max-w-[500px] bg-[#13284c]/90 border-b lg:border-b-0 lg:border-r border-[#8fd5f1]/16 flex-col ${
           mobilePane === 'preview' ? 'hidden lg:flex' : 'flex'
         }`}
       >
-        <div className="px-5 py-4 bg-[#050507] backdrop-blur-xl border-b border-white/10 flex items-center justify-between gap-3">
+        <div className="px-5 py-4 bg-[#0b1d3a] backdrop-blur-xl border-b border-[#8fd5f1]/16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="w-7 h-7 rounded-lg bg-emerald-500/15 border border-emerald-400/35 flex items-center justify-center shrink-0">
               <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-300" />
@@ -948,7 +948,7 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
               <div className="font-display text-sm font-bold text-zinc-100 truncate leading-tight">
                 Daily Class Updates
               </div>
-              <div className="text-[10.5px] text-zinc-400 truncate">
+              <div className="text-[10.5px] text-slate-300 truncate">
                 Timetable-linked Google Sheets maker
               </div>
             </div>
@@ -956,22 +956,22 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
           <button
             type="button"
             onClick={() => setEditorOpen(true)}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-semibold text-zinc-100 bg-white/[0.06] border border-white/10 rounded-xl hover:bg-white/[0.08] hover:border-[#B8893A]/55 hover:text-zinc-100 transition-all duration-200 cursor-pointer whitespace-nowrap shrink-0 hover:-translate-y-0.5 active:scale-[0.98]"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-semibold text-zinc-100 bg-white/[0.06] border border-[#8fd5f1]/16 rounded-xl hover:bg-white/[0.08] hover:border-[#B8893A]/55 hover:text-zinc-100 transition-all duration-200 cursor-pointer whitespace-nowrap shrink-0 hover:-translate-y-0.5 active:scale-[0.98]"
           >
             <Settings2 className="w-3.5 h-3.5 text-[var(--accent-light)]" />
             Timetable
           </button>
         </div>
 
-        <div className="px-4 py-2.5 bg-[#0A0B0F] border-b border-white/10">
-          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-white/[0.04] border border-white/10">
+        <div className="px-4 py-2.5 bg-[#0e1f3d] border-b border-[#8fd5f1]/16">
+          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-white/[0.04] border border-[#8fd5f1]/16">
             <button
               type="button"
               onClick={() => setDailySubTool('sheet')}
               className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
                 dailySubTool === 'sheet'
                   ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/35'
-                  : 'text-zinc-400 hover:text-zinc-100 border border-transparent'
+                  : 'text-slate-300 hover:text-zinc-100 border border-transparent'
               }`}
             >
               📊 Daily Update Sheet
@@ -982,7 +982,7 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
               className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
                 dailySubTool === 'notice'
                   ? 'bg-amber-500/20 text-amber-200 border border-amber-400/35'
-                  : 'text-zinc-400 hover:text-zinc-100 border border-transparent'
+                  : 'text-slate-300 hover:text-zinc-100 border border-transparent'
               }`}
             >
               📢 School Notice Maker
@@ -1021,14 +1021,14 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
             <div className="space-y-2.5">
               <div className="flex flex-col sm:flex-row sm:items-end gap-2">
                 <div className="flex-1 min-w-0">
-                  <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
-                    Date <span className="font-mono text-zinc-300">({dateFormatted})</span>
+                  <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                    Date <span className="font-mono text-slate-200">({dateFormatted})</span>
                   </label>
                   <input
                     type="date"
                     value={selectedIsoDate}
                     onChange={(e) => handleDateChange(e.target.value)}
-                    className="w-full px-2.5 py-2 text-xs font-mono bg-[#0B0C10]/90 text-zinc-100 border border-white/10 rounded-xl focus:outline-none focus:border-white/30 focus:ring-2 focus:ring-white/10 tabular-nums [color-scheme:dark]"
+                    className="w-full px-2.5 py-2 text-xs font-mono bg-[#0e1f3d]/90 text-zinc-100 border border-[#8fd5f1]/16 rounded-xl focus:outline-none focus:border-white/30 focus:ring-2 focus:ring-white/10 tabular-nums [color-scheme:dark]"
                   />
                 </div>
 
@@ -1091,23 +1091,23 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
               )}
 
               <div>
-                <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-300 mb-1">
                   Day of Week
                 </label>
                 <select
                   value={activeDayKey}
                   onChange={(e) => setManualDayOverride(e.target.value as WeekdayKey)}
-                  className="w-full px-2.5 py-2 text-xs bg-[#0B0C10]/90 text-zinc-100 border border-white/10 rounded-xl focus:outline-none focus:border-white/30 focus:ring-2 focus:ring-white/10 [color-scheme:dark]"
+                  className="w-full px-2.5 py-2 text-xs bg-[#0e1f3d]/90 text-zinc-100 border border-[#8fd5f1]/16 rounded-xl focus:outline-none focus:border-white/30 focus:ring-2 focus:ring-white/10 [color-scheme:dark]"
                 >
                   {ALL_WEEKDAYS.map((d) => (
-                    <option key={d} value={d} className="bg-[#0B0C10]/90 text-zinc-100">
+                    <option key={d} value={d} className="bg-[#0e1f3d]/90 text-zinc-100">
                       {DAY_DISPLAY_LABELS[d]}
                     </option>
                   ))}
                 </select>
               </div>
 
-              <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-300 bg-[#121318]/85 border border-white/10 rounded-xl px-2.5 py-1.5">
+              <div className="flex items-center justify-between gap-2 text-[11px] text-slate-200 bg-[#13284c]/90 border border-[#8fd5f1]/16 rounded-xl px-2.5 py-1.5">
                 <span className="truncate">
                   {showOfflinePill
                     ? 'Using Built-In Offline CBSE Bank · 🎤 Mic ready'
@@ -1116,7 +1116,7 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenSettings('ai')}
-                  className="text-zinc-400 hover:text-white hover:underline font-medium cursor-pointer whitespace-nowrap shrink-0"
+                  className="text-slate-300 hover:text-white hover:underline font-medium cursor-pointer whitespace-nowrap shrink-0"
                 >
                   Personal Key
                 </button>
@@ -1125,7 +1125,7 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
 
             {/* Quick Mon–Sat Switcher */}
             <div>
-              <div className="text-[11px] font-semibold text-zinc-400 mb-1.5">
+              <div className="text-[11px] font-semibold text-slate-300 mb-1.5">
                 Quick Jump (Mon–Sat)
               </div>
               <SpringPillTabs<string>
@@ -1147,7 +1147,7 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
           <div data-spotlight="" className="studio-card rounded-2xl p-4 space-y-3">
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="text-[11px] font-semibold text-zinc-400">
+                <label className="text-[11px] font-semibold text-slate-300">
                   Active Class Timetable ({profiles.length})
                 </label>
                 <button
@@ -1161,10 +1161,10 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
               <select
                 value={activeProfileId}
                 onChange={(e) => handleSelectClassProfile(e.target.value)}
-                className="w-full px-2.5 py-2 text-xs font-semibold bg-[#0B0C10]/90 text-zinc-100 border border-white/10 rounded-xl focus:outline-none focus:border-white/30 focus:ring-2 focus:ring-white/10 [color-scheme:dark]"
+                className="w-full px-2.5 py-2 text-xs font-semibold bg-[#0e1f3d]/90 text-zinc-100 border border-[#8fd5f1]/16 rounded-xl focus:outline-none focus:border-white/30 focus:ring-2 focus:ring-white/10 [color-scheme:dark]"
               >
                 {profiles.map((p) => (
-                  <option key={p.id} value={p.id} className="bg-[#0B0C10]/90 text-zinc-100">
+                  <option key={p.id} value={p.id} className="bg-[#0e1f3d]/90 text-zinc-100">
                     {p.name}
                   </option>
                 ))}
@@ -1173,30 +1173,30 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
 
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-300 mb-1">
                   Class Header (Row 1)
                 </label>
                 <input
                   type="text"
                   value={classTitle}
                   onChange={(e) => setClassTitle(e.target.value)}
-                  className="w-full px-2.5 py-2 text-xs bg-[#0B0C10]/90 text-zinc-100 border border-white/10 rounded-xl focus:outline-none focus:border-white/30 focus:ring-2 focus:ring-white/10"
+                  className="w-full px-2.5 py-2 text-xs bg-[#0e1f3d]/90 text-zinc-100 border border-[#8fd5f1]/16 rounded-xl focus:outline-none focus:border-white/30 focus:ring-2 focus:ring-white/10"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-300 mb-1">
                   Sheet Title (Row 2)
                 </label>
                 <input
                   type="text"
                   value={sheetTitle}
                   onChange={(e) => setSheetTitle(e.target.value)}
-                  className="w-full px-2.5 py-2 text-xs bg-[#0B0C10]/90 text-zinc-100 border border-white/10 rounded-xl focus:outline-none focus:border-white/30 focus:ring-2 focus:ring-white/10"
+                  className="w-full px-2.5 py-2 text-xs bg-[#0e1f3d]/90 text-zinc-100 border border-[#8fd5f1]/16 rounded-xl focus:outline-none focus:border-white/30 focus:ring-2 focus:ring-white/10"
                 />
               </div>
             </div>
 
-            <div className="pt-2.5 border-t border-white/10 space-y-1.5">
+            <div className="pt-2.5 border-t border-[#8fd5f1]/16 space-y-1.5">
               <div className="flex items-center justify-between gap-2">
                 <label
                   htmlFor="rose-rockstar-sidebar-input"
@@ -1213,7 +1213,7 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
                   className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold border transition-all cursor-pointer ${
                     showRoseRockstar
                       ? 'bg-[#FFF2CC]/15 border-[#FFF2CC]/40 text-[#FFE599]'
-                      : 'bg-white/[0.05] border-white/12 text-zinc-400 hover:text-zinc-200'
+                      : 'bg-white/[0.05] border-[#8fd5f1]/20 text-slate-300 hover:text-zinc-200'
                   }`}
                 >
                   <span
@@ -1231,11 +1231,11 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
                 onChange={(e) => handleRoseRockstarChange(e.target.value)}
                 disabled={!showRoseRockstar}
                 placeholder="Enter student name (e.g. Aarav Sharma)…"
-                className="w-full px-2.5 py-2 text-xs bg-[#0B0C10]/90 text-zinc-100 placeholder-zinc-500 border border-white/10 rounded-xl focus:outline-none focus:border-white/30 focus:ring-2 focus:ring-white/10 disabled:opacity-45"
+                className="w-full px-2.5 py-2 text-xs bg-[#0e1f3d]/90 text-zinc-100 placeholder-zinc-500 border border-[#8fd5f1]/16 rounded-xl focus:outline-none focus:border-white/30 focus:ring-2 focus:ring-white/10 disabled:opacity-45"
               />
             </div>
 
-            <p className="text-[11px] text-zinc-400 leading-relaxed">
+            <p className="text-[11px] text-slate-300 leading-relaxed">
               Switch classes above or add/import any class timetable photo via Gemini Vision. TOPIC, CLASSWORK/ACTIVITIES, and PRACTICE WORK export strictly blank unless filled inline.
             </p>
           </div>
@@ -1257,7 +1257,7 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
                 type="button"
                 disabled={exportingPng || copyingImage}
                 onClick={handleDownloadScreenshotPng}
-                className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-3 text-xs font-semibold text-zinc-100 bg-white/[0.06] border border-white/12 hover:bg-white/[0.10] hover:border-[#B8893A]/65 rounded-xl transition-all duration-200 disabled:opacity-50 cursor-pointer active:scale-[0.98]"
+                className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-3 text-xs font-semibold text-zinc-100 bg-white/[0.06] border border-[#8fd5f1]/20 hover:bg-white/[0.10] hover:border-[#B8893A]/65 rounded-xl transition-all duration-200 disabled:opacity-50 cursor-pointer active:scale-[0.98]"
               >
                 {exportingPng ? (
                   <>
@@ -1298,7 +1298,7 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
               <button
                 type="button"
                 onClick={handleCopyForGoogleSheets}
-                className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 text-xs font-semibold text-zinc-100 bg-white/[0.06] border border-white/12 hover:bg-white/[0.10] hover:border-emerald-400/35 rounded-xl transition-all cursor-pointer whitespace-nowrap shrink-0 active:scale-[0.98]"
+                className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 text-xs font-semibold text-zinc-100 bg-white/[0.06] border border-[#8fd5f1]/20 hover:bg-white/[0.10] hover:border-emerald-400/35 rounded-xl transition-all cursor-pointer whitespace-nowrap shrink-0 active:scale-[0.98]"
               >
                 <Copy className="w-3.5 h-3.5 text-emerald-300" />
                 Copy Table
@@ -1307,7 +1307,7 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
               <button
                 type="button"
                 onClick={handleDownloadCsv}
-                className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 text-xs font-semibold text-zinc-100 bg-white/[0.06] border border-white/12 hover:bg-white/[0.10] hover:border-[#B8893A]/45 rounded-xl transition-all cursor-pointer whitespace-nowrap shrink-0 active:scale-[0.98]"
+                className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 text-xs font-semibold text-zinc-100 bg-white/[0.06] border border-[#8fd5f1]/20 hover:bg-white/[0.10] hover:border-[#B8893A]/45 rounded-xl transition-all cursor-pointer whitespace-nowrap shrink-0 active:scale-[0.98]"
               >
                 <Download className="w-3.5 h-3.5 text-[var(--accent-light)]" />
                 Download .csv
@@ -1318,7 +1318,7 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
               <button
                 type="button"
                 onClick={handleClearBlankColumns}
-                className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 text-xs font-medium text-zinc-300 hover:text-zinc-100 bg-white/[0.06] border border-white/10 hover:border-white/12 rounded-xl transition-colors cursor-pointer active:scale-[0.98]"
+                className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 text-xs font-medium text-slate-200 hover:text-zinc-100 bg-white/[0.06] border border-[#8fd5f1]/16 hover:border-[#8fd5f1]/20 rounded-xl transition-colors cursor-pointer active:scale-[0.98]"
               >
                 <Eraser className="w-3.5 h-3.5" />
                 Reset Proxy &amp; Blank Columns (C–E)
@@ -1351,9 +1351,9 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
               data-spotlight=""
               className="spotlight-card shadow-[0_10px_28px_-8px_rgba(20,24,33,0.16)] rounded-2xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2.5"
             >
-              <div className="relative z-10 flex items-center gap-2 text-xs text-zinc-300 flex-wrap">
+              <div className="relative z-10 flex items-center gap-2 text-xs text-slate-200 flex-wrap">
                 <span className="font-semibold text-zinc-100">{classTitle}</span>
-                <span className="font-mono text-[10.5px] px-2 py-0.5 rounded-md bg-[#121318]/85 border border-white/10 text-zinc-300 tabular-nums">
+                <span className="font-mono text-[10.5px] px-2 py-0.5 rounded-md bg-[#13284c]/90 border border-[#8fd5f1]/16 text-slate-200 tabular-nums">
                   {dateFormatted}
                 </span>
                 <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 text-[11px] font-semibold">
@@ -1366,7 +1366,7 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
                   type="button"
                   onClick={handleCopyForGoogleSheets}
                   title="Copy styled table to paste directly into Google Sheets"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-zinc-100 bg-white/[0.06] border border-white/10 rounded-xl hover:bg-white/[0.08] hover:border-emerald-400/35 transition-all duration-200 cursor-pointer whitespace-nowrap shrink-0 hover:-translate-y-0.5 active:scale-[0.98]"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-zinc-100 bg-white/[0.06] border border-[#8fd5f1]/16 rounded-xl hover:bg-white/[0.08] hover:border-emerald-400/35 transition-all duration-200 cursor-pointer whitespace-nowrap shrink-0 hover:-translate-y-0.5 active:scale-[0.98]"
                 >
                   <Copy className="w-3.5 h-3.5 text-emerald-300" />
                   Copy for Sheets
@@ -1388,7 +1388,7 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
                   disabled={exportingPng || copyingImage}
                   onClick={handleDownloadScreenshotPng}
                   title="Download high-resolution PNG screenshot for WhatsApp"
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-zinc-100 bg-white/[0.06] border border-white/10 rounded-xl hover:bg-white/[0.08] hover:border-[#B8893A]/55 transition-all duration-200 disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0 hover:-translate-y-0.5 active:scale-[0.98]"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-zinc-100 bg-white/[0.06] border border-[#8fd5f1]/16 rounded-xl hover:bg-white/[0.08] hover:border-[#B8893A]/55 transition-all duration-200 disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0 hover:-translate-y-0.5 active:scale-[0.98]"
                 >
                   {exportingPng ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--accent-light)]" />
@@ -1403,7 +1403,7 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
                   disabled={copyingImage || exportingPng}
                   onClick={handleCopyScreenshotImage}
                   title="Copy screenshot image to clipboard for pasting into WhatsApp"
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-zinc-100 bg-white/[0.06] border border-white/10 rounded-xl hover:bg-white/[0.08] hover:border-emerald-400/35 transition-all duration-200 disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0 hover:-translate-y-0.5 active:scale-[0.98]"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-zinc-100 bg-white/[0.06] border border-[#8fd5f1]/16 rounded-xl hover:bg-white/[0.08] hover:border-emerald-400/35 transition-all duration-200 disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0 hover:-translate-y-0.5 active:scale-[0.98]"
                 >
                   {copyingImage ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-300" />
@@ -1468,7 +1468,7 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenSettings('ai')}
-                  className="px-2.5 py-1 text-[11px] font-medium text-zinc-200 hover:text-white bg-white/[0.06] border border-white/10 rounded-full cursor-pointer whitespace-nowrap"
+                  className="px-2.5 py-1 text-[11px] font-medium text-zinc-200 hover:text-white bg-white/[0.06] border border-[#8fd5f1]/16 rounded-full cursor-pointer whitespace-nowrap"
                 >
                   Personal Key
                 </button>
@@ -1476,7 +1476,7 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
                   type="button"
                   onClick={() => setNeedsKeyBanner(false)}
                   aria-label="Dismiss banner"
-                  className="p-1 text-zinc-400 hover:text-white rounded-lg cursor-pointer"
+                  className="p-1 text-slate-300 hover:text-white rounded-lg cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -1519,7 +1519,7 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
                     <div className="text-xs font-semibold text-zinc-100 truncate">
                       Attached Register Photos ({imageSources.length})
                     </div>
-                    <div className="text-[11px] text-zinc-400 truncate">
+                    <div className="text-[11px] text-slate-300 truncate">
                       {uploadedSources.length} total source{uploadedSources.length === 1 ? '' : 's'} ready to merge
                     </div>
                   </div>
@@ -1528,7 +1528,7 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
                       type="button"
                       onClick={() => setThumbnailExpanded((v) => !v)}
                       title={thumbnailExpanded ? 'Shrink preview' : 'Enlarge preview'}
-                      className="p-1.5 text-zinc-300 hover:text-zinc-100 bg-white/[0.06] border border-white/12 rounded-lg cursor-pointer"
+                      className="p-1.5 text-slate-200 hover:text-zinc-100 bg-white/[0.06] border border-[#8fd5f1]/20 rounded-lg cursor-pointer"
                     >
                       {thumbnailExpanded ? (
                         <Minimize2 className="w-3.5 h-3.5" />
@@ -1540,7 +1540,7 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
                       type="button"
                       onClick={handleClearSources}
                       title="Clear all attached sources"
-                      className="p-1.5 text-zinc-300 hover:text-zinc-100 bg-white/[0.06] border border-white/12 rounded-lg cursor-pointer"
+                      className="p-1.5 text-slate-200 hover:text-zinc-100 bg-white/[0.06] border border-[#8fd5f1]/20 rounded-lg cursor-pointer"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -1551,17 +1551,17 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
                   {imageSources.map((item, idx) => (
                     <div
                       key={item.source.id}
-                      className="rounded-xl overflow-hidden border border-white/10 bg-[#121318]/85"
+                      className="rounded-xl overflow-hidden border border-[#8fd5f1]/16 bg-[#13284c]/90"
                     >
-                      <div className="px-2.5 py-1.5 flex items-center justify-between gap-2 border-b border-white/10 bg-[#121318]/85">
-                        <span className="text-[10.5px] font-medium text-zinc-300 truncate">
+                      <div className="px-2.5 py-1.5 flex items-center justify-between gap-2 border-b border-[#8fd5f1]/16 bg-[#13284c]/90">
+                        <span className="text-[10.5px] font-medium text-slate-200 truncate">
                           Page {idx + 1} · {item.source.name}
                         </span>
                         <button
                           type="button"
                           onClick={() => handleRemoveSource(item.source.id)}
                           aria-label={`Remove ${item.source.name}`}
-                          className="p-0.5 text-zinc-400 hover:text-rose-300 cursor-pointer shrink-0"
+                          className="p-0.5 text-slate-300 hover:text-rose-300 cursor-pointer shrink-0"
                         >
                           <X className="w-3 h-3" />
                         </button>
@@ -1578,7 +1578,7 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
                 </div>
 
                 {scanning && (
-                  <div className="space-y-2 text-xs text-[var(--accent-light)] bg-[#121318]/85 border border-[#B8893A]/35 rounded-xl px-3 py-2.5">
+                  <div className="space-y-2 text-xs text-[var(--accent-light)] bg-[#13284c]/90 border border-[#B8893A]/35 rounded-xl px-3 py-2.5">
                     <div className="flex items-center gap-2 font-medium">
                       <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
                       <span>
@@ -1600,7 +1600,7 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
                       <button
                         type="button"
                         onClick={() => runHandwritingScan(uploadedSources)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium bg-white/[0.06] text-zinc-100 border border-white/12 rounded-lg hover:border-[#B8893A] cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium bg-white/[0.06] text-zinc-100 border border-[#8fd5f1]/20 rounded-lg hover:border-[#B8893A] cursor-pointer"
                       >
                         <RefreshCw className="w-3 h-3" />
                         Retry
@@ -1642,7 +1642,7 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
                     type="button"
                     disabled={scanning}
                     onClick={() => scanInputRef.current?.click()}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 px-2.5 text-[11px] font-medium text-zinc-100 bg-white/[0.06] border border-white/12 hover:bg-white/[0.12] rounded-xl cursor-pointer disabled:opacity-50"
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 px-2.5 text-[11px] font-medium text-zinc-100 bg-white/[0.06] border border-[#8fd5f1]/20 hover:bg-white/[0.12] rounded-xl cursor-pointer disabled:opacity-50"
                   >
                     <Plus className="w-3 h-3" />
                     Add More
@@ -1651,7 +1651,7 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
                     type="button"
                     disabled={scanning}
                     onClick={() => runHandwritingScan(uploadedSources)}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 px-2.5 text-[11px] font-medium text-zinc-100 bg-white/[0.06] border border-white/12 hover:border-[#B8893A]/55 rounded-xl cursor-pointer disabled:opacity-50"
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 px-2.5 text-[11px] font-medium text-zinc-100 bg-white/[0.06] border border-[#8fd5f1]/20 hover:border-[#B8893A]/55 rounded-xl cursor-pointer disabled:opacity-50"
                   >
                     <RefreshCw className="w-3 h-3" />
                     Re-scan All
@@ -1903,7 +1903,7 @@ export const DailyUpdateView: React.FC<DailyUpdateViewProps> = ({
                               className={`no-print w-6 h-6 shrink-0 inline-flex items-center justify-center rounded transition-colors cursor-pointer ${
                                 isListening
                                   ? 'bg-red-500/15 text-red-600 ring-1 ring-red-400'
-                                  : 'text-zinc-400 hover:text-amber-300 hover:bg-amber-500/15'
+                                  : 'text-slate-300 hover:text-amber-300 hover:bg-amber-500/15'
                               }`}
                             >
                               {isListening ? (

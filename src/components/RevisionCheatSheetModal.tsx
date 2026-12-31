@@ -101,20 +101,20 @@ export const RevisionCheatSheetModal: React.FC<RevisionCheatSheetModalProps> = (
       aria-label="1-Page Student Revision Cheat-Sheet"
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div className="w-full max-w-4xl max-h-[92vh] rounded-2xl bg-[#121318]/95 border border-white/12 shadow-2xl flex flex-col overflow-hidden">
-        <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-[#050507]/80">
+      <div className="w-full max-w-4xl max-h-[92vh] rounded-2xl bg-[#13284c]/95 border border-[#8fd5f1]/20 shadow-2xl flex flex-col overflow-hidden">
+        <div className="px-5 py-4 border-b border-[#8fd5f1]/16 flex items-center justify-between bg-[#0b1d3a]/80">
           <div>
             <h2 className="font-display text-base font-bold text-zinc-100">
               ⚡ 1-Page Student Revision Cheat-Sheet
             </h2>
-            <p className="text-[11.5px] text-zinc-400">
+            <p className="text-[11.5px] text-slate-300">
               Formulas, definitions, dates &amp; accounting rules — exportable as A4 PDF or PNG
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.08] cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-300 hover:text-zinc-100 hover:bg-white/[0.08] cursor-pointer"
             aria-label="Close cheat-sheet"
           >
             <X className="w-4 h-4" />
@@ -141,7 +141,7 @@ export const RevisionCheatSheetModal: React.FC<RevisionCheatSheetModalProps> = (
                   type="button"
                   disabled={exporting}
                   onClick={handleDownloadPng}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-zinc-100 bg-white/[0.06] border border-white/12 rounded-xl hover:bg-white/[0.12] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-zinc-100 bg-white/[0.06] border border-[#8fd5f1]/20 rounded-xl hover:bg-white/[0.12] cursor-pointer"
                 >
                   {exporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
                   Export PNG

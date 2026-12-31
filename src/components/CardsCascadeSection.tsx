@@ -161,7 +161,7 @@ export const CardsCascadeSection: React.FC<CardsCascadeSectionProps> = ({
     <section
       id="showcase"
       ref={sectionRef}
-      className="no-print relative z-10 border-b border-white/10 overflow-hidden"
+      className="no-print relative z-10 border-b border-[#8fd5f1]/16 overflow-hidden"
     >
       <div ref={pinRef} className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-12 py-20 lg:py-24">
         {/* Section Heading & Quick Selector */}

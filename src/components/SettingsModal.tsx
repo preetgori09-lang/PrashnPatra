@@ -158,7 +158,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#050507]/80 backdrop-blur-sm p-4 no-print"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b1d3a]/80 backdrop-blur-sm p-4 no-print"
       role="dialog"
       aria-modal="true"
       aria-labelledby="settings-modal-title"
@@ -169,19 +169,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         className="spotlight-card w-full max-w-xl text-zinc-100 rounded-2xl shadow-[0_24px_64px_-20px_rgba(20,24,33,0.34)] overflow-hidden flex flex-col max-h-[90vh] animate-modal-in"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="relative z-10 flex items-center justify-between px-6 py-4 border-b border-white/10 bg-[#121318]/85">
+        <div className="relative z-10 flex items-center justify-between px-6 py-4 border-b border-[#8fd5f1]/16 bg-[#13284c]/90">
           <div>
             <h2 id="settings-modal-title" className="font-editorial text-2xl font-normal text-zinc-100 leading-tight">
               Settings &amp; Local Backup
             </h2>
-            <p className="text-xs text-zinc-400 mt-0.5">
+            <p className="text-xs text-slate-300 mt-0.5">
               Saved 100% locally in your browser. Bring your own free Gemini API key.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-xl text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.08] transition-colors cursor-pointer"
+            className="p-2 rounded-xl text-slate-300 hover:text-zinc-100 hover:bg-white/[0.08] transition-colors cursor-pointer"
             aria-label="Close settings"
           >
             <X className="w-4 h-4" />
@@ -233,7 +233,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {(() => {
                 const pool = getGeminiPoolStatus(aiSettings);
                 return (
-                  <div className="text-xs text-zinc-300 bg-[#121318]/85 border border-white/10 rounded-xl px-3.5 py-2.5 flex items-start justify-between gap-3">
+                  <div className="text-xs text-slate-200 bg-[#13284c]/90 border border-[#8fd5f1]/16 rounded-xl px-3.5 py-2.5 flex items-start justify-between gap-3">
                     <span>
                       {pool.activeKeys > 0
                         ? `Auto-rotating AI pool active (${pool.activeKeys} of ${pool.totalKeys} key${pool.totalKeys === 1 ? '' : 's'} ready today). If a key hits its daily free limit, it rests until tomorrow and rotates automatically.`
@@ -243,7 +243,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       href="https://aistudio.google.com/app/apikey"
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-zinc-300 hover:text-white hover:underline font-medium whitespace-nowrap shrink-0"
+                      className="inline-flex items-center gap-1 text-slate-200 hover:text-white hover:underline font-medium whitespace-nowrap shrink-0"
                     >
                       AI Studio
                       <ExternalLink className="w-3 h-3" />
@@ -253,7 +253,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               })()}
 
               <div>
-                <label className="block text-xs font-semibold text-zinc-300 mb-2">
+                <label className="block text-xs font-semibold text-slate-200 mb-2">
                   Provider
                 </label>
                 <div className="grid grid-cols-2 gap-2">
@@ -263,11 +263,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     className={`px-3.5 py-2.5 rounded-xl border text-left text-xs transition-all duration-200 ease-out cursor-pointer active:scale-[0.98] ${
                       aiSettings.provider === 'gemini'
                         ? 'border-[#B8893A] bg-[#B8893A]/15 text-zinc-100 font-semibold ring-1 ring-[#B8893A]/30'
-                        : 'border-white/10 bg-white/[0.06] text-zinc-300 hover:border-white/12'
+                        : 'border-[#8fd5f1]/16 bg-white/[0.06] text-slate-200 hover:border-[#8fd5f1]/20'
                     }`}
                   >
                     <div>Google Gemini</div>
-                    <div className="text-[11px] font-normal text-zinc-400 mt-0.5">
+                    <div className="text-[11px] font-normal text-slate-300 mt-0.5">
                       Free AI Studio Key
                     </div>
                   </button>
@@ -277,11 +277,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     className={`px-3.5 py-2.5 rounded-xl border text-left text-xs transition-all duration-200 ease-out cursor-pointer active:scale-[0.98] ${
                       aiSettings.provider === 'openai'
                         ? 'border-[#B8893A] bg-[#B8893A]/15 text-zinc-100 font-semibold ring-1 ring-[#B8893A]/30'
-                        : 'border-white/10 bg-white/[0.06] text-zinc-300 hover:border-white/12'
+                        : 'border-[#8fd5f1]/16 bg-white/[0.06] text-slate-200 hover:border-[#8fd5f1]/20'
                     }`}
                   >
                     <div>OpenAI-Compatible</div>
-                    <div className="text-[11px] font-normal text-zinc-400 mt-0.5">
+                    <div className="text-[11px] font-normal text-slate-300 mt-0.5">
                       OpenRouter / Groq / Custom
                     </div>
                   </button>
@@ -290,7 +290,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
               {aiSettings.provider === 'openai' && (
                 <div>
-                  <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+                  <label className="block text-xs font-semibold text-slate-200 mb-1.5">
                     Base URL
                   </label>
                   <input
@@ -298,14 +298,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     value={aiSettings.baseUrl}
                     onChange={(e) => onSaveAiSettings({ ...aiSettings, baseUrl: e.target.value })}
                     placeholder="https://openrouter.ai/api/v1"
-                    className="w-full px-3 py-2 text-sm bg-[#0B0C10]/90 text-zinc-100 placeholder:text-zinc-400 border border-white/10 rounded-xl focus:outline-none focus:border-white/30 focus:ring-2 focus:ring-white/10"
+                    className="w-full px-3 py-2 text-sm bg-[#0e1f3d]/90 text-zinc-100 placeholder:text-slate-300 border border-[#8fd5f1]/16 rounded-xl focus:outline-none focus:border-white/30 focus:ring-2 focus:ring-white/10"
                   />
                 </div>
               )}
 
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-semibold text-zinc-300">
+                  <label className="text-xs font-semibold text-slate-200">
                     Use Personal Gemini Key (Optional · saved only in localStorage)
                   </label>
                   <button
@@ -324,12 +324,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   onChange={(e) => onSaveAiSettings({ ...aiSettings, apiKey: e.target.value })}
                   placeholder={aiSettings.provider === 'gemini' ? 'AIza...' : 'sk-...'}
                   autoComplete="off"
-                  className="w-full px-3 py-2 text-sm font-mono bg-[#0B0C10]/90 text-zinc-100 placeholder:text-zinc-400 border border-white/10 rounded-xl focus:outline-none focus:border-white/30 focus:ring-2 focus:ring-white/10"
+                  className="w-full px-3 py-2 text-sm font-mono bg-[#0e1f3d]/90 text-zinc-100 placeholder:text-slate-300 border border-[#8fd5f1]/16 rounded-xl focus:outline-none focus:border-white/30 focus:ring-2 focus:ring-white/10"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+                <label className="block text-xs font-semibold text-slate-200 mb-1.5">
                   Model Name
                 </label>
                 <input
@@ -337,25 +337,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   value={aiSettings.model}
                   onChange={(e) => onSaveAiSettings({ ...aiSettings, model: e.target.value })}
                   placeholder={aiSettings.provider === 'gemini' ? 'gemini-2.5-flash' : 'gpt-4o-mini'}
-                  className="w-full px-3 py-2 text-sm font-mono bg-[#0B0C10]/90 text-zinc-100 placeholder:text-zinc-400 border border-white/10 rounded-xl focus:outline-none focus:border-white/30 focus:ring-2 focus:ring-white/10"
+                  className="w-full px-3 py-2 text-sm font-mono bg-[#0e1f3d]/90 text-zinc-100 placeholder:text-slate-300 border border-[#8fd5f1]/16 rounded-xl focus:outline-none focus:border-white/30 focus:ring-2 focus:ring-white/10"
                 />
-                <p className="text-[11px] text-zinc-400 mt-1">
-                  Default model: <code className="font-mono text-zinc-300">gemini-2.5-flash</code> — calls Google Gemini directly from your browser.
+                <p className="text-[11px] text-slate-300 mt-1">
+                  Default model: <code className="font-mono text-slate-200">gemini-2.5-flash</code> — calls Google Gemini directly from your browser.
                 </p>
               </div>
             </>
           ) : tab === 'branding' ? (
             <>
-              <div className="text-xs text-zinc-300 bg-[#121318]/85 border border-white/10 rounded-xl px-3.5 py-2.5">
+              <div className="text-xs text-slate-200 bg-[#13284c]/90 border border-[#8fd5f1]/16 rounded-xl px-3.5 py-2.5">
                 Upload your school crest or logo once — it automatically appears centered above the School Name on A4 Exam Papers, Visual Lesson Plans, Daily Update Sheets, and Complete Chapter Pack PDFs. Saved 100% locally in your browser.
               </div>
 
-              <div className="p-4 rounded-xl bg-[#121318]/85 border border-white/10 space-y-3">
+              <div className="p-4 rounded-xl bg-[#13284c]/90 border border-[#8fd5f1]/16 space-y-3">
                 <div className="text-xs font-semibold text-zinc-100">
                   🏫 Official School Logo
                 </div>
                 <div className="flex flex-wrap items-center gap-4">
-                  <div className="w-20 h-20 rounded-xl border border-dashed border-white/12 bg-[#121318]/85 backdrop-blur-xl flex items-center justify-center overflow-hidden shrink-0">
+                  <div className="w-20 h-20 rounded-xl border border-dashed border-[#8fd5f1]/20 bg-[#13284c]/90 backdrop-blur-xl flex items-center justify-center overflow-hidden shrink-0">
                     {schoolBranding.logoDataUrl ? (
                       <img
                         src={schoolBranding.logoDataUrl}
@@ -404,7 +404,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         </button>
                       )}
                     </div>
-                    <p className="text-[11px] text-zinc-400">
+                    <p className="text-[11px] text-slate-300">
                       PNG, JPG, or WebP. Automatically compressed to a crisp 280px print crest.
                     </p>
                   </div>
@@ -416,13 +416,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 )}
               </div>
 
-              <div className="p-4 rounded-xl bg-[#121318]/85 border border-white/10 space-y-3">
+              <div className="p-4 rounded-xl bg-[#13284c]/90 border border-[#8fd5f1]/16 space-y-3">
                 <div className="flex items-center justify-between gap-4">
                   <div>
                     <div className="text-xs font-semibold text-zinc-100">
                       Print Diagonal Watermark
                     </div>
-                    <p className="text-[11px] text-zinc-400 mt-0.5">
+                    <p className="text-[11px] text-slate-300 mt-0.5">
                       Renders subtly at 6% opacity diagonally across the center of printed A4 sheets.
                     </p>
                   </div>
@@ -441,7 +441,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     }`}
                   >
                     <span
-                      className={`inline-block h-4 w-4 rounded-full bg-[#121318]/85 shadow-xs transition-transform duration-200 ${
+                      className={`inline-block h-4 w-4 rounded-full bg-[#13284c]/90 shadow-xs transition-transform duration-200 ${
                         schoolBranding.watermarkEnabled ? 'translate-x-4' : 'translate-x-0'
                       }`}
                     />
@@ -449,7 +449,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-semibold text-zinc-300 mb-1">
+                  <label className="block text-[11px] font-semibold text-slate-200 mb-1">
                     Custom Watermark Text
                   </label>
                   <input
@@ -462,7 +462,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       })
                     }
                     placeholder="CONFIDENTIAL • SCHOOL COPY"
-                    className="w-full px-3 py-2 text-xs font-mono bg-[#0B0C10]/90 text-zinc-100 placeholder:text-zinc-400 border border-white/10 rounded-xl focus:outline-none focus:border-white/30 focus:ring-2 focus:ring-white/10"
+                    className="w-full px-3 py-2 text-xs font-mono bg-[#0e1f3d]/90 text-zinc-100 placeholder:text-slate-300 border border-[#8fd5f1]/16 rounded-xl focus:outline-none focus:border-white/30 focus:ring-2 focus:ring-white/10"
                   />
                 </div>
               </div>
@@ -470,13 +470,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           ) : (
             <>
               {onToggleConfidentialMode && (
-                <div className="pb-4 border-b border-white/10">
-                  <div className="flex items-center justify-between gap-4 p-3 rounded-xl bg-[#050507] border border-white/10">
+                <div className="pb-4 border-b border-[#8fd5f1]/16">
+                  <div className="flex items-center justify-between gap-4 p-3 rounded-xl bg-[#0b1d3a] border border-[#8fd5f1]/16">
                     <div>
                       <div className="text-xs font-semibold text-zinc-100">
                         🛡️ Confidential Exam Mode (Zero-Save)
                       </div>
-                      <p className="text-[11px] text-zinc-400 mt-0.5">
+                      <p className="text-[11px] text-slate-300 mt-0.5">
                         Disables IndexedDB/localStorage auto-save for the active paper and auto-wipes it when the tab closes.
                       </p>
                     </div>
@@ -490,7 +490,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       }`}
                     >
                       <span
-                        className={`inline-block h-4 w-4 rounded-full bg-[#121318]/85 shadow-xs transition-transform duration-200 ${
+                        className={`inline-block h-4 w-4 rounded-full bg-[#13284c]/90 shadow-xs transition-transform duration-200 ${
                           confidentialMode ? 'translate-x-4' : 'translate-x-0'
                         }`}
                       />
@@ -498,24 +498,24 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
                 </div>
               )}
-              <div className="space-y-2.5 pb-4 border-b border-white/10">
+              <div className="space-y-2.5 pb-4 border-b border-[#8fd5f1]/16">
                 <div className="flex items-center gap-2 text-sm font-semibold text-zinc-100">
                   <Database className="w-4 h-4 text-[var(--accent-light)]" />
                   Local Browser Database (IndexedDB)
                 </div>
-                <p className="text-xs text-zinc-400 tabular-nums">
+                <p className="text-xs text-slate-300 tabular-nums">
                   {savedPaperCount} saved papers · {savedQuestionCount} questions in your personal bank. Automatically stored on this computer with zero setup.
                 </p>
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                   <button
                     type="button"
                     onClick={onExportBackup}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-zinc-100 bg-white/[0.06] border border-white/12 rounded-xl hover:bg-white/[0.12] hover:border-[#B8893A]/45 transition-all duration-200 ease-out cursor-pointer active:scale-[0.98]"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-zinc-100 bg-white/[0.06] border border-[#8fd5f1]/20 rounded-xl hover:bg-white/[0.12] hover:border-[#B8893A]/45 transition-all duration-200 ease-out cursor-pointer active:scale-[0.98]"
                   >
                     <Download className="w-3.5 h-3.5 text-[var(--accent-light)]" />
                     Export Database (.json)
                   </button>
-                  <label className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-zinc-100 bg-white/[0.06] border border-white/12 rounded-xl hover:bg-white/[0.12] hover:border-emerald-400/35 transition-all duration-200 ease-out cursor-pointer active:scale-[0.98]">
+                  <label className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-zinc-100 bg-white/[0.06] border border-[#8fd5f1]/20 rounded-xl hover:bg-white/[0.12] hover:border-emerald-400/35 transition-all duration-200 ease-out cursor-pointer active:scale-[0.98]">
                     <Upload className="w-3.5 h-3.5 text-emerald-300" />
                     Import Database (.json)
                     <input
@@ -538,25 +538,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <div className="text-sm font-semibold text-zinc-100">
                       Optional Cloud Sync (Supabase)
                     </div>
-                    <p className="text-xs text-zinc-400 mt-0.5">
-                      Connect your free Supabase tables (<code className="text-zinc-300 font-mono">saved_papers</code> &amp; <code className="text-zinc-300 font-mono">question_bank</code>) to sync across devices.
+                    <p className="text-xs text-slate-300 mt-0.5">
+                      Connect your free Supabase tables (<code className="text-slate-200 font-mono">saved_papers</code> &amp; <code className="text-slate-200 font-mono">question_bank</code>) to sync across devices.
                     </p>
                   </div>
-                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-zinc-300 cursor-pointer shrink-0">
+                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-200 cursor-pointer shrink-0">
                     <input
                       type="checkbox"
                       checked={supabaseConfig.enabled}
                       onChange={(e) =>
                         onSaveSupabaseConfig({ ...supabaseConfig, enabled: e.target.checked })
                       }
-                      className="rounded border-white/12 bg-[#121318]/85 backdrop-blur-xl accent-indigo-500"
+                      className="rounded border-[#8fd5f1]/20 bg-[#13284c]/90 backdrop-blur-xl accent-indigo-500"
                     />
                     Enable
                   </label>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-zinc-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-200 mb-1">
                     Supabase Project URL
                   </label>
                   <input
@@ -566,12 +566,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       onSaveSupabaseConfig({ ...supabaseConfig, url: e.target.value })
                     }
                     placeholder="https://xyzcompany.supabase.co"
-                    className="w-full px-3 py-2 text-sm bg-[#0B0C10]/90 text-zinc-100 placeholder:text-zinc-400 border border-white/10 rounded-xl focus:outline-none focus:border-white/30 focus:ring-2 focus:ring-white/10"
+                    className="w-full px-3 py-2 text-sm bg-[#0e1f3d]/90 text-zinc-100 placeholder:text-slate-300 border border-[#8fd5f1]/16 rounded-xl focus:outline-none focus:border-white/30 focus:ring-2 focus:ring-white/10"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-zinc-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-200 mb-1">
                     Anon Public Key
                   </label>
                   <input
@@ -582,18 +582,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     }
                     placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..."
                     autoComplete="off"
-                    className="w-full px-3 py-2 text-sm font-mono bg-[#0B0C10]/90 text-zinc-100 placeholder:text-zinc-400 border border-white/10 rounded-xl focus:outline-none focus:border-white/30 focus:ring-2 focus:ring-white/10"
+                    className="w-full px-3 py-2 text-sm font-mono bg-[#0e1f3d]/90 text-zinc-100 placeholder:text-slate-300 border border-[#8fd5f1]/16 rounded-xl focus:outline-none focus:border-white/30 focus:ring-2 focus:ring-white/10"
                   />
                 </div>
 
-                <label className="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+                <label className="flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={supabaseConfig.autoSync}
                     onChange={(e) =>
                       onSaveSupabaseConfig({ ...supabaseConfig, autoSync: e.target.checked })
                     }
-                    className="rounded border-white/12 bg-[#121318]/85 backdrop-blur-xl accent-indigo-500"
+                    className="rounded border-[#8fd5f1]/20 bg-[#13284c]/90 backdrop-blur-xl accent-indigo-500"
                   />
                   Automatically sync when saving papers or questions
                 </label>
@@ -603,7 +603,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     type="button"
                     disabled={testingCloud || !supabaseConfig.url || !supabaseConfig.anonKey}
                     onClick={handleTestCloud}
-                    className="px-3 py-2 text-xs font-semibold border border-white/12 bg-white/[0.06] rounded-xl text-zinc-100 hover:bg-white/[0.12] disabled:opacity-40 cursor-pointer"
+                    className="px-3 py-2 text-xs font-semibold border border-[#8fd5f1]/20 bg-white/[0.06] rounded-xl text-zinc-100 hover:bg-white/[0.12] disabled:opacity-40 cursor-pointer"
                   >
                     {testingCloud ? 'Testing…' : 'Test Connection'}
                   </button>
@@ -617,7 +617,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     {syncing ? 'Syncing…' : 'Sync Now'}
                   </button>
                   {supabaseConfig.lastSyncedAt && (
-                    <span className="text-[11px] text-zinc-400">
+                    <span className="text-[11px] text-slate-300">
                       Last synced {new Date(supabaseConfig.lastSyncedAt).toLocaleString()}
                     </span>
                   )}
@@ -636,19 +636,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 )}
 
                 <details className="pt-1">
-                  <summary className="text-xs font-medium text-zinc-400 hover:text-zinc-100 cursor-pointer">
+                  <summary className="text-xs font-medium text-slate-300 hover:text-zinc-100 cursor-pointer">
                     View one-time Supabase SQL schema (saved_papers &amp; question_bank)
                   </summary>
                   <div className="mt-2 relative">
                     <button
                       type="button"
                       onClick={handleCopySql}
-                      className="absolute right-2 top-2 inline-flex items-center gap-1 px-2 py-1 text-[11px] bg-white/[0.06] border border-white/12 rounded-lg text-zinc-100 hover:border-[#B8893A]/55 cursor-pointer shadow-sm"
+                      className="absolute right-2 top-2 inline-flex items-center gap-1 px-2 py-1 text-[11px] bg-white/[0.06] border border-[#8fd5f1]/20 rounded-lg text-zinc-100 hover:border-[#B8893A]/55 cursor-pointer shadow-sm"
                     >
                       {copiedSql ? <Check className="w-3 h-3 text-emerald-300" /> : <Copy className="w-3 h-3" />}
                       {copiedSql ? 'Copied' : 'Copy SQL'}
                     </button>
-                    <pre className="p-3 pr-20 text-[11px] bg-[#121318]/85 border border-white/10 rounded-xl overflow-x-auto text-zinc-300 font-mono max-h-48">
+                    <pre className="p-3 pr-20 text-[11px] bg-[#13284c]/90 border border-[#8fd5f1]/16 rounded-xl overflow-x-auto text-slate-200 font-mono max-h-48">
                       {SUPABASE_SQL_SCHEMA}
                     </pre>
                   </div>
@@ -658,7 +658,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           )}
         </div>
 
-        <div className="px-6 py-3.5 border-t border-white/10 flex items-center justify-end gap-2 bg-[#121318]/85">
+        <div className="px-6 py-3.5 border-t border-[#8fd5f1]/16 flex items-center justify-end gap-2 bg-[#13284c]/90">
           <button
             type="button"
             onClick={onClose}

@@ -21,20 +21,20 @@ export const HodAuditModal: React.FC<HodAuditModalProps> = ({ open, onClose, pap
       aria-label="HOD Pre-Check Paper Auditor"
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div className="w-full max-w-xl rounded-2xl bg-[#121318]/95 border border-white/12 shadow-2xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-[#050507]/80">
+      <div className="w-full max-w-xl rounded-2xl bg-[#13284c]/95 border border-[#8fd5f1]/20 shadow-2xl overflow-hidden">
+        <div className="px-5 py-4 border-b border-[#8fd5f1]/16 flex items-center justify-between bg-[#0b1d3a]/80">
           <div>
             <h2 className="font-display text-base font-bold text-zinc-100">
               🔍 HOD Pre-Check Paper Auditor
             </h2>
-            <p className="text-[11.5px] text-zinc-400">
+            <p className="text-[11.5px] text-slate-300">
               {report.totalQuestions} Qs · {report.totalMarks} Marks · {report.mcqCount} MCQs
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.08] cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-300 hover:text-zinc-100 hover:bg-white/[0.08] cursor-pointer"
             aria-label="Close HOD Pre-Check"
           >
             <X className="w-4 h-4" />
@@ -42,9 +42,9 @@ export const HodAuditModal: React.FC<HodAuditModalProps> = ({ open, onClose, pap
         </div>
 
         <div className="p-5 space-y-4">
-          <div className="flex items-center justify-between rounded-xl bg-white/[0.04] border border-white/10 px-4 py-3">
+          <div className="flex items-center justify-between rounded-xl bg-white/[0.04] border border-[#8fd5f1]/16 px-4 py-3">
             <div>
-              <div className="text-xs font-semibold text-zinc-400">Audit Readiness Score</div>
+              <div className="text-xs font-semibold text-slate-300">Audit Readiness Score</div>
               <div className="text-2xl font-black text-zinc-100 tabular-nums">
                 {report.overallScore}%
               </div>
@@ -70,7 +70,7 @@ export const HodAuditModal: React.FC<HodAuditModalProps> = ({ open, onClose, pap
             {report.checks.map((item) => (
               <div
                 key={item.id}
-                className="flex items-start gap-2.5 rounded-xl bg-[#0B0C10]/70 border border-white/10 px-3.5 py-2.5 text-xs"
+                className="flex items-start gap-2.5 rounded-xl bg-[#0e1f3d]/70 border border-[#8fd5f1]/16 px-3.5 py-2.5 text-xs"
               >
                 {item.status === 'pass' ? (
                   <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
@@ -81,7 +81,7 @@ export const HodAuditModal: React.FC<HodAuditModalProps> = ({ open, onClose, pap
                 )}
                 <div className="min-w-0">
                   <div className="font-semibold text-zinc-100">{item.label}</div>
-                  <div className="text-[11px] text-zinc-400 mt-0.5">{item.detail}</div>
+                  <div className="text-[11px] text-slate-300 mt-0.5">{item.detail}</div>
                 </div>
               </div>
             ))}

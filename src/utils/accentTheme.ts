@@ -24,15 +24,15 @@ export const ACCENT_THEME_STORAGE_KEY = 'prashnapatra_accent_theme_v3';
 export const ACCENT_THEMES: AccentThemePreset[] = [
   {
     id: 'ink',
-    label: 'Obsidian Frost',
-    primary: '#F1EEE8',
-    hover: '#36d67e',
-    light: '#E4E4E7',
-    glow: 'rgba(255, 255, 255, 0.14)',
-    glowStrong: 'rgba(255, 255, 255, 0.34)',
-    soft: 'rgba(255, 255, 255, 0.08)',
-    border: 'rgba(255, 255, 255, 0.18)',
-    veil: 'rgba(107, 94, 158, 0.14)',
+    label: 'Halden Periwinkle',
+    primary: '#5b7cf0',
+    hover: '#4a6be0',
+    light: '#a5beff',
+    glow: 'rgba(91, 124, 240, 0.38)',
+    glowStrong: 'rgba(47, 224, 208, 0.58)',
+    soft: 'rgba(91, 124, 240, 0.18)',
+    border: 'rgba(143, 213, 241, 0.28)',
+    veil: 'rgba(91, 124, 240, 0.16)',
   },
   {
     id: 'brass',
@@ -130,15 +130,15 @@ export function applyAccentTheme(id: AccentThemeId): AccentThemePreset {
     root.setProperty('--accent-border', preset.border);
     root.setProperty('--accent-veil', preset.veil);
 
-    // Primary CTA pill matches the hero's #F1EEE8 -> #36d67e frosted pill by default,
+    // Primary CTA pill matches Halden Royal Periwinkle (#5b7cf0 -> #4a6be0) by default,
     // and respects the user's chosen chromatic accent when customized.
-    root.setProperty('--cta-bg', isFrostDefault ? '#F1EEE8' : preset.primary);
-    root.setProperty('--cta-text', isFrostDefault ? '#050507' : '#FFFFFF');
-    root.setProperty('--cta-hover-bg', isFrostDefault ? '#36d67e' : preset.hover);
-    root.setProperty('--cta-hover-text', isFrostDefault ? '#050507' : '#FFFFFF');
+    root.setProperty('--cta-bg', isFrostDefault ? '#5b7cf0' : preset.primary);
+    root.setProperty('--cta-text', '#FFFFFF');
+    root.setProperty('--cta-hover-bg', isFrostDefault ? '#4a6be0' : preset.hover);
+    root.setProperty('--cta-hover-text', '#FFFFFF');
     root.setProperty(
       '--cta-shadow',
-      isFrostDefault ? '0 0 20px rgba(255, 255, 255, 0.08)' : `0 10px 25px -5px ${preset.glow}`
+      isFrostDefault ? '0 10px 26px -6px rgba(91, 124, 240, 0.45)' : `0 10px 25px -5px ${preset.glow}`
     );
   }
   return preset;

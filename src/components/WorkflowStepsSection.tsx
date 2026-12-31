@@ -110,7 +110,7 @@ export const WorkflowStepsSection: React.FC<WorkflowStepsSectionProps> = ({
   return (
     <section
       ref={sectionRef}
-      className="no-print relative z-10 py-20 px-5 sm:px-8 lg:px-12 border-b border-white/10"
+      className="no-print relative z-10 py-20 px-5 sm:px-8 lg:px-12 border-b border-[#8fd5f1]/16"
     >
       <div className="max-w-7xl mx-auto">
         <div className="max-w-2xl mb-12 space-y-3">

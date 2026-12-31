@@ -104,20 +104,20 @@ export const ProxyWorksheetModal: React.FC<ProxyWorksheetModalProps> = ({
       aria-label="Proxy Period Emergency Worksheet Generator"
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div className="w-full max-w-3xl max-h-[92vh] rounded-2xl bg-[#121318]/95 border border-white/12 shadow-2xl flex flex-col overflow-hidden">
-        <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-3 bg-[#050507]/80">
+      <div className="w-full max-w-3xl max-h-[92vh] rounded-2xl bg-[#13284c]/95 border border-[#8fd5f1]/20 shadow-2xl flex flex-col overflow-hidden">
+        <div className="px-5 py-4 border-b border-[#8fd5f1]/16 flex items-center justify-between gap-3 bg-[#0b1d3a]/80">
           <div>
             <h2 className="font-display text-base font-bold text-zinc-100">
               🚨 Proxy Period Mode — 5-Minute Emergency Worksheet
             </h2>
-            <p className="text-[11.5px] text-zinc-400 mt-0.5">
+            <p className="text-[11.5px] text-slate-300 mt-0.5">
               Instant 15-minute engaging activity ready to project or print in 1 click
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.08] cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-300 hover:text-zinc-100 hover:bg-white/[0.08] cursor-pointer"
             aria-label="Close proxy worksheet modal"
           >
             <X className="w-4 h-4" />
@@ -127,7 +127,7 @@ export const ProxyWorksheetModal: React.FC<ProxyWorksheetModalProps> = ({
         <div className="p-5 overflow-y-auto studio-scroll space-y-4 flex-1">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
+              <label className="block text-[11px] font-semibold text-slate-300 mb-1">
                 Class
               </label>
               <select
@@ -140,17 +140,17 @@ export const ProxyWorksheetModal: React.FC<ProxyWorksheetModalProps> = ({
                     setSubject(allowed[0].key);
                   }
                 }}
-                className="w-full px-3 py-2 text-xs bg-[#0B0C10]/90 text-zinc-100 border border-white/10 rounded-xl accent-focus [color-scheme:dark]"
+                className="w-full px-3 py-2 text-xs bg-[#0e1f3d]/90 text-zinc-100 border border-[#8fd5f1]/16 rounded-xl accent-focus [color-scheme:dark]"
               >
                 {Array.from({ length: 12 }, (_, i) => i + 1).map((c) => (
-                  <option key={c} value={c} className="bg-[#0B0C10] text-zinc-100">
+                  <option key={c} value={c} className="bg-[#0e1f3d] text-zinc-100">
                     Class {c}
                   </option>
                 ))}
               </select>
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
+              <label className="block text-[11px] font-semibold text-slate-300 mb-1">
                 Subject
               </label>
               <select
@@ -160,31 +160,31 @@ export const ProxyWorksheetModal: React.FC<ProxyWorksheetModalProps> = ({
                     : availableSubjects[0]?.key || subject
                 }
                 onChange={(e) => setSubject(e.target.value as SubjectKey)}
-                className="w-full px-3 py-2 text-xs bg-[#0B0C10]/90 text-zinc-100 border border-white/10 rounded-xl accent-focus [color-scheme:dark]"
+                className="w-full px-3 py-2 text-xs bg-[#0e1f3d]/90 text-zinc-100 border border-[#8fd5f1]/16 rounded-xl accent-focus [color-scheme:dark]"
               >
                 {availableSubjects.map((s) => (
-                  <option key={s.key} value={s.key} className="bg-[#0B0C10] text-zinc-100">
+                  <option key={s.key} value={s.key} className="bg-[#0e1f3d] text-zinc-100">
                     {s.label}
                   </option>
                 ))}
               </select>
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
+              <label className="block text-[11px] font-semibold text-slate-300 mb-1">
                 Activity Type
               </label>
               <select
                 value={activityType}
                 onChange={(e) => setActivityType(e.target.value as ProxyActivityType)}
-                className="w-full px-3 py-2 text-xs bg-[#0B0C10]/90 text-zinc-100 border border-white/10 rounded-xl accent-focus [color-scheme:dark]"
+                className="w-full px-3 py-2 text-xs bg-[#0e1f3d]/90 text-zinc-100 border border-[#8fd5f1]/16 rounded-xl accent-focus [color-scheme:dark]"
               >
-                <option value="riddles" className="bg-[#0B0C10] text-zinc-100">
+                <option value="riddles" className="bg-[#0e1f3d] text-zinc-100">
                   Brain Teasers &amp; Riddles
                 </option>
-                <option value="revision_quiz" className="bg-[#0B0C10] text-zinc-100">
+                <option value="revision_quiz" className="bg-[#0e1f3d] text-zinc-100">
                   Quick Revision Quiz
                 </option>
-                <option value="word_scramble" className="bg-[#0B0C10] text-zinc-100">
+                <option value="word_scramble" className="bg-[#0e1f3d] text-zinc-100">
                   Word Scramble &amp; Match
                 </option>
               </select>
@@ -211,7 +211,7 @@ export const ProxyWorksheetModal: React.FC<ProxyWorksheetModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowAnswers((s) => !s)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-zinc-100 bg-white/[0.06] border border-white/12 rounded-xl hover:bg-white/[0.12] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-zinc-100 bg-white/[0.06] border border-[#8fd5f1]/20 rounded-xl hover:bg-white/[0.12] cursor-pointer"
                 >
                   {showAnswers ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                   {showAnswers ? 'Hide Answers' : 'Show Answers'}

@@ -40,7 +40,7 @@ export const OfficialArchiveModal: React.FC<OfficialArchiveModalProps> = ({
 
   return (
     <div
-      className="no-print fixed inset-0 z-50 flex items-center justify-center bg-[#050507]/80 backdrop-blur-sm p-4"
+      className="no-print fixed inset-0 z-50 flex items-center justify-center bg-[#0b1d3a]/80 backdrop-blur-sm p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="official-archive-modal-title"
@@ -51,7 +51,7 @@ export const OfficialArchiveModal: React.FC<OfficialArchiveModalProps> = ({
         className="spotlight-card w-full max-w-2xl text-zinc-100 rounded-2xl shadow-[0_24px_64px_-20px_rgba(20,24,33,0.35)] overflow-hidden flex flex-col max-h-[88vh] animate-modal-in"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="relative z-10 px-6 py-4 border-b border-white/10 bg-[#050507] flex items-center justify-between gap-4">
+        <div className="relative z-10 px-6 py-4 border-b border-[#8fd5f1]/16 bg-[#0b1d3a] flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-xl accent-badge border flex items-center justify-center shrink-0">
               <Globe className="w-4 h-4" />
@@ -63,7 +63,7 @@ export const OfficialArchiveModal: React.FC<OfficialArchiveModalProps> = ({
               >
                 Official Board Books &amp; Past Papers Hub
               </h2>
-              <p className="text-xs text-zinc-400 truncate">
+              <p className="text-xs text-slate-300 truncate">
                 Verified government &amp; board repositories for NCERT textbooks, PYQs, and marking schemes
               </p>
             </div>
@@ -72,7 +72,7 @@ export const OfficialArchiveModal: React.FC<OfficialArchiveModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-xl text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.08] cursor-pointer shrink-0 transition-colors"
+            className="p-2 rounded-xl text-slate-300 hover:text-zinc-100 hover:bg-white/[0.08] cursor-pointer shrink-0 transition-colors"
             aria-label="Close Official Hub"
           >
             <X className="w-4 h-4" />
@@ -81,18 +81,18 @@ export const OfficialArchiveModal: React.FC<OfficialArchiveModalProps> = ({
 
         <div className="relative z-10 flex-1 overflow-y-auto studio-scroll p-6 space-y-5">
           {/* Active Selection Prescribed Textbook Summary */}
-          <div className="rounded-2xl bg-[#121318]/85 border border-[#B8893A]/35 p-4 space-y-2">
+          <div className="rounded-2xl bg-[#13284c]/90 border border-[#B8893A]/35 p-4 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-light)]">
                 <BookOpen className="w-3.5 h-3.5" />
                 Active Selection · {activeBoard} · Class {activeClassLevel} · {subjectName}
               </span>
-              <span className="hw-mono text-[11px] text-zinc-400 tabular-nums">
+              <span className="hw-mono text-[11px] text-slate-300 tabular-nums">
                 {curriculum.chapters.length} syllabus units indexed
               </span>
             </div>
             <div className="text-xs text-zinc-100 leading-relaxed">
-              <span className="text-zinc-400">Prescribed Textbook(s): </span>
+              <span className="text-slate-300">Prescribed Textbook(s): </span>
               <span className="font-semibold text-zinc-100">{curriculum.textbooks.join(' · ')}</span>
             </div>
           </div>
@@ -121,11 +121,11 @@ export const OfficialArchiveModal: React.FC<OfficialArchiveModalProps> = ({
                 href={item.url}
                 target="_blank"
                 rel="noreferrer"
-                className="group rounded-2xl bg-white/[0.06] border border-white/10 hover:border-[#B8893A]/60 hover:shadow-md p-4 flex flex-col justify-between gap-3 transition-all duration-200"
+                className="group rounded-2xl bg-white/[0.06] border border-[#8fd5f1]/16 hover:border-[#B8893A]/60 hover:shadow-md p-4 flex flex-col justify-between gap-3 transition-all duration-200"
               >
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded-md bg-[#050507] text-[var(--accent-light)] border border-[#B8893A]/30">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded-md bg-[#0b1d3a] text-[var(--accent-light)] border border-[#B8893A]/30">
                       {item.category === 'textbooks' ? (
                         <BookOpen className="w-3 h-3" />
                       ) : item.category === 'sample_papers' ? (
@@ -135,12 +135,12 @@ export const OfficialArchiveModal: React.FC<OfficialArchiveModalProps> = ({
                       )}
                       {item.boardTag}
                     </span>
-                    <ExternalLink className="w-3.5 h-3.5 text-zinc-400 group-hover:text-[var(--accent-light)] transition-colors shrink-0" />
+                    <ExternalLink className="w-3.5 h-3.5 text-slate-300 group-hover:text-[var(--accent-light)] transition-colors shrink-0" />
                   </div>
                   <h3 className="text-xs font-semibold text-zinc-100 group-hover:text-[var(--accent-light)] transition-colors">
                     {item.title}
                   </h3>
-                  <p className="text-[11px] text-zinc-400 leading-relaxed">
+                  <p className="text-[11px] text-slate-300 leading-relaxed">
                     {item.subtitle}
                   </p>
                 </div>
@@ -152,7 +152,7 @@ export const OfficialArchiveModal: React.FC<OfficialArchiveModalProps> = ({
             ))}
           </div>
 
-          <p className="text-[11px] text-zinc-400 leading-relaxed">
+          <p className="text-[11px] text-slate-300 leading-relaxed">
             Tip: Download any chapter PDF from NCERT / Balbharati / CISCE, or paste a chapter URL inside the Builder&apos;s Notes Parser or AI Mode to generate a question paper directly from it.
           </p>
         </div>

@@ -60,18 +60,18 @@ export const OmrSheetModal: React.FC<OmrSheetModalProps> = ({ open, onClose, pap
       aria-label="1-Click OMR Answer Sheet Generator"
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div className="w-full max-w-4xl max-h-[92vh] rounded-2xl bg-[#121318]/95 border border-white/12 shadow-2xl flex flex-col overflow-hidden">
-        <div className="px-5 py-4 border-b border-white/10 flex flex-wrap items-center justify-between gap-3 bg-[#050507]/80">
+      <div className="w-full max-w-4xl max-h-[92vh] rounded-2xl bg-[#13284c]/95 border border-[#8fd5f1]/20 shadow-2xl flex flex-col overflow-hidden">
+        <div className="px-5 py-4 border-b border-[#8fd5f1]/16 flex flex-wrap items-center justify-between gap-3 bg-[#0b1d3a]/80">
           <div>
             <h2 className="font-display text-base font-bold text-zinc-100">
               🔘 1-Click OMR Answer Sheet Generator
             </h2>
-            <p className="text-[11.5px] text-zinc-400">
+            <p className="text-[11.5px] text-slate-300">
               Crisp black-and-white A4 bubble sheet matched to your {detectedMcqs} MCQ(s)
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <label className="text-[11px] text-zinc-300 flex items-center gap-1.5">
+            <label className="text-[11px] text-slate-200 flex items-center gap-1.5">
               MCQs:
               <input
                 type="number"
@@ -79,7 +79,7 @@ export const OmrSheetModal: React.FC<OmrSheetModalProps> = ({ open, onClose, pap
                 max={100}
                 value={mcqCount}
                 onChange={(e) => setMcqCount(Math.max(1, Math.min(100, Number(e.target.value) || 1)))}
-                className="w-14 px-2 py-1 rounded-lg bg-[#0B0C10] border border-white/15 text-zinc-100 font-mono text-xs text-center"
+                className="w-14 px-2 py-1 rounded-lg bg-[#0e1f3d] border border-white/15 text-zinc-100 font-mono text-xs text-center"
               />
             </label>
             <button
@@ -93,7 +93,7 @@ export const OmrSheetModal: React.FC<OmrSheetModalProps> = ({ open, onClose, pap
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.08] cursor-pointer"
+              className="p-1.5 rounded-lg text-slate-300 hover:text-zinc-100 hover:bg-white/[0.08] cursor-pointer"
               aria-label="Close OMR sheet"
             >
               <X className="w-4 h-4" />

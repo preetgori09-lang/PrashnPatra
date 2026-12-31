@@ -69,7 +69,7 @@ export const StaffroomStickyNotes: React.FC = () => {
         onClick={() => setOpen((o) => !o)}
         title="Staffroom Sticky Notes Pad (saved locally)"
         aria-expanded={open}
-        className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-semibold bg-[#121318]/85 backdrop-blur-xl border border-white/10 text-amber-200 hover:border-amber-400/40 transition-all cursor-pointer whitespace-nowrap"
+        className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-semibold bg-[#13284c]/90 backdrop-blur-xl border border-[#8fd5f1]/16 text-amber-200 hover:border-amber-400/40 transition-all cursor-pointer whitespace-nowrap"
       >
         <span>📌 Notes</span>
         {pendingCount > 0 && (
@@ -88,7 +88,7 @@ export const StaffroomStickyNotes: React.FC = () => {
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="p-1 text-zinc-400 hover:text-zinc-100 rounded-lg cursor-pointer"
+              className="p-1 text-slate-300 hover:text-zinc-100 rounded-lg cursor-pointer"
               aria-label="Close staffroom notes"
             >
               <X className="w-3.5 h-3.5" />
@@ -104,7 +104,7 @@ export const StaffroomStickyNotes: React.FC = () => {
           />
 
           <div className="space-y-1.5">
-            <div className="text-[10.5px] font-semibold text-zinc-400 flex items-center gap-1">
+            <div className="text-[10.5px] font-semibold text-slate-300 flex items-center gap-1">
               <CheckSquare className="w-3 h-3 text-amber-300" />
               Checklist
             </div>
@@ -153,7 +153,7 @@ export const StaffroomStickyNotes: React.FC = () => {
                 value={newTask}
                 onChange={(e) => setNewTask(e.target.value)}
                 placeholder="Add quick task…"
-                className="flex-1 min-w-0 px-2.5 py-1.5 text-[11px] bg-[#0B0C10] border border-white/10 rounded-lg text-zinc-100 placeholder:text-zinc-500"
+                className="flex-1 min-w-0 px-2.5 py-1.5 text-[11px] bg-[#0e1f3d] border border-[#8fd5f1]/16 rounded-lg text-zinc-100 placeholder:text-zinc-500"
               />
               <button
                 type="submit"

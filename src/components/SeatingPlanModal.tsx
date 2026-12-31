@@ -86,20 +86,20 @@ export const SeatingPlanModal: React.FC<SeatingPlanModalProps> = ({
       aria-label="Exam Hall Seating Plan and Desk Slips Maker"
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div className="w-full max-w-4xl max-h-[92vh] rounded-2xl bg-[#121318]/95 border border-white/12 shadow-2xl flex flex-col overflow-hidden">
-        <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-3 bg-[#050507]/80">
+      <div className="w-full max-w-4xl max-h-[92vh] rounded-2xl bg-[#13284c]/95 border border-[#8fd5f1]/20 shadow-2xl flex flex-col overflow-hidden">
+        <div className="px-5 py-4 border-b border-[#8fd5f1]/16 flex items-center justify-between gap-3 bg-[#0b1d3a]/80">
           <div>
             <h2 className="font-display text-base font-bold text-zinc-100">
               🪑 Exam Hall Seating Plan &amp; Desk Roll-No. Slips
             </h2>
-            <p className="text-[11.5px] text-zinc-400">
+            <p className="text-[11.5px] text-slate-300">
               Generate an A4 classroom door chart plus cut-and-stick desk slips
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.08] cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-300 hover:text-zinc-100 hover:bg-white/[0.08] cursor-pointer"
             aria-label="Close seating plan modal"
           >
             <X className="w-4 h-4" />
@@ -109,61 +109,61 @@ export const SeatingPlanModal: React.FC<SeatingPlanModalProps> = ({
         <div className="p-5 overflow-y-auto studio-scroll space-y-4 flex-1">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
             <label className="space-y-1">
-              <span className="text-zinc-400 font-semibold text-[11px]">Room Name</span>
+              <span className="text-slate-300 font-semibold text-[11px]">Room Name</span>
               <input
                 value={roomName}
                 onChange={(e) => setRoomName(e.target.value)}
-                className="w-full px-2.5 py-1.5 bg-[#0B0C10] border border-white/10 rounded-lg text-zinc-100"
+                className="w-full px-2.5 py-1.5 bg-[#0e1f3d] border border-[#8fd5f1]/16 rounded-lg text-zinc-100"
               />
             </label>
             <label className="space-y-1">
-              <span className="text-zinc-400 font-semibold text-[11px]">Class A Label</span>
+              <span className="text-slate-300 font-semibold text-[11px]">Class A Label</span>
               <input
                 value={classA}
                 onChange={(e) => setClassA(e.target.value)}
-                className="w-full px-2.5 py-1.5 bg-[#0B0C10] border border-white/10 rounded-lg text-zinc-100"
+                className="w-full px-2.5 py-1.5 bg-[#0e1f3d] border border-[#8fd5f1]/16 rounded-lg text-zinc-100"
               />
             </label>
             <label className="space-y-1">
-              <span className="text-zinc-400 font-semibold text-[11px]">Roll Start</span>
+              <span className="text-slate-300 font-semibold text-[11px]">Roll Start</span>
               <input
                 type="number"
                 min={1}
                 value={rollStart}
                 onChange={(e) => setRollStart(Math.max(1, Number(e.target.value) || 1))}
-                className="w-full px-2.5 py-1.5 bg-[#0B0C10] border border-white/10 rounded-lg text-zinc-100 font-mono"
+                className="w-full px-2.5 py-1.5 bg-[#0e1f3d] border border-[#8fd5f1]/16 rounded-lg text-zinc-100 font-mono"
               />
             </label>
             <label className="space-y-1">
-              <span className="text-zinc-400 font-semibold text-[11px]">Roll End</span>
+              <span className="text-slate-300 font-semibold text-[11px]">Roll End</span>
               <input
                 type="number"
                 min={rollStart}
                 value={rollEnd}
                 onChange={(e) => setRollEnd(Math.max(rollStart, Number(e.target.value) || rollStart))}
-                className="w-full px-2.5 py-1.5 bg-[#0B0C10] border border-white/10 rounded-lg text-zinc-100 font-mono"
+                className="w-full px-2.5 py-1.5 bg-[#0e1f3d] border border-[#8fd5f1]/16 rounded-lg text-zinc-100 font-mono"
               />
             </label>
             <label className="space-y-1">
-              <span className="text-zinc-400 font-semibold text-[11px]">Rows</span>
+              <span className="text-slate-300 font-semibold text-[11px]">Rows</span>
               <input
                 type="number"
                 min={1}
                 max={12}
                 value={rows}
                 onChange={(e) => setRows(Math.max(1, Math.min(12, Number(e.target.value) || 1)))}
-                className="w-full px-2.5 py-1.5 bg-[#0B0C10] border border-white/10 rounded-lg text-zinc-100 font-mono"
+                className="w-full px-2.5 py-1.5 bg-[#0e1f3d] border border-[#8fd5f1]/16 rounded-lg text-zinc-100 font-mono"
               />
             </label>
             <label className="space-y-1">
-              <span className="text-zinc-400 font-semibold text-[11px]">Columns</span>
+              <span className="text-slate-300 font-semibold text-[11px]">Columns</span>
               <input
                 type="number"
                 min={1}
                 max={8}
                 value={cols}
                 onChange={(e) => setCols(Math.max(1, Math.min(8, Number(e.target.value) || 1)))}
-                className="w-full px-2.5 py-1.5 bg-[#0B0C10] border border-white/10 rounded-lg text-zinc-100 font-mono"
+                className="w-full px-2.5 py-1.5 bg-[#0e1f3d] border border-[#8fd5f1]/16 rounded-lg text-zinc-100 font-mono"
               />
             </label>
             <label className="col-span-2 flex items-center gap-2 pt-4 cursor-pointer text-zinc-200">
@@ -180,33 +180,33 @@ export const SeatingPlanModal: React.FC<SeatingPlanModalProps> = ({
           {alternateClassEnabled && (
             <div className="grid grid-cols-2 gap-2.5 text-xs">
               <label className="space-y-1">
-                <span className="text-zinc-400 font-semibold text-[11px]">Class B Label</span>
+                <span className="text-slate-300 font-semibold text-[11px]">Class B Label</span>
                 <input
                   value={classB}
                   onChange={(e) => setClassB(e.target.value)}
-                  className="w-full px-2.5 py-1.5 bg-[#0B0C10] border border-white/10 rounded-lg text-zinc-100"
+                  className="w-full px-2.5 py-1.5 bg-[#0e1f3d] border border-[#8fd5f1]/16 rounded-lg text-zinc-100"
                 />
               </label>
               <label className="space-y-1">
-                <span className="text-zinc-400 font-semibold text-[11px]">Class B Roll Start</span>
+                <span className="text-slate-300 font-semibold text-[11px]">Class B Roll Start</span>
                 <input
                   type="number"
                   min={1}
                   value={rollBStart}
                   onChange={(e) => setRollBStart(Math.max(1, Number(e.target.value) || 1))}
-                  className="w-full px-2.5 py-1.5 bg-[#0B0C10] border border-white/10 rounded-lg text-zinc-100 font-mono"
+                  className="w-full px-2.5 py-1.5 bg-[#0e1f3d] border border-[#8fd5f1]/16 rounded-lg text-zinc-100 font-mono"
                 />
               </label>
             </div>
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex rounded-xl bg-white/[0.05] border border-white/10 p-0.5 text-xs">
+            <div className="inline-flex rounded-xl bg-white/[0.05] border border-[#8fd5f1]/16 p-0.5 text-xs">
               <button
                 type="button"
                 onClick={() => setViewMode('chart')}
                 className={`px-3 py-1.5 rounded-lg font-semibold cursor-pointer ${
-                  viewMode === 'chart' ? 'accent-btn-primary' : 'text-zinc-300'
+                  viewMode === 'chart' ? 'accent-btn-primary' : 'text-slate-200'
                 }`}
               >
                 Door Seating Chart
@@ -215,7 +215,7 @@ export const SeatingPlanModal: React.FC<SeatingPlanModalProps> = ({
                 type="button"
                 onClick={() => setViewMode('slips')}
                 className={`px-3 py-1.5 rounded-lg font-semibold cursor-pointer ${
-                  viewMode === 'slips' ? 'accent-btn-primary' : 'text-zinc-300'
+                  viewMode === 'slips' ? 'accent-btn-primary' : 'text-slate-200'
                 }`}
               >
                 Printable Desk Slips

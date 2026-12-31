@@ -102,7 +102,7 @@ export const SchoolNoticeMaker: React.FC<SchoolNoticeMakerProps> = ({
         </div>
 
         <div>
-          <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
+          <label className="block text-[11px] font-semibold text-slate-300 mb-1">
             Short Notice Point
           </label>
           <textarea
@@ -110,38 +110,38 @@ export const SchoolNoticeMaker: React.FC<SchoolNoticeMakerProps> = ({
             value={rawNote}
             onChange={(e) => setRawNote(e.target.value)}
             placeholder="e.g., PTM this Saturday 9 AM, bring signed report card"
-            className="w-full px-3 py-2 text-xs bg-[#0B0C10]/90 text-zinc-100 placeholder:text-zinc-500 border border-white/10 rounded-xl accent-focus resize-y"
+            className="w-full px-3 py-2 text-xs bg-[#0e1f3d]/90 text-zinc-100 placeholder:text-zinc-500 border border-[#8fd5f1]/16 rounded-xl accent-focus resize-y"
           />
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
-            <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
+            <label className="block text-[11px] font-semibold text-slate-300 mb-1">
               Language
             </label>
             <select
               value={language}
               onChange={(e) => setLanguage(e.target.value as NoticeLanguage)}
-              className="w-full px-2.5 py-2 text-xs bg-[#0B0C10]/90 text-zinc-100 border border-white/10 rounded-xl accent-focus [color-scheme:dark]"
+              className="w-full px-2.5 py-2 text-xs bg-[#0e1f3d]/90 text-zinc-100 border border-[#8fd5f1]/16 rounded-xl accent-focus [color-scheme:dark]"
             >
-              <option value="en" className="bg-[#0B0C10] text-zinc-100">English</option>
-              <option value="mr" className="bg-[#0B0C10] text-zinc-100">मराठी (Marathi)</option>
-              <option value="hi" className="bg-[#0B0C10] text-zinc-100">हिंदी (Hindi)</option>
-              <option value="bilingual_mr" className="bg-[#0B0C10] text-zinc-100">Bilingual (English + मराठी)</option>
-              <option value="bilingual_hi" className="bg-[#0B0C10] text-zinc-100">Bilingual (English + हिंदी)</option>
+              <option value="en" className="bg-[#0e1f3d] text-zinc-100">English</option>
+              <option value="mr" className="bg-[#0e1f3d] text-zinc-100">मराठी (Marathi)</option>
+              <option value="hi" className="bg-[#0e1f3d] text-zinc-100">हिंदी (Hindi)</option>
+              <option value="bilingual_mr" className="bg-[#0e1f3d] text-zinc-100">Bilingual (English + मराठी)</option>
+              <option value="bilingual_hi" className="bg-[#0e1f3d] text-zinc-100">Bilingual (English + हिंदी)</option>
             </select>
           </div>
           <div>
-            <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
+            <label className="block text-[11px] font-semibold text-slate-300 mb-1">
               Sign-Off
             </label>
             <select
               value={signOffRole}
               onChange={(e) => setSignOffRole(e.target.value as 'Principal' | 'Class Teacher')}
-              className="w-full px-2.5 py-2 text-xs bg-[#0B0C10]/90 text-zinc-100 border border-white/10 rounded-xl accent-focus [color-scheme:dark]"
+              className="w-full px-2.5 py-2 text-xs bg-[#0e1f3d]/90 text-zinc-100 border border-[#8fd5f1]/16 rounded-xl accent-focus [color-scheme:dark]"
             >
-              <option value="Class Teacher" className="bg-[#0B0C10] text-zinc-100">Class Teacher</option>
-              <option value="Principal" className="bg-[#0B0C10] text-zinc-100">Principal</option>
+              <option value="Class Teacher" className="bg-[#0e1f3d] text-zinc-100">Class Teacher</option>
+              <option value="Principal" className="bg-[#0e1f3d] text-zinc-100">Principal</option>
             </select>
           </div>
         </div>

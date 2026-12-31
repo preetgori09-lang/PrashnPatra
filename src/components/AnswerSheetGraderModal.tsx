@@ -190,21 +190,21 @@ export const AnswerSheetGraderModal: React.FC<AnswerSheetGraderModalProps> = ({
       aria-label="AI Handwritten Answer Sheet Grader"
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div className="w-full max-w-4xl max-h-[92vh] rounded-2xl bg-[#121318]/95 border border-white/12 shadow-2xl flex flex-col overflow-hidden">
+      <div className="w-full max-w-4xl max-h-[92vh] rounded-2xl bg-[#13284c]/95 border border-[#8fd5f1]/20 shadow-2xl flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-3 bg-[#050507]/80">
+        <div className="px-5 py-4 border-b border-[#8fd5f1]/16 flex items-center justify-between gap-3 bg-[#0b1d3a]/80">
           <div>
             <h2 className="font-display text-base font-bold text-zinc-100">
               📝 AI Handwritten Answer Sheet Grader
             </h2>
-            <p className="text-[11.5px] text-zinc-400 mt-0.5">
+            <p className="text-[11.5px] text-slate-300 mt-0.5">
               Evaluates student answer photos against your active Answer Key ({paper.questions.length} Qs)
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.08] cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-300 hover:text-zinc-100 hover:bg-white/[0.08] cursor-pointer"
             aria-label="Close grader"
           >
             <X className="w-4 h-4" />
@@ -215,7 +215,7 @@ export const AnswerSheetGraderModal: React.FC<AnswerSheetGraderModalProps> = ({
         <div className="p-5 overflow-y-auto studio-scroll space-y-4 flex-1">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
+              <label className="block text-[11px] font-semibold text-slate-300 mb-1">
                 Student Name (Optional — auto-detects from sheet)
               </label>
               <input
@@ -223,11 +223,11 @@ export const AnswerSheetGraderModal: React.FC<AnswerSheetGraderModalProps> = ({
                 value={studentName}
                 onChange={(e) => setStudentName(e.target.value)}
                 placeholder="e.g., Aarav Sharma"
-                className="w-full px-3 py-2 text-xs bg-[#0B0C10]/90 text-zinc-100 placeholder:text-zinc-500 border border-white/10 rounded-xl accent-focus"
+                className="w-full px-3 py-2 text-xs bg-[#0e1f3d]/90 text-zinc-100 placeholder:text-zinc-500 border border-[#8fd5f1]/16 rounded-xl accent-focus"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
+              <label className="block text-[11px] font-semibold text-slate-300 mb-1">
                 Roll No.
               </label>
               <input
@@ -235,15 +235,15 @@ export const AnswerSheetGraderModal: React.FC<AnswerSheetGraderModalProps> = ({
                 value={rollNo}
                 onChange={(e) => setRollNo(e.target.value)}
                 placeholder="e.g., 14"
-                className="w-full px-3 py-2 text-xs bg-[#0B0C10]/90 text-zinc-100 placeholder:text-zinc-500 border border-white/10 rounded-xl accent-focus"
+                className="w-full px-3 py-2 text-xs bg-[#0e1f3d]/90 text-zinc-100 placeholder:text-zinc-500 border border-[#8fd5f1]/16 rounded-xl accent-focus"
               />
             </div>
           </div>
 
           {/* Photo Upload */}
-          <div className="rounded-xl border border-dashed border-white/15 bg-[#0B0C10]/60 p-4 space-y-3">
+          <div className="rounded-xl border border-dashed border-white/15 bg-[#0e1f3d]/60 p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-xs text-zinc-300">
+              <div className="text-xs text-slate-200">
                 Upload or snap up to 6 pages of the student&apos;s handwritten sheet.
               </div>
               <button
@@ -269,7 +269,7 @@ export const AnswerSheetGraderModal: React.FC<AnswerSheetGraderModalProps> = ({
                 {pages.map((pg, idx) => (
                   <div
                     key={pg.id}
-                    className="relative group rounded-lg overflow-hidden border border-white/12 bg-black/40 aspect-[3/4]"
+                    className="relative group rounded-lg overflow-hidden border border-[#8fd5f1]/20 bg-black/40 aspect-[3/4]"
                   >
                     <img
                       src={pg.dataUrl}
@@ -315,7 +315,7 @@ export const AnswerSheetGraderModal: React.FC<AnswerSheetGraderModalProps> = ({
           {report && (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-xs text-zinc-300">
+                <div className="flex items-center gap-2 text-xs text-slate-200">
                   <CheckCircle2 className="w-4 h-4 text-emerald-400" />
                   <span>
                     {report.usedOfflineFallback
@@ -328,7 +328,7 @@ export const AnswerSheetGraderModal: React.FC<AnswerSheetGraderModalProps> = ({
                     type="button"
                     disabled={exportingPng}
                     onClick={handleDownloadPng}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-zinc-100 bg-white/[0.06] border border-white/12 rounded-xl hover:bg-white/[0.12] cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-zinc-100 bg-white/[0.06] border border-[#8fd5f1]/20 rounded-xl hover:bg-white/[0.12] cursor-pointer"
                   >
                     {exportingPng ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />

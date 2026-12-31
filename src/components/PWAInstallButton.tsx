@@ -73,13 +73,13 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           type="button"
           onClick={handleInstallClick}
           title="Install PrashnPatra App on your phone or desktop"
-          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-semibold bg-[#121318]/85 backdrop-blur-xl border border-white/10 text-zinc-100 hover:border-[#B8893A]/60 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] whitespace-nowrap cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-semibold bg-[#13284c]/90 backdrop-blur-xl border border-[#8fd5f1]/16 text-zinc-100 hover:border-[#B8893A]/60 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] whitespace-nowrap cursor-pointer"
         >
           <Smartphone className="w-3.5 h-3.5 accent-text" />
           <span>Install</span>
         </button>
         {showIOSTip && (
-          <div className="absolute right-0 top-full mt-2 w-64 p-2.5 rounded-xl bg-[#121318]/90 text-zinc-100 text-[11px] leading-snug shadow-xl border border-[#B8893A]/40 z-50">
+          <div className="absolute right-0 top-full mt-2 w-64 p-2.5 rounded-xl bg-[#13284c]/90 text-zinc-100 text-[11px] leading-snug shadow-xl border border-[#B8893A]/40 z-50">
             {isIOS
               ? 'Tap Share → Add to Home Screen'
               : 'Open browser menu (⋮) → Install App / Add to Home Screen'}
@@ -100,7 +100,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
         <span>📲 Install App on Phone</span>
       </button>
       {showIOSTip && (
-        <p className="text-[11px] text-zinc-400 bg-[#121318]/85 border border-white/10 rounded-lg px-2.5 py-1.5 text-center leading-snug">
+        <p className="text-[11px] text-slate-300 bg-[#13284c]/90 border border-[#8fd5f1]/16 rounded-lg px-2.5 py-1.5 text-center leading-snug">
           {isIOS
             ? 'Tap Share → Add to Home Screen'
             : 'Use browser menu (⋮) → Add to Home Screen / Install'}

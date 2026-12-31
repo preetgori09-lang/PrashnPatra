@@ -258,7 +258,7 @@ Use "—" for blank/free periods. Return JSON matching the schema with exact arr
 
   return (
     <div
-      className="no-print fixed inset-0 z-50 bg-[#050507]/80 backdrop-blur-sm flex items-center justify-center p-4"
+      className="no-print fixed inset-0 z-50 bg-[#0b1d3a]/80 backdrop-blur-sm flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Multi-Class Timetable Manager"
@@ -269,19 +269,19 @@ Use "—" for blank/free periods. Return JSON matching the schema with exact arr
         className="spotlight-card w-full max-w-5xl max-h-[92vh] flex flex-col rounded-2xl shadow-[0_24px_64px_-20px_rgba(20,24,33,0.34)] overflow-hidden text-zinc-100 animate-modal-in"
       >
         {/* Header */}
-        <div className="relative z-10 px-6 py-4 border-b border-white/10 bg-[#121318]/85 flex items-center justify-between gap-4">
+        <div className="relative z-10 px-6 py-4 border-b border-[#8fd5f1]/16 bg-[#13284c]/90 flex items-center justify-between gap-4">
           <div>
             <h3 className="font-editorial text-2xl font-normal text-zinc-100 leading-tight">
               Multi-Class Timetable Manager
             </h3>
-            <p className="text-xs text-zinc-400 mt-0.5">
+            <p className="text-xs text-slate-300 mt-0.5">
               Save schedules for Class VII, VIII, IX, X, XI, XII &amp; more — or snap a photo to auto-fill with Gemini Vision.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-xl text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.08] cursor-pointer transition-colors"
+            className="p-2 rounded-xl text-slate-300 hover:text-zinc-100 hover:bg-white/[0.08] cursor-pointer transition-colors"
             aria-label="Close timetable manager"
           >
             <X className="w-4 h-4" />
@@ -289,7 +289,7 @@ Use "—" for blank/free periods. Return JSON matching the schema with exact arr
         </div>
 
         {/* Class Profile Bar */}
-        <div className="relative z-10 px-5 py-3 bg-[#121318]/85 backdrop-blur-xl border-b border-white/10 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="relative z-10 px-5 py-3 bg-[#13284c]/90 backdrop-blur-xl border-b border-[#8fd5f1]/16 flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-1.5">
             {draftProfiles.map((p) => {
               const isSelected = p.id === activeProfile.id;
@@ -301,7 +301,7 @@ Use "—" for blank/free periods. Return JSON matching the schema with exact arr
                   className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
                     isSelected
                       ? 'accent-btn-primary border-transparent shadow-xs'
-                      : 'bg-white/[0.06] text-zinc-300 border-white/10 hover:border-[#B8893A]/55'
+                      : 'bg-white/[0.06] text-slate-200 border-[#8fd5f1]/16 hover:border-[#B8893A]/55'
                   }`}
                 >
                   {p.name}
@@ -332,19 +332,19 @@ Use "—" for blank/free periods. Return JSON matching the schema with exact arr
                     }
                   }}
                   placeholder="e.g., Class IX A"
-                  className="px-2.5 py-1 text-xs bg-[#0B0C10]/90 border border-[#B8893A] rounded-lg focus:outline-none w-36"
+                  className="px-2.5 py-1 text-xs bg-[#0e1f3d]/90 border border-[#B8893A] rounded-lg focus:outline-none w-36"
                 />
                 <button
                   type="button"
                   onClick={handleAddClass}
-                  className="px-2.5 py-1 text-xs font-semibold text-white bg-[#121318]/90 rounded-lg cursor-pointer"
+                  className="px-2.5 py-1 text-xs font-semibold text-white bg-[#13284c]/90 rounded-lg cursor-pointer"
                 >
                   Add
                 </button>
                 <button
                   type="button"
                   onClick={() => setAddingClass(false)}
-                  className="p-1 text-zinc-400 hover:text-zinc-100 cursor-pointer"
+                  className="p-1 text-slate-300 hover:text-zinc-100 cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -385,14 +385,14 @@ Use "—" for blank/free periods. Return JSON matching the schema with exact arr
         <div className="relative z-10 flex-1 overflow-auto studio-scroll p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <label className="text-xs font-semibold text-zinc-400">
+              <label className="text-xs font-semibold text-slate-300">
                 Class / Section Name:
               </label>
               <input
                 type="text"
                 value={activeProfile.name}
                 onChange={(e) => handleRenameActive(e.target.value)}
-                className="px-3 py-1.5 text-xs font-semibold bg-[#0B0C10]/90 border border-white/10 rounded-lg focus:outline-none focus:border-white/30 w-52"
+                className="px-3 py-1.5 text-xs font-semibold bg-[#0e1f3d]/90 border border-[#8fd5f1]/16 rounded-lg focus:outline-none focus:border-white/30 w-52"
               />
             </div>
 
@@ -408,17 +408,17 @@ Use "—" for blank/free periods. Return JSON matching the schema with exact arr
             )}
           </div>
 
-          <div className="overflow-x-auto rounded-xl border border-white/10">
+          <div className="overflow-x-auto rounded-xl border border-[#8fd5f1]/16">
             <table className="w-full border-collapse text-xs tabular-nums min-w-[680px]">
               <thead>
-                <tr className="bg-[#050507] text-zinc-400">
-                  <th className="border-b border-r border-white/10 px-3 py-2.5 text-left font-semibold">
+                <tr className="bg-[#0b1d3a] text-slate-300">
+                  <th className="border-b border-r border-[#8fd5f1]/16 px-3 py-2.5 text-left font-semibold">
                     Day
                   </th>
                   {[1, 2, 3, 4, 5, 6, 7, 8].map((lec) => (
                     <th
                       key={lec}
-                      className="border-b border-r last:border-r-0 border-white/10 px-2 py-2.5 text-center font-mono font-semibold"
+                      className="border-b border-r last:border-r-0 border-[#8fd5f1]/16 px-2 py-2.5 text-center font-mono font-semibold"
                     >
                       Lec {lec}
                     </th>
@@ -427,17 +427,17 @@ Use "—" for blank/free periods. Return JSON matching the schema with exact arr
               </thead>
               <tbody>
                 {TEACHING_DAYS.map((day) => (
-                  <tr key={day} className="hover:bg-white/[0.10]/40 border-b last:border-b-0 border-white/10">
-                    <td className="border-r border-white/10 px-3 py-2 font-semibold text-[var(--accent-light)] whitespace-nowrap bg-[#050507]">
+                  <tr key={day} className="hover:bg-white/[0.10]/40 border-b last:border-b-0 border-[#8fd5f1]/16">
+                    <td className="border-r border-[#8fd5f1]/16 px-3 py-2 font-semibold text-[var(--accent-light)] whitespace-nowrap bg-[#0b1d3a]">
                       {DAY_DISPLAY_LABELS[day]}
                     </td>
                     {activeProfile.timetable[day].map((subj, idx) => (
-                      <td key={idx} className="border-r last:border-r-0 border-white/10 p-1">
+                      <td key={idx} className="border-r last:border-r-0 border-[#8fd5f1]/16 p-1">
                         <input
                           type="text"
                           value={subj}
                           onChange={(e) => updateCell(day, idx, e.target.value)}
-                          className="w-full px-2 py-1.5 text-center text-xs bg-[#0B0C10]/90 text-zinc-100 border border-white/10 rounded-lg focus:outline-none focus:border-white/30 focus:ring-2 focus:ring-white/10 transition-colors"
+                          className="w-full px-2 py-1.5 text-center text-xs bg-[#0e1f3d]/90 text-zinc-100 border border-[#8fd5f1]/16 rounded-lg focus:outline-none focus:border-white/30 focus:ring-2 focus:ring-white/10 transition-colors"
                           aria-label={`${DAY_DISPLAY_LABELS[day]} Lecture ${idx + 1}`}
                         />
                       </td>
@@ -450,12 +450,12 @@ Use "—" for blank/free periods. Return JSON matching the schema with exact arr
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-3 bg-[#121318]/85">
+        <div className="px-6 py-4 border-t border-[#8fd5f1]/16 flex flex-wrap items-center justify-between gap-3 bg-[#13284c]/90">
           {draftProfiles.some((p) => p.id === DEFAULT_CLASS_PROFILE_ID) ? (
             <button
               type="button"
               onClick={handleResetDefault}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-zinc-300 hover:text-zinc-100 bg-white/[0.06] border border-white/12 rounded-xl hover:border-white/12 cursor-pointer transition-all active:scale-[0.98]"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:text-zinc-100 bg-white/[0.06] border border-[#8fd5f1]/20 rounded-xl hover:border-[#8fd5f1]/20 cursor-pointer transition-all active:scale-[0.98]"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               Reset Class VII ROSE Default
@@ -468,7 +468,7 @@ Use "—" for blank/free periods. Return JSON matching the schema with exact arr
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-xs font-semibold text-zinc-400 hover:text-zinc-100 cursor-pointer"
+              className="px-4 py-2 text-xs font-semibold text-slate-300 hover:text-zinc-100 cursor-pointer"
             >
               Cancel
             </button>

@@ -534,7 +534,7 @@ export const StaffroomWalkIn: React.FC<StaffroomWalkInProps> = ({
           ))}
         </div>
 
-        <div className="px-6 sm:px-14 pb-8 pt-6 border-t border-white/10 flex flex-wrap items-center justify-between gap-4 hw-sans text-xs text-[#F1EEE8]/65">
+        <div className="px-6 sm:px-14 pb-8 pt-6 border-t border-[#8fd5f1]/16 flex flex-wrap items-center justify-between gap-4 hw-sans text-xs text-[#F1EEE8]/65">
           <span>PrashnPatra · School Exam &amp; Lesson Studio</span>
           <span className="hw-mono">CBSE · ICSE · State Boards · Classes 1–12</span>
         </div>
